@@ -1,5 +1,7 @@
 // Flow: the whole page scrolls as one smooth, weighted surface. Mouse wheels and trackpads set where
-// the page is heading, and it eases there frame by frame, so steps become one continuous glide.
+// the page is heading, and a critically damped spring carries it there. The spring keeps its speed
+// when the destination changes (another wheel notch, or gravity taking over), so there is never a
+// stop-start: wheel steps, the glide and the pull into a section are one continuous motion.
 // Touch screens keep their own native momentum; gravity then draws the reader into a nearby section. Keyboard, scrollbar and find-in-page work as usual.
 // Off in Plain view and for reduced motion.
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
@@ -9,7 +11,7 @@ const off = () => reduce.matches || page.dataset.mode === 'plain';
 const maxY = () => root.scrollHeight - innerHeight;
 const clamp = (v) => Math.max(0, Math.min(maxY(), v));
 
-let target = scrollY, current = scrollY, raf = 0, last = 0, ours = false, dir = 1, idle = 0;
+let target = scrollY, current = scrollY, vel = 0, omega = 9, raf = 0, last = 0, written = -1, dir = 1, idle = 0;
 
 // Gravity: when the reader eases off near the start of a section, the page draws them the rest of the
 // way in. Only section tops within reach pull, so the middle of a long section is never disturbed.
@@ -19,7 +21,8 @@ function wellFor(y) {
   let best = null;
   for (const s of scenes) {
     const d = s.getBoundingClientRect().top + scrollY - y; // section top relative to where we're headed
-    const near = dir > 0 ? d > -0.15 * vh && d < 0.5 * vh : d < 0.15 * vh && d > -0.5 * vh;
+    // Mostly ahead in the direction of travel; only a section start just behind (a slight overshoot) pulls back.
+    const near = dir > 0 ? d > -0.06 * vh && d < 0.5 * vh : d < 0.06 * vh && d > -0.5 * vh;
     if (near && (best === null || Math.abs(d) < Math.abs(best))) best = d;
   }
   return best === null ? null : y + best;
@@ -34,21 +37,26 @@ function pull() {
 function frame(now) {
   const dt = Math.min(0.05, (now - (last || now)) / 1000 || 1 / 60);
   last = now;
-  // Frame-rate independent easing: about 90% of the way in a third of a second.
-  current += (target - current) * (1 - Math.exp(-dt * 7));
-  if (Math.abs(target - current) < 0.5) current = target;
-  ours = true;
+  // Critically damped spring, in small steps so it stays smooth at any frame rate.
+  const n = Math.max(1, Math.ceil(dt / 0.004)), h = dt / n;
+  for (let i = 0; i < n; i++) {
+    vel += (omega * omega * (target - current) - 2 * omega * vel) * h;
+    current += vel * h;
+  }
+  if (Math.abs(target - current) < 0.4 && Math.abs(vel) < 8) { current = target; vel = 0; }
   scrollTo({ top: current, behavior: 'instant' });
-  if (current !== target) raf = requestAnimationFrame(frame);
+  written = scrollY;
+  if (current !== target || vel) raf = requestAnimationFrame(frame);
   else { raf = 0; last = 0; root.classList.remove('flowing'); }
 }
-function go(y) {
+function go(y, w = 9) {
   target = clamp(y);
-  if (!raf) { current = scrollY; last = 0; root.classList.add('flowing'); raf = requestAnimationFrame(frame); }
+  omega = w;
+  if (!raf) { current = scrollY; vel = 0; last = 0; root.classList.add('flowing'); raf = requestAnimationFrame(frame); }
 }
 function stop() {
   if (raf) cancelAnimationFrame(raf);
-  raf = 0; last = 0; target = current = scrollY; root.classList.remove('flowing');
+  raf = 0; last = 0; vel = 0; target = current = scrollY; root.classList.remove('flowing');
 }
 
 // Is this wheel event meant for an inner scroller (a code block, a wide diagram)?
@@ -70,13 +78,13 @@ addEventListener('wheel', (e) => {
   dir = e.deltaY > 0 ? 1 : -1;
   go((raf ? target : scrollY) + e.deltaY * unit);
   clearTimeout(idle);
-  idle = setTimeout(pull, 160); // the wheel has gone quiet: let gravity finish the move
+  idle = setTimeout(pull, 140); // the wheel has gone quiet: gravity takes over mid-glide, without a pause
 }, { passive: false });
 
 // Anything else that moves the page (keys, scrollbar, touch, find) takes over cleanly.
 let lastNative = scrollY;
 addEventListener('scroll', () => {
-  if (ours) { ours = false; return; }
+  if (Math.abs(scrollY - written) <= 1) return; // our own motion
   if (Math.abs(scrollY - lastNative) > 1) dir = scrollY > lastNative ? 1 : -1;
   lastNative = scrollY;
   // Touch, keys and the scrollbar: pull once their own motion has come to rest.
@@ -98,5 +106,6 @@ document.addEventListener('click', (e) => {
   if (!el) return;
   e.preventDefault();
   history.replaceState(null, '', a.getAttribute('href'));
-  go(scrollY + el.getBoundingClientRect().top);
+  const d = Math.abs(el.getBoundingClientRect().top);
+  go(scrollY + el.getBoundingClientRect().top, d > innerHeight * 1.5 ? 5 : 7);
 });
