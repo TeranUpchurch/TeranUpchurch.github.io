@@ -602,34 +602,35 @@ const GLYPHS = [
   '00100001000010000100000000000000100', // !
 ];
 
-export function buildRain(seed = 59) {
+
+// Code rain: scattered streaks of 5x7 code glyphs (no bounding block). The shader runs a light down
+// each column at its own speed, and the glyphs glow as it passes.
+export function buildRain(seed = 61) {
   const rand = mulberry32(seed);
   const c = new Cloud(BUILD);
-  const W = 3.0, H = 3.2, PX = 0.0155; // field size and the pitch of one glyph pixel
+  const W = 4.4, H = 3.4, PX = 0.0145;
   const cellW = PX * 6.6, cellH = PX * 8.4;
   const cols = Math.floor(W / cellW), rows = Math.floor(H / cellH);
-  // Each column keeps one random seed (its fall speed and phase) and a little depth of its own.
   const lit = [];
   for (let ci = 0; ci < cols; ci++) {
-    const colSeed = rand() * 0.98, z = (rand() - 0.5) * 0.5;
-    for (let ri = 0; ri < rows; ri++) {
-      if (rand() < 0.22) continue; // gaps, as in a real terminal
-      const g = GLYPHS[Math.floor(rand() * GLYPHS.length)];
-      const x0 = -W / 2 + ci * cellW, y0 = H / 2 - ri * cellH;
-      for (let k = 0; k < 35; k++) {
-        if (g[k] !== '1') continue;
-        lit.push([x0 + (k % 5) * PX, y0 - Math.floor(k / 5) * PX, z, 7 + colSeed]);
+    if (rand() < 0.35) continue; // many columns stay empty
+    const colSeed = rand() * 0.98, z = (rand() - 0.5) * 0.9;
+    const runs = 1 + (rand() < 0.35 ? 1 : 0);
+    for (let r = 0; r < runs; r++) {
+      const len = 3 + Math.floor(rand() * 10), start = Math.floor(rand() * (rows - len));
+      for (let ri = start; ri < start + len; ri++) {
+        if (rand() < 0.12) continue;
+        const g = GLYPHS[Math.floor(rand() * GLYPHS.length)];
+        const x0 = -W / 2 + ci * cellW, y0 = H / 2 - ri * cellH;
+        for (let k = 0; k < 35; k++) if (g[k] === '1') lit.push([x0 + (k % 5) * PX, y0 - Math.floor(k / 5) * PX, z, 7 + colSeed]);
       }
     }
   }
-  // Several dots per glyph pixel, so the even thinning to N never leaves a glyph with holes.
   const per = BUILD / lit.length;
   for (let i = 0; i < lit.length; i++) {
     const n = Math.floor((i + 1) * per) - Math.floor(i * per);
     const [x, y, z, part] = lit[i];
-    for (let j = 0; j < n; j++) {
-      c.add(x + (rand() - 0.5) * PX * 0.25, y + (rand() - 0.5) * PX * 0.25, z, 0, 0, 1, 0, 0, part);
-    }
+    for (let j = 0; j < n; j++) c.add(x + (rand() - 0.5) * PX * 0.25, y + (rand() - 0.5) * PX * 0.25, z, 0, 0, 1, 0, 0, part);
   }
   return c.finish(rand);
 }

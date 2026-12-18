@@ -23,8 +23,9 @@ const SCENES = [
   { shape: 1, desk: { x: 'side', y: 0, s: 0.95 }, mob: { x: 0, y: 'top', s: 0.5 } },
   { shape: 2, desk: { x: 'side', y: 0, s: 0.84 }, mob: { x: 0, y: 'top', s: 0.52 } },
   { shape: 3, desk: { x: 'side', y: 0, s: 0.95 }, mob: { x: 0, y: 'top', s: 0.52 } },
-  { shape: 0, desk: { x: 'side', y: 0, s: 0.62 }, mob: { x: 0, y: 'top', s: 0.42 } },
-  { shape: 5, desk: { x: 'side', y: 0, s: 0.78 }, mob: { x: 0, y: 'top', s: 0.5 } },
+  { shape: 0, desk: { x: 'side', y: 0, s: 0.74 }, mob: { x: 0, y: 'top', s: 0.42 } },
+  // The colophon's code rain is a dim backdrop behind centered text.
+  { shape: 5, desk: { x: 0, y: 0, s: 1.33, dim: 0.32 }, mob: { x: 0, y: 0, s: 0.95, dim: 0.26 } },
 ];
 
 // ---------- sections: reveal text and pick the active shape ----------
@@ -54,7 +55,7 @@ async function main() {
   THREE = await import('three');
   THREE.ColorManagement.enabled = false; // the hex colours below are used exactly as written
   loader.set(0.2);
-  const builders = [buildMark, buildPhone, buildBaseball, buildForall, buildAtom, buildRain];
+    const builders = [buildMark, buildPhone, buildBaseball, buildForall, buildAtom, buildRain];
   const shapes = [];
   for (let k = 0; k < builders.length; k++) {
     await nextFrame();
@@ -88,7 +89,7 @@ const EASE = /* glsl */ `
 `;
 
 const dotsVertex = /* glsl */ `
-  uniform float uTime, uAssemble, uMorph, uSize, uGlint, uShine, uScale, uRingRadius;
+  uniform float uTime, uAssemble, uMorph, uSize, uGlint, uShine, uScale, uRingRadius, uDim;
   uniform vec2 uHead;
   uniform vec3 uLight, uShift, uRingCenter;
   // Orbits: part 6.x dots turn about uFxA through uFxC at radius (part - 6) * 4, Kepler-fast near the middle.
@@ -198,7 +199,7 @@ const dotsVertex = /* glsl */ `
     float shine = exp(-band * band * 4.0);
     b += shine * 1.3;
 
-    vB = b;
+    vB = b * uDim;
     vA = mix(0.75, 1.0, e);
     vShine = max(shine, rainHead * rF);
     vGlint = glint;
@@ -299,7 +300,7 @@ function start(shapes) {
     uTime: { value: 0 }, uAssemble: { value: reduce ? 1 : 0 }, uMorph: { value: 1 },
     uSize: { value: 30 * dpr }, uGlint: { value: -9 }, uShine: { value: 99 },
     uHead: { value: new THREE.Vector2() }, uLight: { value: new THREE.Vector3(-1.4, 1.2, 1.6) },
-    uShift: { value: new THREE.Vector3() }, uScale: { value: 1 },
+    uShift: { value: new THREE.Vector3() }, uScale: { value: 1 }, uDim: { value: 1 },
     uRingCenter: { value: new THREE.Vector3() }, uRingRadius: { value: 1 },
     uFxO: { value: 0 }, uFxR: { value: 1 }, uFxC: { value: new THREE.Vector3() }, uFxA: { value: new THREE.Vector3(0, 1, 0) },
     uInk: { value: vec('#c9d4b8') }, uBlue: { value: vec('#7fa8a3') }, uCream: { value: vec('#f0e5c8') },
@@ -336,8 +337,8 @@ function start(shapes) {
   const layoutFor = (i) => {
     const sc = SCENES[i];
     if (narrow) return { x: 0, y: sc.mob.y === 'top' ? halfH * 0.6 : sc.mob.y, s: sc.mob.s };
-    // Sections with an evidence column push the shape a little further right and smaller on wide screens.
-    const two = sections.find((s) => +s.dataset.scene === i)?.querySelector('.panel > .evidence') && innerWidth >= 1180 && page.dataset.mode !== 'plain';
+    // Sections laid out in columns either side (an evidence column, or .split) center the shape between them on wide screens.
+    const two = sections.find((s) => +s.dataset.scene === i)?.querySelector('.panel > .evidence, .panel.split') && innerWidth >= 1180 && page.dataset.mode !== 'plain';
     if (sc.desk.x === 'side' && two) return { x: 0, y: sc.desk.y, s: sc.desk.s * 0.8 };
     return { x: sc.desk.x === 'side' ? halfW * 0.47 : sc.desk.x, y: sc.desk.y, s: sc.desk.s };
   };
@@ -485,6 +486,8 @@ function start(shapes) {
     U.uShift.value.x += (L.x - U.uShift.value.x) * k;
     U.uShift.value.y += (L.y - U.uShift.value.y) * k;
     U.uScale.value += (L.s - U.uScale.value) * k;
+    const sc = SCENES[activeScene], dim = (narrow ? sc.mob.dim : sc.desk.dim) ?? 1;
+    U.uDim.value += (dim - U.uDim.value) * k;
 
     if (shineStart !== null) {
       const s = (t - shineStart) / 2.2;
