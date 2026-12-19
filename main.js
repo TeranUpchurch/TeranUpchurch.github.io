@@ -95,7 +95,12 @@ const dotsVertex = /* glsl */ `
   // Orbits: part 6.x dots turn about uFxA through uFxC at radius (part - 6) * 4, Kepler-fast near the middle.
   uniform float uFxO, uFxR;
   uniform vec3 uFxC, uFxA;
-  attribute vec3 aFromN, aTo, aToN;
+  // Motion (see shapes.js): spin of the shape we come from / go to (axis xyz, rad/s in w; center), electron orbits,
+  // airflow speed, and the hovered part (uHi, 0 = none).
+  uniform vec4 uSpinF, uSpinT, uOrb0, uOrb1, uOrb2;
+  uniform vec3 uSpinFC, uSpinTC;
+  uniform float uHi, uFlow;
+  attribute vec3 aFromN, aTo, aToN, aFromM, aToM;
   attribute vec4 aFromI, aToI;
   attribute float aRand;
   varying float vB, vA, vShine, vGlint, vLens;
@@ -103,14 +108,28 @@ const dotsVertex = /* glsl */ `
   mat3 rotY(float a) { float c = cos(a), s = sin(a); return mat3(c, 0., -s, 0., 1., 0., s, 0., c); }
   mat3 rotX(float a) { float c = cos(a), s = sin(a); return mat3(1., 0., 0., 0., c, s, 0., -s, c); }
   const float PI = 3.14159265;
+  vec3 rotA(vec3 v, vec3 A, float a) { float c = cos(a), s = sin(a); return v * c + cross(A, v) * s + A * dot(A, v) * (1.0 - c); }
+  // Where a dot of motion kind m.x is now: spinning with its shape (1, 4) or carried round an electron orbit (2).
+  vec4 orbOf(float k) { return k < 0.5 ? uOrb0 : (k < 1.5 ? uOrb1 : uOrb2); }
+  vec3 moveP(vec3 p, vec3 m, vec4 sp, vec3 sc) {
+    if ((m.x > 0.5 && m.x < 1.5) || (m.x > 3.5 && m.x < 4.5)) return sc + rotA(p - sc, sp.xyz, uTime * sp.w);
+    if (m.x > 1.5 && m.x < 2.5) { vec4 o = orbOf(m.y); return rotA(p, o.xyz, uTime * o.w); }
+    return p;
+  }
+  vec3 moveN(vec3 n, vec3 m, vec4 sp) {
+    if ((m.x > 0.5 && m.x < 1.5) || (m.x > 3.5 && m.x < 4.5)) return rotA(n, sp.xyz, uTime * sp.w);
+    if (m.x > 1.5 && m.x < 2.5) { vec4 o = orbOf(m.y); return rotA(n, o.xyz, uTime * o.w); }
+    return n;
+  }
 
   void main() {
     float r2 = fract(sin(aRand * 91.7) * 43758.5453);
 
     // Morph from the previous shape (position) to the next (aTo), each dot on its own delay.
     float em = easeIO(clamp((uMorph - aRand * 0.35) / 0.65, 0.0, 1.0));
-    vec3 local = mix(position, aTo, em);
-    vec3 n = normalize(mix(aFromN, aToN, em) + vec3(0.0, 0.0, 1e-4));
+    vec3 local = mix(moveP(position, aFromM, uSpinF, uSpinFC), moveP(aTo, aToM, uSpinT, uSpinTC), em);
+    vec3 n = normalize(mix(moveN(aFromN, aFromM, uSpinF), moveN(aToN, aToM, uSpinT), em) + vec3(0.0, 0.0, 1e-4));
+    vec3 mot = em < 0.5 ? aFromM : aToM;
     vec4 info = mix(aFromI, aToI, em);
     float part = em < 0.5 ? aFromI.z : aToI.z;
     float ridge = info.x, thin = info.y;
@@ -174,6 +193,22 @@ const dotsVertex = /* glsl */ `
     b *= pow(min(1.0, 14.0 * uScale * uScale / max(info.w, 1.0)), 0.8);
     b *= 1.0 + 0.6 * beam;
 
+    // Airflow (kind 3): puffs travel along each streamline at the local flow speed (param = travel time).
+    float flowW = (aFromM.x > 2.5 && aFromM.x < 3.5 ? 1.0 - em : 0.0) + (aToM.x > 2.5 && aToM.x < 3.5 ? em : 0.0);
+    if (flowW > 0.0) {
+      float g = fract((mot.y - uTime * uFlow) / 0.42);
+      b *= mix(1.0, 0.3 + 3.6 * pow(g, 7.0), flowW);
+    }
+    // Knot (kind 4): three soft lights run along the knot.
+    float knotW = (aFromM.x > 3.5 && aFromM.x < 4.5 ? 1.0 - em : 0.0) + (aToM.x > 3.5 && aToM.x < 4.5 ? em : 0.0);
+    if (knotW > 0.0) {
+      float g = fract(mot.y * 3.0 - uTime * 0.09);
+      b *= mix(1.0, 0.75 + 1.7 * pow(g, 10.0), knotW);
+    }
+    // The part under the cursor lights up.
+    float hi = uHi > 0.5 && abs(mot.z - uHi) < 0.5 && em > 0.99 ? 1.0 : 0.0;
+    b *= 1.0 + hi * 1.3;
+
     // Code rain (part 7.x): each column's light falls at its own speed; glyphs glow as it passes.
     float rF = (aFromI.z > 6.9 ? 1.0 - em : 0.0) + (aToI.z > 6.9 ? em : 0.0);
     float rainHead = 0.0, rainTrail = 0.0;
@@ -201,7 +236,7 @@ const dotsVertex = /* glsl */ `
 
     vB = b * uDim;
     vA = mix(0.75, 1.0, e);
-    vShine = max(shine, rainHead * rF);
+    vShine = max(max(shine, rainHead * rF), hi * 0.55);
     vGlint = glint;
     vLens = max(isLens, rainTrail * rF * 0.8);
     gl_PointSize = uSize * (0.45 + r2 * r2 * 1.3) * (1.0 + shine * 0.6) / -mv.z;
@@ -285,8 +320,8 @@ function start(shapes) {
   const geo = new THREE.BufferGeometry();
   const attr = (arr, size) => new THREE.BufferAttribute(new Float32Array(arr), size);
   const A = {
-    fromP: attr(first.pos, 3), fromN: attr(first.nrm, 3), fromI: attr(first.info, 4),
-    toP: attr(first.pos, 3), toN: attr(first.nrm, 3), toI: attr(first.info, 4),
+    fromP: attr(first.pos, 3), fromN: attr(first.nrm, 3), fromI: attr(first.info, 4), fromM: attr(first.mot, 3),
+    toP: attr(first.pos, 3), toN: attr(first.nrm, 3), toI: attr(first.info, 4), toM: attr(first.mot, 3),
   };
   geo.setAttribute('position', A.fromP);
   geo.setAttribute('aFromN', A.fromN);
@@ -294,6 +329,8 @@ function start(shapes) {
   geo.setAttribute('aTo', A.toP);
   geo.setAttribute('aToN', A.toN);
   geo.setAttribute('aToI', A.toI);
+  geo.setAttribute('aFromM', A.fromM);
+  geo.setAttribute('aToM', A.toM);
   geo.setAttribute('aRand', new THREE.BufferAttribute(rand, 1));
 
   const U = {
@@ -303,8 +340,16 @@ function start(shapes) {
     uShift: { value: new THREE.Vector3() }, uScale: { value: 1 }, uDim: { value: 1 },
     uRingCenter: { value: new THREE.Vector3() }, uRingRadius: { value: 1 },
     uFxO: { value: 0 }, uFxR: { value: 1 }, uFxC: { value: new THREE.Vector3() }, uFxA: { value: new THREE.Vector3(0, 1, 0) },
+    uSpinF: { value: new THREE.Vector4() }, uSpinT: { value: new THREE.Vector4() },
+    uSpinFC: { value: new THREE.Vector3() }, uSpinTC: { value: new THREE.Vector3() },
+    uOrb0: { value: new THREE.Vector4() }, uOrb1: { value: new THREE.Vector4() }, uOrb2: { value: new THREE.Vector4() },
+    uHi: { value: 0 }, uFlow: { value: 0.8 },
     uInk: { value: vec('#c9d4b8') }, uBlue: { value: vec('#7fa8a3') }, uCream: { value: vec('#f0e5c8') },
   };
+  const atomShape = shapes.find((sh) => sh.orb);
+  if (atomShape) atomShape.orb.forEach((o, k) => U['uOrb' + k].value.fromArray(o));
+  const flowShape = shapes.find((sh) => sh.flow);
+  if (flowShape) U.uFlow.value = flowShape.flow;
   const dots = new THREE.Points(geo, new THREE.ShaderMaterial({ uniforms: U, vertexShader: dotsVertex, fragmentShader: dotsFragment, ...pointsOpts }));
   dots.frustumCulled = false;
   scene.add(dots);
@@ -366,6 +411,9 @@ function start(shapes) {
   let shapeNow = SCENES[activeScene].shape;
   let target = shapes[shapeNow];
   // A shape with orbits (fx) tells the shader where its axis is and how fast it turns.
+  const setSpin = (v, c, t) => { if (t.spin) { v.set(...t.spin.axis, t.spin.omega); c.fromArray(t.spin.center); } else { v.set(0, 1, 0, 0); c.set(0, 0, 0); } };
+  setSpin(U.uSpinF.value, U.uSpinFC.value, target);
+  setSpin(U.uSpinT.value, U.uSpinTC.value, target);
   function applyFx(t) {
     if (!t.fx) return;
     U.uFxO.value = t.fx.omega; U.uFxR.value = t.fx.r0;
@@ -379,6 +427,7 @@ function start(shapes) {
     const m = U.uMorph.value;
     const fp = A.fromP.array, fn = A.fromN.array, fi = A.fromI.array;
     const tp = A.toP.array, tn = A.toN.array, ti = A.toI.array;
+    const fm = A.fromM.array, tm = A.toM.array;
     for (let i = 0; i < N; i++) {
       const e = m >= 1 ? 1 : easeIO(Math.min(1, Math.max(0, (m - rand[i] * 0.35) / 0.65)));
       for (let c = 0; c < 3; c++) {
@@ -388,11 +437,15 @@ function start(shapes) {
       fi[i * 4] += (ti[i * 4] - fi[i * 4]) * e;
       fi[i * 4 + 1] += (ti[i * 4 + 1] - fi[i * 4 + 1]) * e;
       fi[i * 4 + 3] += (ti[i * 4 + 3] - fi[i * 4 + 3]) * e;
-      if (e >= 0.5) fi[i * 4 + 2] = ti[i * 4 + 2];
+      if (e >= 0.5) { fi[i * 4 + 2] = ti[i * 4 + 2]; fm[i * 3] = tm[i * 3]; fm[i * 3 + 1] = tm[i * 3 + 1]; fm[i * 3 + 2] = tm[i * 3 + 2]; }
     }
+    // the shape we leave keeps turning the way it was
+    U.uSpinF.value.copy(U.uSpinT.value); U.uSpinFC.value.copy(U.uSpinTC.value);
     shapeNow = k;
     target = shapes[k];
     applyFx(target);
+    setSpin(U.uSpinT.value, U.uSpinTC.value, target);
+    tm.set(target.mot);
     tp.set(target.pos);
     tn.set(target.nrm);
     ti.set(target.info);
@@ -400,6 +453,7 @@ function start(shapes) {
       fp.set(target.pos);
       fn.set(target.nrm);
       fi.set(target.info);
+      fm.set(target.mot);
     }
     for (const a of Object.values(A)) a.needsUpdate = true;
     U.uMorph.value = reduce ? 1 : 0;
@@ -408,15 +462,70 @@ function start(shapes) {
 
   // ---------- pointer ----------
   const ndc = new THREE.Vector2();
-  let mode = 'none', touchAt = 0;
+  let mode = 'none', touchAt = 0, px = 0, py = 0, overUI = false;
   const onPointer = (e) => {
     ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+    px = e.clientX; py = e.clientY;
+    overUI = !!(e.target && e.target.closest && e.target.closest('a, button, summary, input, .topbar, .probe'));
     if (e.pointerType === 'mouse') mode = 'mouse';
     else { mode = 'touch'; touchAt = performance.now(); }
   };
   addEventListener('pointermove', onPointer, { passive: true });
   addEventListener('pointerdown', onPointer, { passive: true });
   document.documentElement.addEventListener('pointerleave', () => { if (mode === 'mouse') mode = 'none'; });
+
+  // ---------- hover labels: name the part of the shape under the pointer ----------
+  const probe = document.createElement('div');
+  probe.className = 'probe';
+  probe.setAttribute('aria-hidden', 'true'); // a visual extra: the same facts are in the text
+  probe.innerHTML = '<b></b><span></span>';
+  page.appendChild(probe);
+  let shown = 0;
+  const pv = new THREE.Vector3();
+  const rot = (v, A, a) => { // Rodrigues, like rotA in the shader
+    const c = Math.cos(a), s = Math.sin(a), d = A[0] * v[0] + A[1] * v[1] + A[2] * v[2];
+    return [v[0] * c + (A[1] * v[2] - A[2] * v[1]) * s + A[0] * d * (1 - c), v[1] * c + (A[2] * v[0] - A[0] * v[2]) * s + A[1] * d * (1 - c), v[2] * c + (A[0] * v[1] - A[1] * v[0]) * s + A[2] * d * (1 - c)];
+  };
+  function pick() {
+    const gs = target.groups;
+    if (!gs) return 0;
+    const tm = U.uTime.value, sp = U.uSpinT.value, sc = U.uSpinTC.value, S = U.uScale.value, sh = U.uShift.value;
+    const hx = U.uHead.value.x, hy = U.uHead.value.y, cX = Math.cos(hy), sX = Math.sin(hy), cY = Math.cos(hx), sY = Math.sin(hx);
+    const lim = (narrow ? 30 : 24) ** 2;
+    let best = 0, bd = lim;
+    for (let g = 1; g < gs.length; g++) {
+      const G = gs[g];
+      if (!G) continue;
+      const k = G.kind, P = G.pts;
+      for (let i = 0; i < P.length; i += 3) {
+        let q = [P[i], P[i + 1], P[i + 2]];
+        if (k === 1 || k === 4) q = rot([q[0] - sc.x, q[1] - sc.y, q[2] - sc.z], [sp.x, sp.y, sp.z], tm * sp.w).map((v, j) => v + sc.getComponent(j));
+        else if (k === 2) { const o = U['uOrb' + Math.round(G.param)].value; q = rot(q, [o.x, o.y, o.z], tm * o.w); }
+        // scale, turn toward the light (rotX, then rotY), shift, project
+        let x = q[0] * S, y = q[1] * S, z = q[2] * S;
+        const y1 = cX * y - sX * z, z1 = sX * y + cX * z;
+        const x2 = cY * x + sY * z1, z2 = -sY * x + cY * z1;
+        pv.set(x2 + sh.x, y1 + sh.y, z2 + sh.z).project(camera);
+        const dx = ((pv.x + 1) / 2) * innerWidth - px, dy = ((1 - pv.y) / 2) * innerHeight - py, d = dx * dx + dy * dy;
+        if (d < bd) { bd = d; best = g; }
+      }
+    }
+    return best;
+  }
+  function showProbe(g) {
+    if (g !== shown) {
+      shown = g;
+      if (g) { probe.firstChild.textContent = target.groups[g].label; probe.lastChild.textContent = target.groups[g].detail; }
+      probe.classList.toggle('on', !!g);
+    }
+    if (g) {
+      const w = probe.offsetWidth, h = probe.offsetHeight;
+      const x = px + 18 + w > innerWidth - 8 ? px - 18 - w : px + 18;
+      const y = Math.min(innerHeight - h - 8, Math.max(8, py + 16));
+      probe.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+    }
+    U.uHi.value = g;
+  }
 
   // ---------- loop ----------
   const lightTarget = new THREE.Vector3();
@@ -453,7 +562,7 @@ function start(shapes) {
   };
 
   function frame(now) {
-    if (isPlain()) { running = false; return; } // stop drawing; resume() restarts
+    if (isPlain()) { running = false; showProbe(0); return; } // stop drawing; resume() restarts
     if (t0 === null) { t0 = now; last = now; }
     const raw = (now - last) / 1000;
     const dt = Math.min(raw, 0.05);
@@ -528,6 +637,10 @@ function start(shapes) {
       head.y += (hy - head.y) * ease(dt, hr);
     }
     U.uHead.value.set(head.x, -head.y);
+
+    // Hover label: a mouse over the shape, or a recent tap; only once the shape has fully formed.
+    const probing = ready && U.uMorph.value >= 1 && !overUI && SCENES[activeScene].shape !== 5 && (mode === 'mouse' || (mode === 'touch' && now - touchAt < 2600));
+    showProbe(probing ? pick() : 0);
 
 
     renderer.render(scene, camera);

@@ -50,7 +50,15 @@ class Cloud {
     this.pos = new Float32Array(n * 3);
     this.nrm = new Float32Array(n * 3);
     this.info = new Float32Array(n * 4);
+    // Per dot: motion kind, motion parameter, hover group (see main.js).
+    // Kinds: 0 still, 1 spins with the shape, 2 electron k = param, 3 airflow (param = travel time), 4 spins + light along param.
+    this.mot = new Float32Array(n * 3);
+    this.mk = 0; this.mp = 0; this.mg = 0;
+    this.groups = [null];
   }
+  // A named part that the hover label can point at. Later dots belong to it until the next call.
+  group(label, detail, extra) { this.groups.push({ label, detail, extra }); this.mg = this.groups.length - 1; return this.mg; }
+  motion(kind, param = 0) { this.mk = kind; this.mp = param; }
   get left() {
     return this.cap - this.n;
   }
@@ -67,8 +75,10 @@ class Cloud {
     this.info[i * 4] = clamp(ridge, -1, 1);
     this.info[i * 4 + 1] = clamp(thin, 0, 1);
     this.info[i * 4 + 2] = part;
+    this.mot[i * 3] = this.mk; this.mot[i * 3 + 1] = this.mp; this.mot[i * 3 + 2] = this.mg;
   }
   transform(m) {
+    this.groups.forEach((g) => { if (g && g.extra) g.extra = g.extra.map((p) => applyM(m, p)); });
     for (const arr of [this.pos, this.nrm]) {
       for (let i = 0; i < this.n; i++) {
         const x = arr[i * 3], y = arr[i * 3 + 1], z = arr[i * 3 + 2];
@@ -80,7 +90,7 @@ class Cloud {
   }
   finish(rand) {
     if (this.n !== this.cap) throw new Error(`Shape has ${this.n} of ${this.cap} dots`);
-    let { pos, nrm, info } = this;
+    let { pos, nrm, info, mot } = this;
     // Shuffle, so dot i of one shape flies to a random place in the next one, then keep the first N.
     for (let i = this.cap - 1; i > 0; i--) {
       const j = Math.floor(rand() * (i + 1));
@@ -91,8 +101,11 @@ class Cloud {
       for (let c = 0; c < 4; c++) {
         const t = info[i * 4 + c]; info[i * 4 + c] = info[j * 4 + c]; info[j * 4 + c] = t;
       }
+      for (let c = 0; c < 3; c++) {
+        const t = mot[i * 3 + c]; mot[i * 3 + c] = mot[j * 3 + c]; mot[j * 3 + c] = t;
+      }
     }
-    pos = pos.slice(0, N * 3); nrm = nrm.slice(0, N * 3); info = info.slice(0, N * 4);
+    pos = pos.slice(0, N * 3); nrm = nrm.slice(0, N * 3); info = info.slice(0, N * 4); mot = mot.slice(0, N * 3);
     // Local density (dots per 0.04 x 0.04 cell, seen from the front, in 66k-dot units so the shader's
     // thresholds hold). The shader dims crowded areas so nothing burns out under additive blending.
     const CELL = 0.04, K = BUILD / N;
@@ -110,7 +123,17 @@ class Cloud {
         accentMax = Math.max(accentMax, pos[i * 3]);
       }
     }
-    return { pos, nrm, info, accentMin, accentMax };
+    // Hover: each group keeps up to 36 of its dots as sample points (plus any explicit extra points).
+    const groups = this.groups.map((g) => g && { label: g.label, detail: g.detail, kind: 0, param: 0, pts: g.extra ? g.extra.flat() : [] });
+    const seen = new Uint16Array(groups.length);
+    for (let i = 0; i < N; i++) {
+      const g = mot[i * 3 + 2];
+      if (!g || !groups[g] || seen[g] >= 36) continue;
+      if (!seen[g]) { groups[g].kind = mot[i * 3]; groups[g].param = mot[i * 3 + 1]; }
+      seen[g]++;
+      groups[g].pts.push(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]);
+    }
+    return { pos, nrm, info, mot, groups, accentMin, accentMax };
   }
 }
 
@@ -169,30 +192,46 @@ function tubeDot(c, p, t, rad, rand, ridge, thin, part, face = 0.5) {
 export function buildAtom(seed = 43) {
   const rand = mulberry32(seed);
   const c = new Cloud(BUILD);
-  const R = 1.18, tilt = 1.2, tube = 0.016;
+  const R = 1.18, tilt = 1.2, tube = 0.016, M = rotMat(0.12, -0.25, 0);
+  const turn = (k) => (k * Math.PI) / 3 + Math.PI / 2;
   const orbit = (k, u) => {
     // a circle tilted away from the viewer, then turned by k * 60° about the view axis
     const a = u * Math.PI * 2, x = Math.cos(a) * R, y0 = Math.sin(a) * R;
     const p = [x, y0 * Math.cos(tilt), y0 * Math.sin(tilt)];
-    const r = (k * Math.PI) / 3 + Math.PI / 2, cr = Math.cos(r), sr = Math.sin(r);
+    const r = turn(k), cr = Math.cos(r), sr = Math.sin(r);
     return [p[0] * cr - p[1] * sr, p[0] * sr + p[1] * cr, p[2]];
   };
+  // each orbit's axis (its plane's normal), so the shader can carry its electron around it
+  const axis = (k) => { const n = [0, -Math.sin(tilt), Math.cos(tilt)], r = turn(k); return [n[0] * Math.cos(r) - n[1] * Math.sin(r), n[0] * Math.sin(r) + n[1] * Math.cos(r), n[2]]; };
   // nucleus: protons (cream) and neutrons (sage) packed in a small cluster
   const nuc = [[0, 0, 0.1], [0.1, 0.05, 0.02], [-0.09, 0.06, 0.03], [0.02, -0.1, 0.04], [0.06, 0.1, -0.07], [-0.07, -0.07, -0.05], [0.1, -0.05, -0.06], [-0.1, 0.02, -0.1], [0, 0.02, -0.13]];
-  nuc.forEach((p, i) => sphere(c, rand, p, 0.085, 1500, i % 2 ? 4 : 0, 0.55));
-  // electrons, one per orbit, at different phases
-  [0.08, 0.42, 0.74].forEach((u, k) => sphere(c, rand, orbit(k, u), 0.07, 2600, 2, 0.6));
+  nuc.forEach((p, i) => {
+    if (i % 2) c.group('Neutron', 'No electric charge · one up quark and two down quarks');
+    else c.group('Proton', 'Charge +1 · two up quarks and one down quark');
+    sphere(c, rand, p, 0.085, 1500, i % 2 ? 4 : 0, 0.55);
+  });
+  // electrons, one per orbit, at different phases; kind 2 carries each around its orbit
+  [0.08, 0.42, 0.74].forEach((u, k) => {
+    c.group('Electron', "Charge −1 · SLAC's linear accelerator drives electrons to nearly the speed of light");
+    c.motion(2, k);
+    sphere(c, rand, orbit(k, u), 0.085, 3400, 2, 0.95);
+  });
+  c.motion(0);
   // orbits
   const per = Math.floor(c.left / 3);
   for (let k = 0; k < 3; k++) {
+    c.group('Electron orbit', 'The classic Bohr picture. Real electrons live in probability clouds called orbitals.');
     const n = k === 2 ? c.left : per;
     for (let i = 0; i < n; i++) {
       const u = rand(), p = orbit(k, u), q = orbit(k, u + 0.001);
       tubeDot(c, p, norm(sub(q, p)), tube * (0.6 + 0.4 * Math.sqrt(rand())), rand, 0.35, 0.3, 0, 0.6);
     }
   }
-  c.transform(rotMat(0.12, -0.25, 0));
-  return c.finish(rand);
+  c.transform(M);
+  const res = c.finish(rand);
+  // electrons go round at slightly different speeds, all in the same sense
+  res.orb = [0, 1, 2].map((k) => [...applyM(M, axis(k)), [1.3, 1.05, 1.55][k]]);
+  return res;
 }
 
 // ---------- 0: the mark: a black hole inside the loader's ring of beads ----------
@@ -209,6 +248,7 @@ export function buildMark(seed = 7) {
   const spots = Array.from({ length: 46 }, () => [rin + rand() * (rout - rin), rand() * Math.PI * 2, 0.4 + rand() * 0.6]);
   const DISK = 34000;
   let made = 0;
+  c.group('Accretion disk', "Hot gas spiraling in. The inner gas orbits fastest (Kepler's law), and the side moving toward you looks brighter (Doppler beaming).");
   while (made < DISK) {
     const r = rin + (rout - rin) * Math.pow(rand(), 1.7), ph = rand() * Math.PI * 2;
     let hot = 0;
@@ -221,10 +261,12 @@ export function buildMark(seed = 7) {
     c.add(r * Math.cos(ph), (rand() - 0.5) * 0.012 * (1 + t), -r * Math.sin(ph), 0, 1, 0.2, 0.9 - 1.3 * t, 0.25, ORB(r));
     made++;
   }
+  c.group('Inner edge of the disk', 'Closer than this, no stable orbit exists: gas plunges straight in');
   for (let k = 0; k < 3000; k++) { // a thin, hot inner rim
     const r = rin + Math.pow(rand(), 2) * 0.05, ph = rand() * Math.PI * 2;
     c.add(r * Math.cos(ph), (rand() - 0.5) * 0.006, -r * Math.sin(ph), 0, 1, 0.2, 1, 0.1, ORB(r));
   }
+  c.group('Outer gas', 'Thin gas drifting at the edge of the disk');
   for (let k = 0; k < 2200; k++) { // sparse gas beyond the disk
     const r = rout + Math.pow(rand(), 1.5) * 0.12, ph = rand() * Math.PI * 2;
     c.add(r * Math.cos(ph), (rand() - 0.5) * 0.03, -r * Math.sin(ph), 0, 1, 0.2, -0.6, 0.8, ORB(r));
@@ -237,11 +279,18 @@ export function buildMark(seed = 7) {
       c.add(r * Math.cos(a), r * Math.sin(a) + 0.02, -0.05, Math.cos(a) * 0.3, Math.sin(a) * 0.3, 1, ridge, thin, part);
     }
   };
+  c.group('Photon ring', 'Light that circled the black hole before escaping toward you');
   ring(2800, 0.334, 0.339, 0, Math.PI * 2, 2, 1, 0.1);
   ring(1600, 0.31, 0.333, 0, Math.PI * 2, 0, -0.7, 0.9); // a faint glow just inside
+  c.group('Far side of the disk, from below', "Gravity bends this light under the hole, so you see the disk's underside");
   ring(2000, 0.36, 0.4, Math.PI + 0.3, Math.PI * 2 - 0.3, 0, -0.1, 0.5);
+  c.group('Far side of the disk', 'The part behind the hole, bent up over the top by gravity (gravitational lensing)');
   ring(c.left - RING_DOTS, 0.355, 0.5, 0.08, Math.PI - 0.08, 0, 0.3, 0.45);
+  c.group('Loader ring', '96 beads: the ring that counted the page loading becomes the logo');
   beadRing(c, rand, MARK_R, 150);
+  // nothing is drawn inside the photon ring; these points let the hover label find the shadow
+  c.group('Shadow', "The event horizon's dark silhouette. Nothing, not even light, escapes from inside.", [[0, 0.02, 0], [0.13, 0.1, 0], [-0.13, 0.1, 0], [0.13, -0.08, 0], [-0.13, -0.08, 0], [0, 0.2, 0], [0, -0.16, 0], [0.22, 0.02, 0], [-0.22, 0.02, 0]]);
+  c.mg = 0;
   const res = c.finish(rand);
   res.fx = { center: applyM(m, [0, 0, 0]), axis: applyM(m, [0, 1, 0]), omega: 0.55, r0: 0.5 };
   return res;
@@ -338,34 +387,56 @@ export function buildGlucose(seed = 71) {
   const c = new Cloud(BUILD);
   const R = 0.55, ring = [];
   for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2 + Math.PI / 6; ring.push([R * Math.cos(a), 0, R * Math.sin(a)]); }
-  // ring[0] = O5, ring[1..5] = C1..C5. Substituents up (+y) or down.
+  // ring[0] = O5, ring[1..5] = C1..C5. Substituents point up (+y) or down.
   const atoms = [], bonds = [];
-  ring.forEach((p, i) => { atoms.push([p, i === 0 ? 'O' : 'C']); bonds.push([p, ring[(i + 1) % 6]]); });
+  const ringInfo = [
+    ['O5 · ring oxygen', 'Closes the six-membered pyranose ring'],
+    ['C1 · anomeric carbon', 'Its OH points up, the same side as C6: that makes this β-glucose'],
+    ['C2 · ring carbon', 'Carries a hydroxyl (OH) group'],
+    ['C3 · ring carbon', 'Carries a hydroxyl (OH) group'],
+    ['C4 · ring carbon', 'Carries a hydroxyl (OH) group'],
+    ['C5 · ring carbon', 'Holds the CH₂OH side chain'],
+  ];
+  ring.forEach((p, i) => { atoms.push([p, i === 0 ? 'O' : 'C', ...ringInfo[i]]); });
+  const name = (i) => ringInfo[i][0].split(' ')[0];
+  ring.forEach((p, i) => bonds.push([p, ring[(i + 1) % 6], `${name(i)}–${name((i + 1) % 6)} bond`]));
   const out = (p, s) => { const d = norm([p[0], 0, p[2]]); return add(p, [d[0] * 0.16, s * 0.42, d[2] * 0.16]); };
-  const oh = (p, s) => { const o = out(p, s); atoms.push([o, 'O']); bonds.push([p, o]); const h = add(o, [o[0] * 0.25, s * 0.16, o[2] * 0.25]); atoms.push([h, 'H']); bonds.push([o, h]); };
-  const hh = (p, s) => { const h = out(p, s * 0.7); atoms.push([h, 'H']); bonds.push([p, h]); };
-  oh(ring[1], 1); hh(ring[1], -1);   // C1: beta OH up
-  oh(ring[2], -1); hh(ring[2], 1);  // C2
-  oh(ring[3], 1); hh(ring[3], -1);  // C3
-  oh(ring[4], -1); hh(ring[4], 1);  // C4
-  const c6 = out(ring[5], 1); atoms.push([c6, 'C']); bonds.push([ring[5], c6]); hh(ring[5], -1);
-  const o6 = add(c6, [0.28, 0.24, 0]); atoms.push([o6, 'O']); bonds.push([c6, o6]);
-  const h6 = add(o6, [0.17, 0.08, 0]); atoms.push([h6, 'H']); bonds.push([o6, h6]);
-  for (const [p, el] of atoms) {
+  const oh = (i, s) => {
+    const p = ring[i], o = out(p, s), on = 'O' + name(i).slice(1);
+    atoms.push([o, 'O', `${on} · hydroxyl oxygen`, 'OH groups let glucose hydrogen-bond with water, so it dissolves easily']); bonds.push([p, o, `${name(i)}–${on} bond`]);
+    const h = add(o, [o[0] * 0.25, s * 0.16, o[2] * 0.25]); atoms.push([h, 'H', 'Hydrogen · hydroxyl H', `Bonded to ${on}`]); bonds.push([o, h, `${on}–H bond`]);
+  };
+  const hh = (p, s, who) => { const h = out(p, s * 0.7); atoms.push([h, 'H', 'Hydrogen', `Bonded to ${who}`]); bonds.push([p, h, `${who}–H bond`]); };
+  oh(1, 1); hh(ring[1], -1, 'C1');   // C1: beta OH up
+  oh(2, -1); hh(ring[2], 1, 'C2');
+  oh(3, 1); hh(ring[3], -1, 'C3');
+  oh(4, -1); hh(ring[4], 1, 'C4');
+  const c6 = out(ring[5], 1); atoms.push([c6, 'C', 'C6 · side-chain carbon', 'The carbon of CH₂OH, outside the ring']); bonds.push([ring[5], c6, 'C5–C6 bond']); hh(ring[5], -1, 'C5');
+  const o6 = add(c6, [0.28, 0.24, 0]); atoms.push([o6, 'O', 'O6 · hydroxyl oxygen', 'The OH of the CH₂OH side chain']); bonds.push([c6, o6, 'C6–O6 bond']);
+  const h6 = add(o6, [0.17, 0.08, 0]); atoms.push([h6, 'H', 'Hydrogen · hydroxyl H', 'Bonded to O6']); bonds.push([o6, h6, 'O6–H bond']);
+  for (const off of [[-0.2, 0.12, 0.14], [-0.06, 0.16, -0.22]]) { const h = add(c6, off); atoms.push([h, 'H', 'Hydrogen', 'Bonded to C6']); bonds.push([c6, h, 'C6–H bond']); }
+  c.motion(1);
+  for (const [p, el, label, detail] of atoms) {
+    c.group(label, detail + ' · glucose, C₆H₁₂O₆');
     if (el === 'C') sphere(c, rand, p, 0.115, 2300, 0, 0.55);
     else if (el === 'O') sphere(c, rand, p, 0.125, 2500, 4, 0.55);
     else sphere(c, rand, p, 0.06, 700, 2, 0.6);
   }
   const per = Math.floor(c.left / bonds.length);
-  bonds.forEach(([a, b], i) => seg(c, rand, a, b, i === bonds.length - 1 ? c.left : per, 0.022, 0, 0.35, 0.3));
+  bonds.forEach(([a, b, label], i) => { c.group(label, 'A single covalent bond: two atoms sharing a pair of electrons'); seg(c, rand, a, b, i === bonds.length - 1 ? c.left : per, 0.022, 0, 0.35, 0.3); });
   c.transform(rotMat(0.62, 0.35, 0.08));
   for (let i = 0; i < c.n * 3; i++) c.pos[i] *= 1.45;
   for (let i = 0; i < c.n; i++) { c.pos[i * 3] -= 0.05; c.pos[i * 3 + 1] -= 0.1; }
-  return c.finish(rand);
+  let cx = 0, cy = 0, cz = 0;
+  for (let i = 0; i < c.n; i++) { cx += c.pos[i * 3]; cy += c.pos[i * 3 + 1]; cz += c.pos[i * 3 + 2]; }
+  const res = c.finish(rand);
+  // the molecule turns slowly about a vertical axis through its middle, so it reads as 3D
+  res.spin = { axis: [0, 1, 0], center: [cx / c.n, cy / c.n, cz / c.n], omega: 0.32 };
+  return res;
 }
 
 
-function ballInto(c, rand, ctr, Rr, count, rot) {
+function ballInto(c, rand, ctr, Rr, count, rot, seamGroup = 0) {
   const a = 0.7, b = 0.3, k2 = 2 * Math.sqrt(a * b);
   const seam = (t) => [a * Math.cos(t) + b * Math.cos(3 * t), a * Math.sin(t) - b * Math.sin(3 * t), k2 * Math.sin(2 * t)];
   const ns = Math.floor(count * 0.28);
@@ -374,7 +445,9 @@ function ballInto(c, rand, ctr, Rr, count, rot) {
     if (i < ns) { const t = rand() * Math.PI * 2, p = seam(t), T = norm(sub(seam(t + 1e-3), p)), B = norm(cross(p, T)); q = norm(add(p, scale(B, (rand() < 0.5 ? 1 : -1) * (0.07 + rand() * 0.03)))); }
     else { const z = rand() * 2 - 1, ph = rand() * Math.PI * 2, r = Math.sqrt(1 - z * z); q = [r * Math.cos(ph), r * Math.sin(ph), z]; }
     q = applyM(rot, q);
+    const g = c.mg; if (i < ns && seamGroup) c.mg = seamGroup;
     c.add(ctr[0] + q[0] * Rr, ctr[1] + q[1] * Rr, ctr[2] + q[2] * Rr, q[0], q[1], q[2], i < ns ? 0.9 : -0.5, i < ns ? 0.35 : 0, i < ns ? 3 : 0);
+    c.mg = g;
   }
 }
 
@@ -382,28 +455,58 @@ function ballInto(c, rand, ctr, Rr, count, rot) {
 export function buildMagnus(seed = 83) {
   const rand = mulberry32(seed);
   const c = new Cloud(BUILD);
-  const a = 0.5, U = 1, G = -2.2;
-  ballInto(c, rand, [0, 0, 0], a * 0.98, 16000, rotMat(0.4, 0.6, 0.3));
+  // Potential flow past a spinning ball (a cylinder in this plane): free stream U to the right, circulation set by the spin.
+  // G > 0 here is clockwise circulation: air speeds up over the top, slows underneath, and the pressure difference lifts the ball.
+  const a = 0.5, U = 1, G = 2.2, M = rotMat(0.15, -0.35, 0);
+  // The ball's surface moves at the speed that gives this circulation: omega * a = G / (2 * PI * a), in flow-time units.
+  const omegaFlow = G / (2 * Math.PI * a * a), FLOW = 0.8; // FLOW: flow-time units per second on screen
+  c.motion(1);
+  c.group('Baseball with backspin', 'A spinning ball drags a layer of air around with it');
+  const seamGroup = c.groups.length; c.groups.push({ label: 'Seams', detail: 'The raised stitches help the spinning ball grip the air' });
+  ballInto(c, rand, [0, 0, 0], a * 0.98, 16000, rotMat(0.4, 0.6, 0.3), seamGroup);
+  c.motion(0);
   const vel = (x, y) => { const r2 = x * x + y * y, r4 = r2 * r2; return [U * (1 - (a * a * (x * x - y * y)) / r4) + (G * y) / (2 * Math.PI * r2), (-U * 2 * a * a * x * y) / r4 - (G * x) / (2 * Math.PI * r2)]; };
+  // Each streamline keeps its travel time, so the shader's puffs of air move at the local flow speed.
   const lines = [];
   for (const y0 of [-1.0, -0.78, -0.56, -0.36, -0.18, 0.18, 0.36, 0.56, 0.78, 1.0]) {
-    let x = -1.6, y = y0; const pts = [[x, y, 0]];
-    for (let s = 0; s < 4000 && x < 1.6; s++) { const [u, v] = vel(x, y), m = Math.hypot(u, v) || 1; x += (u / m) * 0.004; y += (v / m) * 0.004; if (Math.hypot(x, y) < a * 1.04) break; if (s % 6 === 0) pts.push([x, y, 0]); }
-    if (pts.length > 4) lines.push(pts);
+    let x = -1.6, y = y0, tau = 0; const pts = [[x, y, 0, 0]];
+    for (let s = 0; s < 6000 && x < 1.6; s++) { const [u, v] = vel(x, y), m = Math.hypot(u, v) || 1; x += (u / m) * 0.004; y += (v / m) * 0.004; tau += 0.004 / m; if (Math.hypot(x, y) < a * 1.04) break; if (s % 6 === 0) pts.push([x, y, 0, tau]); }
+    if (pts.length > 4) lines.push([pts, y0]);
   }
-  // spin arrow (arc in front of the ball) and lift arrow
+  // spin arrow (an arc in front of the ball, clockwise) and lift arrow
+  c.group('Spin', 'Backspin: the top of the ball moves the same way as the air flowing past it');
   const arc = []; for (let i = 0; i <= 40; i++) { const t = 2.2 - (i / 40) * 2.0; arc.push([0.68 * Math.cos(t), 0.68 * Math.sin(t), 0.25]); }
   poly(c, rand, arc, 2200, 0.016, 2, 0.6, 0.3);
   const e = arc[arc.length - 1], d = norm(sub(e, arc[arc.length - 3]));
   const side = norm(cross(d, [0, 0, 1]));
   seg(c, rand, e, add(e, add(scale(d, -0.1), scale(side, 0.07))), 300, 0.014, 2);
   seg(c, rand, e, add(e, add(scale(d, -0.1), scale(side, -0.07))), 300, 0.014, 2);
+  c.group('Magnus force', 'Faster air above, slower air below: the pressure difference pushes the ball up');
   seg(c, rand, [0, 0.58, 0], [0, 1.12, 0], 1400, 0.018, 4, 0.6, 0.3);
   seg(c, rand, [0, 1.16, 0], [-0.07, 1.04, 0], 250, 0.014, 4); seg(c, rand, [0, 1.16, 0], [0.07, 1.04, 0], 250, 0.014, 4);
   const per = Math.floor(c.left / lines.length);
-  lines.forEach((pts, i) => poly(c, rand, pts, i === lines.length - 1 ? c.left : per, 0.008, 3, 0.3, 0.3));
-  c.transform(rotMat(0.15, -0.35, 0));
-  return c.finish(rand);
+  lines.forEach(([pts, y0], li) => {
+    if (y0 > 0) c.group('Airflow over the ball', 'Moving faster here, so the pressure is lower (Bernoulli)');
+    else c.group('Airflow under the ball', 'Slowed by the spin, so the pressure is higher');
+    const n = li === lines.length - 1 ? c.left : per;
+    const L = []; let tot = 0;
+    for (let i = 1; i < pts.length; i++) { const l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); L.push(l); tot += l; }
+    for (let k = 0; k < n; k++) {
+      let sArc = rand() * tot, i = 0;
+      while (i < L.length - 1 && sArc > L[i]) { sArc -= L[i]; i++; }
+      const A = pts[i], B = pts[i + 1], f = Math.min(1, sArc / (L[i] || 1));
+      c.motion(3, A[3] + (B[3] - A[3]) * f + li * 0.137);
+      const p = [A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f, 0];
+      tubeDot(c, p, norm([B[0] - A[0], B[1] - A[1], 0]), 0.008 * (0.6 + 0.4 * Math.sqrt(rand())), rand, 0.3, 0.3, 3, 0.6);
+    }
+  });
+  c.motion(0);
+  c.transform(M);
+  const res = c.finish(rand);
+  // clockwise in the flow plane = negative about the plane's normal
+  res.spin = { axis: applyM(M, [0, 0, 1]), center: [0, 0, 0], omega: -omegaFlow * FLOW };
+  res.flow = FLOW;
+  return res;
 }
 
 
@@ -411,10 +514,24 @@ export function buildMagnus(seed = 83) {
 export function buildTrefoil(seed = 139) {
   const rand = mulberry32(seed);
   const c = new Cloud(BUILD);
+  const M = rotMat(0.3, 0.2, 0);
   const K = (t) => [(Math.sin(t) + 2 * Math.sin(2 * t)) * 0.36, (Math.cos(t) - 2 * Math.cos(2 * t)) * 0.36, -Math.sin(3 * t) * 0.36];
-  while (c.left > 0) { const t = rand() * Math.PI * 2, p = K(t), d = norm(sub(K(t + 1e-3), p)); tubeDot(c, p, d, 0.13, rand, rand() < 0.12 ? 0.8 : -0.1, 0, rand() < 0.08 ? 3 : 0, 0); }
-  c.transform(rotMat(0.3, 0.2, 0));
-  return c.finish(rand);
+  const lobes = [
+    ['Trefoil knot', 'The simplest knot that cannot be untied without cutting it'],
+    ['Crossing number 3', 'No drawing of this knot has fewer than three crossings'],
+    ['A chiral knot', 'It cannot be deformed into its own mirror image'],
+  ];
+  const gid = lobes.map(([l, d]) => c.group(l, d));
+  // kind 4: the knot turns about its three-fold axis, and light runs along it (param = position along the knot)
+  while (c.left > 0) {
+    const u = rand(), t = u * Math.PI * 2, p = K(t), d = norm(sub(K(t + 1e-3), p));
+    c.mg = gid[Math.min(2, Math.floor(u * 3))]; c.motion(4, u);
+    tubeDot(c, p, d, 0.13, rand, rand() < 0.12 ? 0.8 : -0.1, 0, rand() < 0.08 ? 3 : 0, 0);
+  }
+  c.transform(M);
+  const res = c.finish(rand);
+  res.spin = { axis: applyM(M, [0, 0, 1]), center: [0, 0, 0], omega: 0.22 };
+  return res;
 }
 
 

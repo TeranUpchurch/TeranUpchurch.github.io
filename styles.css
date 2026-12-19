@@ -920,3 +920,11 @@ html:has(.page[data-mode="plain"]) { scroll-snap-type: none; }
   .ba-now, .ba-was, .tour-list span, .facts-skills dd span { color: #333 !important; }
   .try-qr { display: none; }
 }
+
+/* Hover labels on the dot shapes (main.js). */
+.probe { position: fixed; left: 0; top: 0; z-index: 30; max-width: 270px; padding: 9px 12px 10px; pointer-events: none; opacity: 0; transition: opacity 0.18s; border-radius: 9px; border: 1px solid color-mix(in srgb, var(--color-paper) 16%, transparent); background: color-mix(in srgb, var(--color-night) 86%, transparent); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); display: grid; gap: 3px; }
+.probe.on { opacity: 1; }
+.probe b { font: 500 13.5px/1.3 var(--font-sans); color: var(--color-paper); }
+.probe span { font-size: 12px; line-height: 1.45; color: var(--color-dots); }
+@media (prefers-reduced-motion: reduce) { .probe { transition: none; } }
+@media print { .probe { display: none; } }
