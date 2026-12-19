@@ -1,4 +1,4 @@
-import { N, buildMark, buildPhone, buildBaseball, buildForall, buildAtom, buildRain } from './shapes.js';
+import { N, buildMark, buildGlucose, buildMagnus, buildTrefoil, buildAtom, buildRain } from './shapes.js';
 
 // three.js is loaded only when the dots are shown, so Plain view never downloads it.
 let THREE;
@@ -55,7 +55,7 @@ async function main() {
   THREE = await import('three');
   THREE.ColorManagement.enabled = false; // the hex colours below are used exactly as written
   loader.set(0.2);
-    const builders = [buildMark, buildPhone, buildBaseball, buildForall, buildAtom, buildRain];
+    const builders = [buildMark, buildGlucose, buildMagnus, buildTrefoil, buildAtom, buildRain];
   const shapes = [];
   for (let k = 0; k < builders.length; k++) {
     await nextFrame();

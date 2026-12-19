@@ -114,334 +114,17 @@ class Cloud {
   }
 }
 
-// ---------- glyphs: raster mask -> distance field -> beveled height field ----------
-
-function rasterField(W, H, draw) {
-  const c = document.createElement('canvas');
-  c.width = W;
-  c.height = H;
-  const g = c.getContext('2d', { willReadFrequently: true });
-  g.fillStyle = '#fff';
-  g.strokeStyle = '#fff';
-  draw(g, W, H);
-  const px = g.getImageData(0, 0, W, H).data;
-  const inside = new Uint8Array(W * H);
-  const d = new Float32Array(W * H);
-  for (let i = 0; i < W * H; i++) {
-    inside[i] = px[i * 4 + 3] > 127 ? 1 : 0;
-    d[i] = inside[i] ? 1e6 : 0;
-  }
-  const D2 = Math.SQRT2;
-  const at = (x, y) => (x < 0 || y < 0 || x >= W || y >= H ? 0 : d[y * W + x]);
-  for (let y = 0; y < H; y++)
-    for (let x = 0; x < W; x++) {
-      const i = y * W + x;
-      if (!d[i]) continue;
-      d[i] = Math.min(d[i], at(x - 1, y) + 1, at(x, y - 1) + 1, at(x - 1, y - 1) + D2, at(x + 1, y - 1) + D2);
-    }
-  for (let y = H - 1; y >= 0; y--)
-    for (let x = W - 1; x >= 0; x--) {
-      const i = y * W + x;
-      if (!d[i]) continue;
-      d[i] = Math.min(d[i], at(x + 1, y) + 1, at(x, y + 1) + 1, at(x + 1, y + 1) + D2, at(x - 1, y + 1) + D2);
-    }
-  return { W, H, inside, d };
-}
-
-function extrude(cloud, field, count, rand, o) {
-  const { W, H, inside, d } = field;
-  const { worldW, depth, bevel: B, ox = 0, oy = 0, frontFrac = 0.84, rimFrac = 0.2 } = o;
-  const s = worldW / W;
-  const z = new Float32Array(W * H);
-  for (let i = 0; i < W * H; i++) {
-    if (!inside[i]) continue;
-    const t = Math.min(Math.max(d[i] - 0.5, 0) / B, 1);
-    z[i] = depth * (1 - (1 - t) * (1 - t));
-  }
-  const zAt = (x, y) => (x < 0 || y < 0 || x >= W || y >= H ? 0 : z[y * W + x]);
-
-  // Local stroke half-width (max distance nearby): small for hairlines and serifs.
-  const R = Math.ceil(B * 0.9);
-  const tmp = new Float32Array(W * H), dm = new Float32Array(W * H);
-  for (let y = 0; y < H; y++)
-    for (let x = 0; x < W; x++) {
-      let m = 0;
-      for (let k = -R; k <= R; k++) {
-        const xx = x + k;
-        if (xx >= 0 && xx < W) m = Math.max(m, d[y * W + xx]);
-      }
-      tmp[y * W + x] = m;
-    }
-  for (let y = 0; y < H; y++)
-    for (let x = 0; x < W; x++) {
-      if (!inside[y * W + x]) continue;
-      let m = 0;
-      for (let k = -R; k <= R; k++) {
-        const yy = y + k;
-        if (yy >= 0 && yy < H) m = Math.max(m, tmp[yy * W + x]);
-      }
-      dm[y * W + x] = m;
-    }
-
-  // Ridge: negative Laplacian of the height field (crests are proud, creases dark).
-  const lap = new Float32Array(W * H);
-  const list = [];
-  const sample = [];
-  for (let y = 0; y < H; y++)
-    for (let x = 0; x < W; x++) {
-      const i = y * W + x;
-      if (!inside[i]) continue;
-      list.push(i);
-      lap[i] = zAt(x + 1, y) + zAt(x - 1, y) + zAt(x, y + 1) + zAt(x, y - 1) - 4 * z[i];
-      if (list.length % 7 === 0) sample.push(Math.abs(lap[i]));
-    }
-  sample.sort((a, b) => a - b);
-  const p90 = sample[Math.floor(sample.length * 0.9)] || 1;
-
-  for (let k = 0; k < count; k++) {
-    const idx = list[(rand() * list.length) | 0];
-    const x0 = idx % W, y0 = (idx / W) | 0;
-    const fx = (zAt(x0 + 1, y0) - zAt(x0 - 1, y0)) / (2 * s);
-    const fy = -(zAt(x0, y0 + 1) - zAt(x0, y0 - 1)) / (2 * s);
-    const wx = (x0 + rand() - W / 2) * s + ox;
-    const wy = (H / 2 - (y0 + rand())) * s + oy;
-    const ridge = -lap[idx] / p90;
-    const thin = (1 - dm[idx] / (B * 0.9)) * 0.9;
-    if (rand() < frontFrac) {
-      const part = d[idx] < B * rimFrac + 1 ? 3 : 0;
-      cloud.add(wx, wy, z[idx], -fx, -fy, 1, ridge, thin, part);
-    } else {
-      cloud.add(wx, wy, -z[idx], -fx, -fy, -1, ridge, thin, 0);
-    }
-  }
-}
 
 // Radius of the bead ring in world units. index.html sizes the loader ring from the same value.
 export const MARK_R = window.dotLoader?.mark.R ?? 1.25;
 
 // ---------- 1: a phone showing the Campus Nutrition "Today" screen ----------
 
-function rrInside(x, y, hw, hh, r) {
-  const qx = Math.abs(x) - hw + r, qy = Math.abs(y) - hh + r;
-  return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r <= 0;
-}
-
-function rrPerim(hw, hh, r, u) {
-  const sx = 2 * (hw - r), sy = 2 * (hh - r), arc = (Math.PI * r) / 2;
-  let s = u * (2 * sx + 2 * sy + 4 * arc);
-  let a;
-  if (s < sx) return [-hw + r + s, hh, 0, 1];
-  s -= sx;
-  if (s < arc) { a = Math.PI / 2 - s / r; return [hw - r + r * Math.cos(a), hh - r + r * Math.sin(a), Math.cos(a), Math.sin(a)]; }
-  s -= arc;
-  if (s < sy) return [hw, hh - r - s, 1, 0];
-  s -= sy;
-  if (s < arc) { a = -s / r; return [hw - r + r * Math.cos(a), -hh + r + r * Math.sin(a), Math.cos(a), Math.sin(a)]; }
-  s -= arc;
-  if (s < sx) return [hw - r - s, -hh, 0, -1];
-  s -= sx;
-  if (s < arc) { a = -Math.PI / 2 - s / r; return [-hw + r + r * Math.cos(a), -hh + r + r * Math.sin(a), Math.cos(a), Math.sin(a)]; }
-  s -= arc;
-  if (s < sy) return [-hw, -hh + r + s, -1, 0];
-  s -= sy;
-  a = Math.PI - s / r;
-  return [-hw + r + r * Math.cos(a), hh - r + r * Math.sin(a), Math.cos(a), Math.sin(a)];
-}
-
-export function buildPhone(seed = 11) {
-  const rand = mulberry32(seed);
-  const c = new Cloud(BUILD);
-  const hw = 0.68, hh = 1.36, zf = 0.08, R = 0.22;
-  const sw = hw - 0.06, sh = hh - 0.06, sr = R - 0.05;
-  const zu = zf + 0.008;
-
-  const fillRect = (n, cx, cy, w, h, z, part, ridge = 0.6, thin = 0.1) => {
-    for (let k = 0; k < n; k++) c.add(cx + (rand() - 0.5) * w, cy + (rand() - 0.5) * h, z, 0, 0, 1, ridge, thin, part);
-  };
-  const fillDisc = (n, cx, cy, r, z, part, ridge = 0.6) => {
-    for (let k = 0; k < n; k++) {
-      const a = rand() * Math.PI * 2, rr = r * Math.sqrt(rand());
-      c.add(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr, z, 0, 0, 1, ridge, 0.15, part);
-    }
-  };
-  const arc = (n, cx, cy, r, th, a0, a1, z, part, ridge = 0.8) => {
-    for (let k = 0; k < n; k++) {
-      const a = a0 + (a1 - a0) * rand(), rr = r + (rand() - 0.5) * th;
-      c.add(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr, z, 0, 0, 1, ridge, 0.1, part);
-    }
-  };
-  const outline = (n, cx, cy, w, h, r, th, z, part) => {
-    for (let k = 0; k < n; k++) {
-      const [x, y, nx, ny] = rrPerim(w / 2, h / 2, r, rand());
-      const j = (rand() - 0.5) * th;
-      c.add(cx + x + nx * j, cy + y + ny * j, z, 0, 0, 1, 0.7, 0.2, part);
-    }
-  };
-
-  // Header: leaf logo, app name, sign-in button.
-  leafIcon(c, rand, 520, -0.44, 1.12, zu);
-  fillRect(420, -0.12, 1.12, 0.38, 0.04, zu, 3);
-  for (let k = 0; k < 520; k++) {
-    const [x, y] = rrPerim(0.11, 0.035, 0.035, rand());
-    const f = Math.sqrt(rand());
-    c.add(0.38 + x * f, 1.12 + y * f, zu, 0, 0, 1, 0.6, 0.1, 3);
-  }
-  // Calories ring: a faint track and a bright 76% progress arc, as on the Today screen.
-  arc(2200, 0, 0.5, 0.36, 0.065, 0, Math.PI * 2, zf + 0.003, 4, 0.3);
-  arc(5200, 0, 0.5, 0.36, 0.065, Math.PI / 2 - Math.PI * 2 * 0.76, Math.PI / 2, zu, 3);
-  fillRect(620, 0, 0.53, 0.2, 0.05, zu, 3);
-  fillRect(300, 0, 0.43, 0.14, 0.024, zu, 3);
-  // Protein, carbs and fat bars.
-  const fills = [0.56, 0.16, 0.18];
-  [-0.36, 0, 0.36].forEach((x, i) => {
-    fillRect(220, x, 0.03, 0.12, 0.022, zu, 3);
-    fillRect(360, x, -0.06, 0.26, 0.03, zf + 0.003, 4, 0.3);
-    const f = fills[i];
-    fillRect(Math.round(150 + 700 * f), x - 0.13 + 0.13 * f, -0.06, 0.26 * f, 0.03, zu, 3);
-  });
-  // Two meal cards with a + button each.
-  [-0.44, -0.76].forEach((y) => {
-    outline(1500, 0, y, 1.06, 0.25, 0.06, 0.012, zu, 3);
-    outline(220, 0.4, y, 0.09, 0.09, 0.045, 0.01, zu, 3);
-    fillRect(300, -0.22, y + 0.04, 0.4, 0.026, zu, 3);
-    fillRect(200, -0.27, y - 0.04, 0.3, 0.02, zu, 3);
-  });
-  // Bottom navigation and the camera.
-  [-0.44, -0.22, 0, 0.22, 0.44].forEach((x, i) => fillDisc(i === 0 ? 320 : 220, x, -1.13, i === 0 ? 0.045 : 0.035, zu, 3));
-  fillDisc(120, 0, 1.27, 0.022, zf + 0.002, 0, 0.4);
-
-  // Body: back, rounded sides and the bezel around the screen.
-  for (let k = 0; k < 9000; ) {
-    const x = (rand() * 2 - 1) * hw, y = (rand() * 2 - 1) * hh;
-    if (!rrInside(x, y, hw, hh, R)) continue;
-    c.add(x, y, -zf, 0, 0, -1, 0, 0, 0);
-    k++;
-  }
-  for (let k = 0; k < 9000; k++) {
-    const [x, y, nx, ny] = rrPerim(hw, hh, R, rand());
-    const ez = rand() * 2 - 1;
-    const tilt = Math.abs(ez) > 0.7 ? Math.sign(ez) * ((Math.abs(ez) - 0.7) / 0.3) * 1.2 : 0;
-    c.add(x, y, ez * zf, nx, ny, tilt, Math.abs(ez) > 0.75 ? 0.7 : 0.1, 0, 0);
-  }
-  for (let k = 0; k < 5200; ) {
-    const x = (rand() * 2 - 1) * hw, y = (rand() * 2 - 1) * hh;
-    if (!rrInside(x, y, hw, hh, R) || rrInside(x, y, sw, sh, sr)) continue;
-    c.add(x, y, zf, 0, 0, 1, 0.2, 0, 0);
-    k++;
-  }
-  // Glass fills the rest: faint sage lens dots.
-  while (c.left > 0) {
-    const x = (rand() * 2 - 1) * sw, y = (rand() * 2 - 1) * sh;
-    if (!rrInside(x, y, sw, sh, sr)) continue;
-    c.add(x, y, zf - 0.004, 0, 0, 1, -0.15, 0, 4);
-  }
-  c.transform(rotMat(0.06, -0.32, 0.03));
-  return c.finish(rand);
-}
-
-function leafIcon(c, rand, n, cx, cy, z) {
-  // A small two-lobed leaf, like the app's logo.
-  for (let k = 0; k < n; ) {
-    const u = rand(), v = rand() * 2 - 1;
-    const w = 0.045 * Math.pow(Math.sin(Math.PI * u), 0.8);
-    if (rand() > w / 0.045) continue;
-    const a = 0.8, L = 0.12;
-    const lx = (u - 0.5) * L, ly = v * w;
-    c.add(cx + lx * Math.cos(a) - ly * Math.sin(a), cy + lx * Math.sin(a) + ly * Math.cos(a), z, 0, 0, 1, Math.abs(v) < 0.12 ? 0.9 : 0.3, 0.3, 2);
-    k++;
-  }
-}
 
 // ---------- 2: a baseball with its seam and 108 stitches ----------
 
-export function buildBaseball(seed = 23) {
-  const rand = mulberry32(seed);
-  const c = new Cloud(BUILD);
-  const Rr = 1.1;
-  const a = 0.7, b = 0.3, k2 = 2 * Math.sqrt(a * b);
-  const seam = (t) => [a * Math.cos(t) + b * Math.cos(3 * t), a * Math.sin(t) - b * Math.sin(3 * t), k2 * Math.sin(2 * t)];
-  const frame = (t) => {
-    const p = seam(t);
-    const T = norm(sub(seam(t + 1e-3), p));
-    const B = norm(cross(p, T));
-    return { p, T, B };
-  };
-  const STITCHES = 108, PER = 120;
-  for (let i = 0; i < STITCHES; i++) {
-    const { p, T, B } = frame(((i + 0.5) / STITCHES) * Math.PI * 2);
-    for (let j = 0; j < PER; j++) {
-      const side = j < PER / 2 ? 1 : -1;
-      const u = rand();
-      const sb = side * (0.085 + (0.012 - 0.085) * u);
-      const st = 0.028 * u + (rand() - 0.5) * 0.012;
-      const q = norm(add(add(p, scale(B, sb + (rand() - 0.5) * 0.006)), scale(T, st)));
-      c.add(q[0] * Rr * 1.02, q[1] * Rr * 1.02, q[2] * Rr * 1.02, q[0], q[1], q[2], 0.9, 0.35, 3);
-    }
-  }
-  for (const side of [1, -1]) {
-    for (let k = 0; k < 3600; k++) {
-      const { p, B } = frame(rand() * Math.PI * 2);
-      const q = norm(add(p, scale(B, side * (0.1 + (rand() - 0.5) * 0.01))));
-      c.add(q[0] * Rr * 0.996, q[1] * Rr * 0.996, q[2] * Rr * 0.996, q[0], q[1], q[2], -0.8, 0, 4);
-    }
-  }
-  while (c.left > 0) {
-    const z = rand() * 2 - 1, ph = rand() * Math.PI * 2, r = Math.sqrt(1 - z * z);
-    const q = [r * Math.cos(ph), r * Math.sin(ph), z];
-    // Leather sits darker than the raised stitches.
-    c.add(q[0] * Rr, q[1] * Rr, q[2] * Rr, q[0], q[1], q[2], -0.55 + (rand() - 0.5) * 0.2, 0, 0);
-  }
-  c.transform(rotMat(0.35, 0.5, 0.55));
-  return c.finish(rand);
-}
 
 // ---------- 3: the ∀ ("for all") with an end-of-proof ∎ ----------
-
-export function buildForall(seed = 31) {
-  const rand = mulberry32(seed);
-  const c = new Cloud(BUILD);
-  const W = 640, H = 640, worldW = 2.9;
-  const top = 96, bot = 560, Lx = 150, Rx = 490, C = 320;
-  const field = rasterField(W, H, (g) => {
-    const line = (x0, y0, x1, y1) => { g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); };
-    g.save();
-    g.beginPath();
-    g.rect(0, top, W, bot - top);
-    g.clip();
-    g.lineCap = 'butt';
-    // Each stroke runs 40 px past the clip at both ends, so the clip cuts them flat.
-    const ext = (x0, x1) => (40 * (x1 - x0)) / (bot - top);
-    const er = ext(Rx - 4, C + 2), el = ext(Lx + 14, C - 6);
-    // A turned upside down: its heavy right stroke becomes the heavy left one.
-    g.lineWidth = 22;
-    line(Rx - 4 - er, top - 40, C + 2 + er, bot + 40);
-    g.lineWidth = 60;
-    line(Lx + 14 - el, top - 40, C - 6 + el, bot + 40);
-    g.restore();
-    const yb = 262, f = (yb - top) / (bot - top);
-    g.lineWidth = 20;
-    line(Lx + (C - Lx) * f, yb, Rx - (Rx - C) * f, yb);
-    g.lineWidth = 16;
-    line(Lx - 56, top + 8, Lx + 44, top + 8);
-    line(Rx - 76, top + 8, Rx + 36, top + 8);
-  });
-  const s = worldW / W;
-  // ∎ sits at the lower right, like the end of a proof.
-  const bx = (Rx - C) * s + 0.25, by = (H / 2 - bot) * s + 0.14, hs = 0.11;
-  for (let k = 0; k < 3000; k++) {
-    const f = (rand() * 6) | 0, u = rand() * 2 - 1, v = rand() * 2 - 1;
-    const axis = f >> 1, sgn = f & 1 ? 1 : -1;
-    const p = [0, 0, 0], n = [0, 0, 0];
-    p[axis] = sgn;
-    n[axis] = sgn;
-    p[(axis + 1) % 3] = u;
-    p[(axis + 2) % 3] = v;
-    const edge = Math.max(Math.abs(u), Math.abs(v)) > 0.85 ? 0.6 : 0;
-    c.add(bx + p[0] * hs, by + p[1] * hs, p[2] * hs * 0.6, n[0], n[1], n[2], edge, 0, 4);
-  }
-  extrude(c, field, c.left, rand, { worldW, depth: 0.15, bevel: 14, oy: 0.03 });
-  return c.finish(rand);
-}
 
 
 // ---------- shared pieces: the bead ring, spheres, thin tubes ----------
@@ -468,8 +151,6 @@ function sphere(c, rand, p, r, count, part = 0, ridge = 0.3) {
 }
 
 
-
-
 const RING_DOTS = 96 * 150;
 const applyM = (m, p) => [m[0] * p[0] + m[1] * p[1] + m[2] * p[2], m[3] * p[0] + m[4] * p[1] + m[5] * p[2], m[6] * p[0] + m[7] * p[1] + m[8] * p[2]];
 
@@ -482,11 +163,6 @@ function tubeDot(c, p, t, rad, rand, ridge, thin, part, face = 0.5) {
   const n = [u[0] * ca + v[0] * sa, u[1] * ca + v[1] * sa, u[2] * ca + v[2] * sa];
   c.add(p[0] + n[0] * rad, p[1] + n[1] * rad, p[2] + n[2] * rad, n[0], n[1], n[2] + face, ridge, thin, part);
 }
-
-
-
-
-
 
 
 // ---------- SLAC section: an atom (nucleus, three orbits, three electrons) ----------
@@ -634,3 +310,111 @@ export function buildRain(seed = 61) {
   }
   return c.finish(rand);
 }
+
+// ---------- section shapes: glucose (Nutrition), Magnus effect (Baseball), trefoil knot (proofs) ----------
+function seg(c, rand, a, b, n, rad, part, ridge = 0.35, thin = 0.3) {
+  const t = norm(sub(b, a));
+  for (let i = 0; i < n; i++) {
+    const u = rand();
+    tubeDot(c, add(a, scale(sub(b, a), u)), t, rad * (0.6 + 0.4 * Math.sqrt(rand())), rand, ridge, thin, part, 0.6);
+  }
+}
+function poly(c, rand, pts, n, rad, part, ridge = 0.35, thin = 0.3, dash = 0) {
+  const L = []; let tot = 0;
+  for (let i = 1; i < pts.length; i++) { const l = Math.hypot(...sub(pts[i], pts[i - 1])); L.push(l); tot += l; }
+  for (let k = 0; k < n; k++) {
+    let s = rand() * tot, i = 0;
+    while (i < L.length - 1 && s > L[i]) { s -= L[i]; i++; }
+    if (dash) { let acc = 0; for (let j = 0; j < i; j++) acc += L[j]; if (((acc + s) / dash) % 1 > 0.55) { k--; continue; } }
+    const a = pts[i], b = pts[i + 1], u = Math.min(1, s / (L[i] || 1));
+    tubeDot(c, add(a, scale(sub(b, a), u)), norm(sub(b, a)), rad * (0.6 + 0.4 * Math.sqrt(rand())), rand, ridge, thin, part, 0.6);
+  }
+}
+
+
+// Campus Nutrition: beta-D-glucose, ball and stick, ring seen at an angle.
+export function buildGlucose(seed = 71) {
+  const rand = mulberry32(seed);
+  const c = new Cloud(BUILD);
+  const R = 0.55, ring = [];
+  for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2 + Math.PI / 6; ring.push([R * Math.cos(a), 0, R * Math.sin(a)]); }
+  // ring[0] = O5, ring[1..5] = C1..C5. Substituents up (+y) or down.
+  const atoms = [], bonds = [];
+  ring.forEach((p, i) => { atoms.push([p, i === 0 ? 'O' : 'C']); bonds.push([p, ring[(i + 1) % 6]]); });
+  const out = (p, s) => { const d = norm([p[0], 0, p[2]]); return add(p, [d[0] * 0.16, s * 0.42, d[2] * 0.16]); };
+  const oh = (p, s) => { const o = out(p, s); atoms.push([o, 'O']); bonds.push([p, o]); const h = add(o, [o[0] * 0.25, s * 0.16, o[2] * 0.25]); atoms.push([h, 'H']); bonds.push([o, h]); };
+  const hh = (p, s) => { const h = out(p, s * 0.7); atoms.push([h, 'H']); bonds.push([p, h]); };
+  oh(ring[1], 1); hh(ring[1], -1);   // C1: beta OH up
+  oh(ring[2], -1); hh(ring[2], 1);  // C2
+  oh(ring[3], 1); hh(ring[3], -1);  // C3
+  oh(ring[4], -1); hh(ring[4], 1);  // C4
+  const c6 = out(ring[5], 1); atoms.push([c6, 'C']); bonds.push([ring[5], c6]); hh(ring[5], -1);
+  const o6 = add(c6, [0.28, 0.24, 0]); atoms.push([o6, 'O']); bonds.push([c6, o6]);
+  const h6 = add(o6, [0.17, 0.08, 0]); atoms.push([h6, 'H']); bonds.push([o6, h6]);
+  for (const [p, el] of atoms) {
+    if (el === 'C') sphere(c, rand, p, 0.115, 2300, 0, 0.55);
+    else if (el === 'O') sphere(c, rand, p, 0.125, 2500, 4, 0.55);
+    else sphere(c, rand, p, 0.06, 700, 2, 0.6);
+  }
+  const per = Math.floor(c.left / bonds.length);
+  bonds.forEach(([a, b], i) => seg(c, rand, a, b, i === bonds.length - 1 ? c.left : per, 0.022, 0, 0.35, 0.3));
+  c.transform(rotMat(0.62, 0.35, 0.08));
+  for (let i = 0; i < c.n * 3; i++) c.pos[i] *= 1.45;
+  for (let i = 0; i < c.n; i++) { c.pos[i * 3] -= 0.05; c.pos[i * 3 + 1] -= 0.1; }
+  return c.finish(rand);
+}
+
+
+function ballInto(c, rand, ctr, Rr, count, rot) {
+  const a = 0.7, b = 0.3, k2 = 2 * Math.sqrt(a * b);
+  const seam = (t) => [a * Math.cos(t) + b * Math.cos(3 * t), a * Math.sin(t) - b * Math.sin(3 * t), k2 * Math.sin(2 * t)];
+  const ns = Math.floor(count * 0.28);
+  for (let i = 0; i < count; i++) {
+    let q;
+    if (i < ns) { const t = rand() * Math.PI * 2, p = seam(t), T = norm(sub(seam(t + 1e-3), p)), B = norm(cross(p, T)); q = norm(add(p, scale(B, (rand() < 0.5 ? 1 : -1) * (0.07 + rand() * 0.03)))); }
+    else { const z = rand() * 2 - 1, ph = rand() * Math.PI * 2, r = Math.sqrt(1 - z * z); q = [r * Math.cos(ph), r * Math.sin(ph), z]; }
+    q = applyM(rot, q);
+    c.add(ctr[0] + q[0] * Rr, ctr[1] + q[1] * Rr, ctr[2] + q[2] * Rr, q[0], q[1], q[2], i < ns ? 0.9 : -0.5, i < ns ? 0.35 : 0, i < ns ? 3 : 0);
+  }
+}
+
+// Baseball Trends: the Magnus effect. A spinning ball, airflow streamlines bending around it, spin and lift arrows.
+export function buildMagnus(seed = 83) {
+  const rand = mulberry32(seed);
+  const c = new Cloud(BUILD);
+  const a = 0.5, U = 1, G = -2.2;
+  ballInto(c, rand, [0, 0, 0], a * 0.98, 16000, rotMat(0.4, 0.6, 0.3));
+  const vel = (x, y) => { const r2 = x * x + y * y, r4 = r2 * r2; return [U * (1 - (a * a * (x * x - y * y)) / r4) + (G * y) / (2 * Math.PI * r2), (-U * 2 * a * a * x * y) / r4 - (G * x) / (2 * Math.PI * r2)]; };
+  const lines = [];
+  for (const y0 of [-1.0, -0.78, -0.56, -0.36, -0.18, 0.18, 0.36, 0.56, 0.78, 1.0]) {
+    let x = -1.6, y = y0; const pts = [[x, y, 0]];
+    for (let s = 0; s < 4000 && x < 1.6; s++) { const [u, v] = vel(x, y), m = Math.hypot(u, v) || 1; x += (u / m) * 0.004; y += (v / m) * 0.004; if (Math.hypot(x, y) < a * 1.04) break; if (s % 6 === 0) pts.push([x, y, 0]); }
+    if (pts.length > 4) lines.push(pts);
+  }
+  // spin arrow (arc in front of the ball) and lift arrow
+  const arc = []; for (let i = 0; i <= 40; i++) { const t = 2.2 - (i / 40) * 2.0; arc.push([0.68 * Math.cos(t), 0.68 * Math.sin(t), 0.25]); }
+  poly(c, rand, arc, 2200, 0.016, 2, 0.6, 0.3);
+  const e = arc[arc.length - 1], d = norm(sub(e, arc[arc.length - 3]));
+  const side = norm(cross(d, [0, 0, 1]));
+  seg(c, rand, e, add(e, add(scale(d, -0.1), scale(side, 0.07))), 300, 0.014, 2);
+  seg(c, rand, e, add(e, add(scale(d, -0.1), scale(side, -0.07))), 300, 0.014, 2);
+  seg(c, rand, [0, 0.58, 0], [0, 1.12, 0], 1400, 0.018, 4, 0.6, 0.3);
+  seg(c, rand, [0, 1.16, 0], [-0.07, 1.04, 0], 250, 0.014, 4); seg(c, rand, [0, 1.16, 0], [0.07, 1.04, 0], 250, 0.014, 4);
+  const per = Math.floor(c.left / lines.length);
+  lines.forEach((pts, i) => poly(c, rand, pts, i === lines.length - 1 ? c.left : per, 0.008, 3, 0.3, 0.3));
+  c.transform(rotMat(0.15, -0.35, 0));
+  return c.finish(rand);
+}
+
+
+// Left to Solve: a trefoil knot, the simplest knot that cannot be untied.
+export function buildTrefoil(seed = 139) {
+  const rand = mulberry32(seed);
+  const c = new Cloud(BUILD);
+  const K = (t) => [(Math.sin(t) + 2 * Math.sin(2 * t)) * 0.36, (Math.cos(t) - 2 * Math.cos(2 * t)) * 0.36, -Math.sin(3 * t) * 0.36];
+  while (c.left > 0) { const t = rand() * Math.PI * 2, p = K(t), d = norm(sub(K(t + 1e-3), p)); tubeDot(c, p, d, 0.13, rand, rand() < 0.12 ? 0.8 : -0.1, 0, rand() < 0.08 ? 3 : 0, 0); }
+  c.transform(rotMat(0.3, 0.2, 0));
+  return c.finish(rand);
+}
+
+

@@ -4,8 +4,8 @@ A single page drawn in 39,605 glowing dots (three.js), one for every line of che
 a ring of 96 beads, with an accretion disk that turns by Kepler's law and Doppler beaming on the
 side moving toward the viewer. The loader's progress ring is drawn exactly where those beads land,
 so the ring becomes the logo. As visitors scroll, the dots re-form into an atom for the SLAC
-internship, a phone for the Campus Nutrition Planner, a baseball for Baseball Trends, and a ∀ for
-the Lean proofs, then return to the mark for contact.
+internship, a glucose molecule for the Campus Nutrition Planner, airflow around a spinning ball
+(the Magnus effect) for Baseball Trends, and a trefoil knot for the Lean proofs, then return to the mark for contact.
 The cursor is a small light that the shapes turn toward.
 
 ## Built for recruiters
