@@ -144,20 +144,14 @@
           </div>
         </div>
         <div class="evidence">
-          <div class="lead-stat">
-            <p class="ls-num"><b>800+</b><span>network devices watched across LCLS, LCLS-II and FACET</span></p>
-            <ul class="ls-points">
-              <li>Checks every device every 5 minutes, 32 at a time</li>
-              <li>Emails responders when one goes down, after a recheck so blips don't page anyone</li>
-              <li>Discovers new devices on its own; production and dev kept separate</li>
-            </ul>
+          <p class="ls-num"><b>800+</b><span>network devices watched across LCLS, LCLS-II and FACET</span></p>
+          <div class="ba" role="table" aria-label="What changed after the service shipped">
+            <div class="ba-head" role="row"><span role="columnheader">Before</span><span aria-hidden="true"></span><span role="columnheader">After</span></div>
+            <div class="ba-row" role="row"><p class="ba-k" role="rowheader">Finding outages</p><span role="cell" class="ba-was">Noticed and reported by hand</span><i aria-hidden="true">→</i><span role="cell" class="ba-now">Checked automatically every 5 minutes</span></div>
+            <div class="ba-row" role="row"><p class="ba-k" role="rowheader">Seeing what's down</p><span role="cell" class="ba-was">No single place to look</span><i aria-hidden="true">→</i><span role="cell" class="ba-now">One live viewer with status and history</span></div>
+            <div class="ba-row" role="row"><p class="ba-k" role="rowheader">Alerting</p><span role="cell" class="ba-was">Whoever noticed passed it on</span><i aria-hidden="true">→</i><span role="cell" class="ba-now">Responders emailed, after a recheck rules out blips</span></div>
+            <div class="ba-row" role="row"><p class="ba-k" role="rowheader">Speed</p><span role="cell" class="ba-was">One slow device could stall a scan</span><i aria-hidden="true">→</i><span role="cell" class="ba-now">32 checks at once; a pass never waits on one</span></div>
           </div>
-          <ol class="flow-card" aria-label="How the monitoring service works">
-            <li><b>Schedule</b><span>runs every 5 minutes; one run at a time</span></li>
-            <li><b>Check</b><span>every device, 32 in parallel</span></li>
-            <li><b>Confirm</b><span>a second, longer check before anything is marked down</span></li>
-            <li><b>Record &amp; alert</b><span>history saved; responders emailed; the viewer reads it</span></li>
-          </ol>
         </div>
       </div>
     </section>
@@ -192,18 +186,22 @@
           </details>
         </div>
         <div class="evidence">
-          <div class="lead-stat">
-            <p class="ls-num"><b><a class="src" href="https://github.com/TeranUpchurch/campus-nutrition-planner/blob/main/shared/diningSchools.js" title="Source: the list of supported schools">27</a></b><span>universities' dining menus, read live every day</span></p>
-            <ul class="ls-points">
-              <li>Log a dining-hall meal in one tap, enforced by a usability test in CI</li>
-              <li>Works without an account or signal; syncs across devices when signed in</li>
-              <li>Every change tested in Chrome, Firefox and WebKit before it merges</li>
-            </ul>
-          </div>
-          <figure class="shot shot-phone">
-            <img src="img/nutrition-menu.webp" width="308" height="440" loading="lazy" decoding="async" alt="Campus Nutrition Planner on a phone: Purdue's live dinner menu with meal-period filters, dietary labels and a Log button on each dish">
-            <figcaption>Live menu, Purdue dinner · Dec 17</figcaption>
+          <p class="ls-num"><b><a class="src" href="https://github.com/TeranUpchurch/campus-nutrition-planner/blob/main/shared/diningSchools.js" title="Source: the list of supported schools">27</a></b><span>universities' dining menus, read live every day</span></p>
+          <figure class="tour">
+            <div class="tour-shot">
+              <img src="img/nutrition-menu.webp" width="308" height="440" loading="lazy" decoding="async" alt="Campus Nutrition Planner on a phone: Purdue's live dinner menu with meal-period filters, dietary labels and a Log button on each dish">
+              <span class="pin" style="top:9%" aria-hidden="true">1</span>
+              <span class="pin" style="top:25%" aria-hidden="true">2</span>
+              <span class="pin" style="top:65%" aria-hidden="true">3</span>
+            </div>
+            <ol class="tour-list">
+              <li><b>Today's real menu</b><span>pulled live, by meal period</span></li>
+              <li><b>Search &amp; diet filters</b><span>vegan, halal, gluten-free and more</span></li>
+              <li><b>One-tap log</b><span>nutrients added to your day</span></li>
+            </ol>
+            <figcaption>Purdue · Dec 17</figcaption>
           </figure>
+          <a class="try-qr" href="https://campus-nutrition.netlify.app/"><svg aria-hidden="true" viewBox="0 0 29 29" class="qr"><path class="qrline" stroke="currentColor" d="M0 0.5h7m2 0h1m2 0h8m2 0h7m-29 1h1m5 0h1m6 0h4m1 0h1m1 0h1m1 0h1m5 0h1m-29 1h1m1 0h3m1 0h1m2 0h3m2 0h1m1 0h2m4 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m2 0h2m2 0h1m1 0h2m1 0h1m3 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m4 0h1m1 0h6m3 0h1m1 0h3m1 0h1m-29 1h1m5 0h1m1 0h1m1 0h6m1 0h4m1 0h1m5 0h1m-29 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-20 1h1m2 0h1m2 0h3m2 0h1m-21 1h1m2 0h1m1 0h2m1 0h1m1 0h1m7 0h1m1 0h2m1 0h1m-24 1h2m3 0h1m2 0h1m1 0h1m5 0h1m3 0h1m1 0h1m2 0h1m2 0h1m-25 1h5m2 0h2m3 0h2m1 0h1m1 0h1m2 0h4m-28 1h2m1 0h1m4 0h4m2 0h2m3 0h2m5 0h2m-28 1h2m3 0h2m3 0h2m4 0h2m1 0h5m1 0h1m1 0h2m-29 1h3m2 0h1m2 0h1m2 0h2m6 0h2m-20 1h1m2 0h4m2 0h3m3 0h1m5 0h1m1 0h5m-29 1h1m1 0h2m1 0h1m1 0h1m1 0h6m1 0h2m4 0h1m1 0h2m1 0h1m-27 1h1m1 0h1m2 0h2m2 0h1m1 0h4m1 0h1m1 0h1m7 0h1m-27 1h1m1 0h2m2 0h2m3 0h1m8 0h3m1 0h1m2 0h1m-29 1h1m2 0h4m1 0h1m1 0h4m6 0h2m1 0h2m2 0h2m-27 1h3m2 0h2m2 0h1m1 0h1m1 0h4m1 0h1m1 0h2m3 0h2m-29 1h1m3 0h1m1 0h1m2 0h3m2 0h2m4 0h5m1 0h1m-19 1h1m4 0h1m2 0h3m1 0h1m3 0h1m1 0h3m-29 1h7m2 0h3m1 0h2m5 0h1m1 0h1m1 0h1m2 0h1m-28 1h1m5 0h1m1 0h2m2 0h2m2 0h1m3 0h1m3 0h3m-27 1h1m1 0h3m1 0h1m3 0h1m3 0h1m1 0h2m2 0h5m2 0h2m-29 1h1m1 0h3m1 0h1m1 0h2m3 0h2m4 0h1m2 0h6m-28 1h1m1 0h3m1 0h1m3 0h1m1 0h3m2 0h1m1 0h1m4 0h3m1 0h1m-29 1h1m5 0h1m2 0h1m5 0h1m1 0h1m2 0h1m1 0h1m1 0h1m2 0h1m-28 1h7m1 0h5m2 0h1m1 0h1m2 0h1m1 0h1m1 0h2m1 0h1"/></svg><span><b>Try it on your phone</b>Scan to open the live app. No account needed.</span></a>
         </div>
       </div>
     </section>
@@ -299,13 +297,19 @@
         <p class="kicker">05 · Contact</p>
         <h2>Let's build something.</h2>
         <p class="desc">I'm looking for software engineering roles. I work across the stack, from React interfaces to Express APIs, data pipelines and test suites. What ties my work together is a taste for being provably right: nutrition numbers students rely on, models that have to beat a baseline before they ship, and proofs a machine has to accept.</p>
-        <ul class="ways" aria-label="How I work">
-          <li><b>Ship small, test everything.</b> Every change goes through a pull request and CI.</li>
-          <li><b>Measure honestly.</b> I publish the experiments that didn't work, too.</li>
-          <li><b>AI as a power tool.</b> Agents write a lot of code with me; I own the design, the review and the result.</li>
-        </ul>
-        <p class="school">University of the Pacific · Dec 2026</p>
-        <p class="stack">JavaScript · Python · Java · C++ · Lean 4 · React · Node · MongoDB · Playwright · CI/CD</p>
+        <div class="facts" aria-label="At a glance">
+          <dl class="facts-list">
+            <div><dt>Degree</dt><dd>B.S. Computer Science<br>University of the Pacific, Dec 2026</dd></div>
+            <div><dt>Looking for</dt><dd>Full-time software engineering roles</dd></div>
+            <div><dt>Recognition</dt><dd>1st place, Senior Project Showcase<br>SLAC Spot Award<br>Top 4% on Left to Solve</dd></div>
+          </dl>
+          <dl class="facts-skills">
+            <div><dt>Languages</dt><dd><span>Python</span><span>JavaScript</span><span>Java</span><span>C++</span><span>SQL</span><span>Lean 4</span></dd></div>
+            <div><dt>Web &amp; data</dt><dd><span>React</span><span>Node.js</span><span>Express</span><span>MongoDB</span><span>SQLite</span></dd></div>
+            <div><dt>Tooling</dt><dd><span>Playwright</span><span>GitHub Actions</span><span>Git</span><span>Linux</span></dd></div>
+            <div><dt>AI</dt><dd><span>Claude API</span><span>AI coding agents</span></dd></div>
+          </dl>
+        </div>
         <div class="links">
           <a class="btn solid" href="mailto:teranupchurch@gmail.com">Email me</a>
           <a class="btn" href="https://www.linkedin.com/in/teran-upchurch-8a46a62ba">LinkedIn ↗</a>
