@@ -193,8 +193,8 @@ const dotsVertex = /* glsl */ `
       b = mix(b, rb, rF);
     }
 
-    float glint = step(1.5, part) * step(part, 4.5) * smoothstep(0.09, 0.0, abs(home.x - uGlint));
-    b += glint * 1.2;
+    float glint = step(1.5, part) * step(part, 4.5) * smoothstep(0.16, 0.0, abs(home.x - uGlint));
+    b += glint * 0.6;
     float band = lp.y - lp.x * 0.5 - uShine;
     float shine = exp(-band * band * 4.0);
     b += shine * 1.3;
@@ -218,7 +218,7 @@ const dotsFragment = /* glsl */ `
     float a = exp(-16.0 * r * r) * vA;
     vec3 ink = mix(uInk, uCream, vShine * 0.6);
     ink = mix(ink, uBlue, vLens * 0.6);
-    ink = mix(ink, uBlue, vGlint * 0.7);
+    ink = mix(ink, uBlue, vGlint * 0.45);
     gl_FragColor = vec4(ink * vB * a, 1.0);
   }
 `;
@@ -498,13 +498,13 @@ function start(shapes) {
 
     if (!reduce && t >= nextGlint) {
       glintStart = t;
-      nextGlint += 6;
+      nextGlint += 10;
       gMin = target.accentMin * U.uScale.value + U.uShift.value.x - 0.15;
       gMax = target.accentMax * U.uScale.value + U.uShift.value.x + 0.15;
     }
     if (glintStart !== null) {
-      const g = (t - glintStart) / 0.9;
-      if (g <= 1) U.uGlint.value = gMin + (gMax - gMin) * g;
+      const g = (t - glintStart) / 1.8;
+      if (g <= 1) U.uGlint.value = gMin + (gMax - gMin) * (g * g * (3 - 2 * g));
       else { U.uGlint.value = -9; glintStart = null; }
     }
 
