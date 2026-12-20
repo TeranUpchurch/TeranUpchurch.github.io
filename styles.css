@@ -1124,3 +1124,45 @@ html.exploring, html.exploring body { overflow: hidden; overscroll-behavior: non
 /* The SLAC role reads as a job at a glance: title in the sans, dates and place beside it. */
 .role-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-top: 10px; }
 .role-line b { font: 500 17px/1.2 var(--font-sans); text-transform: none; letter-spacing: 0; color: var(--color-paper); }
+
+/* The loader ring, count and label sit where the intro mark will land (markBox in index.html). */
+.loader-ring, .loader-count, .loader-label { top: var(--my, 50%); left: var(--mx, 50%); }
+
+/* Explore on phones: group names stay visible in the landmark strip, the zoom and reset buttons
+   stack on the right, and the details card can be put away. */
+.ex-card { position: absolute; padding-right: 36px; }
+.ex-card-x { position: absolute; top: 6px; right: 6px; width: 30px; height: 30px; border: 0; border-radius: 6px; background: none; font: 18px/1 var(--font-sans) !important; color: var(--color-dots) !important; }
+.ex-card-x:hover { color: var(--color-paper) !important; background: color-mix(in srgb, var(--color-paper) 8%, transparent); }
+@media (max-width: 900px) {
+  .ex-list { right: 12px; gap: 14px; }
+  .ex-group p { display: block; flex: none; margin: 0 2px 0 0; font-size: 9px; white-space: nowrap; }
+  .ex-group button { padding: 9px 12px; }
+  .ex-ctrls { bottom: 66px; flex-direction: column; }
+  .ex-ctrls button { min-width: 42px; height: 42px; }
+  .ex-ctrls .ex-reset { display: block; padding: 0; font-size: 10px !important; }
+  .ex-card { bottom: 66px; right: 66px; }
+  .ex-head { bottom: 70px; }
+  .ex-head span { max-width: calc(100vw - 140px); white-space: normal; line-height: 1.6; }
+}
+
+/* A phone on its side: text on the left, the shape on the right (see layoutFor in main.js). */
+@media (max-width: 900px) and (orientation: landscape) and (max-height: 520px) {
+  .intro-id, .intro .tagline { top: 64px; max-width: 46vw; }
+  .intro .tagline { top: 126px; }
+  .glance { left: var(--edge); right: auto; width: 46vw; bottom: 58px; gap: 10px 14px; }
+  .glance b { font-size: 12.5px; }
+  .hint { left: 71%; bottom: 18px; }
+  .scene:not(.intro) { padding-top: 0; align-items: center; }
+  .panel, .colophon .panel { width: 58%; padding: 76px 24px 48px var(--edge); background: linear-gradient(to right, rgb(15 17 13 / 0.94) 82%, rgb(15 17 13 / 0)); }
+  .colophon .panel { width: 100%; padding-inline: 12%; background: none; }
+  .ex-head { top: 18px; bottom: auto; }
+  .ex-card { left: 12px; right: auto; width: min(340px, 46vw); top: 64px; bottom: auto; }
+  .ex-ctrls { bottom: 66px; flex-direction: row; }
+}
+@media (max-width: 900px) and (orientation: landscape) and (max-height: 520px) { .hint { display: none; } }
+@media (max-width: 900px) {
+  .ex-ctrls .ex-reset { min-width: 52px; font-size: 0 !important; }
+  .ex-ctrls .ex-reset::after { content: "Reset"; font: 11px var(--font-mono); }
+  .ex-ctrls button { min-width: 52px; }
+}
+@media (max-width: 900px) and (orientation: landscape) and (max-height: 520px) { .ex-head span { display: none; } }

@@ -487,10 +487,13 @@ function start(shapes) {
   }
 
   // ---------- layout ----------
-  let halfW = 1, halfH = 1, narrow = false;
+  let halfW = 1, halfH = 1, narrow = false, land = false, intro = { x: 0, y: 0, s: MARK_S.desk };
   const twoCol = SCENES.map((_, i) => !!sections.find((s) => +s.dataset.scene === i)?.querySelector('.panel > .evidence, .panel.split'));
   const layoutFor = (i) => {
     const sc = SCENES[i];
+    if (i === 0) return intro; // placed with the loader ring (loader.markBox)
+    // A phone on its side: the text takes the left, the shape sits in the right part of the screen.
+    if (land && sc.mob.y === 'top') return { x: halfW * 0.5, y: -halfH * 0.04, s: sc.mob.s * 1.35 };
     if (narrow) return { x: 0, y: sc.mob.y === 'top' ? halfH * 0.6 : sc.mob.y, s: sc.mob.s };
     // Sections laid out in columns either side (an evidence column, or .split) center the shape between them on wide screens.
     const two = twoCol[i] && innerWidth >= 1180 && page.dataset.mode !== 'plain';
@@ -505,14 +508,20 @@ function start(shapes) {
     camera.position.set(0, 0, dist);
     camera.lookAt(0, 0, 0);
     camera.updateProjectionMatrix();
-    // The loader's SVG ring is drawn where the mark's 96 beads land (see ringPx in index.html).
-    U.uRingRadius.value = (loader.ringPx() * 2 * dist * T15) / h;
     halfH = dist * T15;
     halfW = halfH * camera.aspect;
     narrow = w <= 900; // phones and tablets in portrait get the stacked layout (matches styles.css)
+    land = narrow && w > h && h <= 520; // a phone on its side
+    // The loader's SVG ring is drawn where the mark's 96 beads land (see markBox in index.html).
+    loader.place();
+    const mb = loader.markBox(), px2w = (2 * halfH) / h;
+    U.uRingRadius.value = mb.R * px2w;
+    U.uRingCenter.value.set((mb.x - w / 2) * px2w, -(mb.y - h / 2) * px2w, 0);
+    intro = { x: U.uRingCenter.value.x, y: U.uRingCenter.value.y, s: mb.R / (1.25 * Math.min(h / 4.7, w / 3.4)) };
   }
   resize();
   addEventListener('resize', resize);
+  if (document.fonts) document.fonts.ready.then(resize); // the text's final size moves the gap the mark sits in
   const lay = layoutFor(activeScene);
   U.uShift.value.set(lay.x, lay.y, 0);
   U.uScale.value = lay.s;
@@ -666,8 +675,16 @@ function start(shapes) {
     if (key) {
       if (!probeW) { probeW = probe.offsetWidth; probeH = probe.offsetHeight; } // measured when its text changes
       const w = probeW, h = probeH;
-      const x = px + 18 + w > innerWidth - 8 ? px - 18 - w : px + 18;
-      const y = Math.min(innerHeight - h - 8, Math.max(8, py + 16));
+      let x, y;
+      if (mode === 'touch') { // above the finger, which would cover it
+        x = px - w / 2;
+        y = py - h - 34 >= 64 ? py - h - 34 : py + 40;
+      } else {
+        x = px + 18 + w > innerWidth - 8 ? px - 18 - w : px + 18;
+        y = py + 16;
+      }
+      x = Math.min(innerWidth - w - 8, Math.max(8, x));
+      y = Math.min(innerHeight - h - 8, Math.max(8, y));
       probe.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
     }
     U.uHi.value = info ? 0 : g;
@@ -690,9 +707,9 @@ function start(shapes) {
   exEl.setAttribute('aria-label', 'Explore the Milky Way');
   exEl.innerHTML = `
     <button class="ex-close" type="button"><span aria-hidden="true">←</span> Back to the portfolio <kbd>Esc</kbd></button>
-    <div class="ex-head"><b>The Milky Way</b><span>${touchUI ? 'Drag to turn · Pinch to zoom · Tap a landmark' : 'Drag to turn · Scroll to zoom · Click a landmark'}</span></div>
+    <div class="ex-head"><b>The Milky Way</b><span>${touchUI ? 'Drag to turn · Pinch or double-tap to zoom · Tap a landmark' : 'Drag to turn · Scroll to zoom · Click a landmark'}</span></div>
     <nav class="ex-list" aria-label="Landmarks"></nav>
-    <div class="ex-card" aria-live="polite" hidden><b></b><span></span></div>
+    <div class="ex-card" aria-live="polite" hidden><b></b><span></span><button type="button" class="ex-card-x" aria-label="Hide details">×</button></div>
     <div class="ex-ctrls"><button type="button" data-z="0.7" aria-label="Zoom in">+</button><button type="button" data-z="1.4" aria-label="Zoom out">−</button><button type="button" class="ex-reset">Reset view</button></div>
     <div class="ex-reticle" aria-hidden="true"></div>
     <div class="ex-tags"></div>`;
@@ -842,7 +859,8 @@ function start(shapes) {
   const nearMark = (x, y) => { const [cx, cy, r] = markPx(); return Math.hypot(x - cx, y - cy) < r * 0.75; };
 
   const ptrs = new Map();
-  let downAt = null, moved = 0, lastSpan = 0, lastMid = null;
+  let downAt = null, moved = 0, lastSpan = 0, lastMid = null, lastTap = null;
+  card.querySelector('.ex-card-x').addEventListener('click', () => { card.hidden = true; });
   exEl.addEventListener('pointerdown', (e) => {
     if (e.target.closest('button, nav, .ex-card')) return;
     exEl.setPointerCapture(e.pointerId);
@@ -876,9 +894,13 @@ function start(shapes) {
     if (ptrs.size) return;
     exEl.classList.remove('dragging');
     if (downAt && moved <= 6 && performance.now() - downAt[2] < 600) {
-      const m = galaxy.pick(e.clientX, e.clientY, touchUI ? 26 : 16);
-      if (m) flyTo(m);
-      else if (nearMark(e.clientX, e.clientY)) flyTo(centreMark);
+      const m = galaxy.pick(e.clientX, e.clientY, touchUI ? 32 : 16);
+      const now = performance.now();
+      if (m) { flyTo(m); lastTap = null; }
+      else if (nearMark(e.clientX, e.clientY)) { flyTo(centreMark); lastTap = null; }
+      else if (lastTap && now - lastTap[2] < 350 && Math.hypot(e.clientX - lastTap[0], e.clientY - lastTap[1]) < 40) {
+        zoomBy(0.5, e.clientX, e.clientY); lastTap = null; // double-tap empty space: zoom in there
+      } else lastTap = [e.clientX, e.clientY, now];
     }
     downAt = null;
   };
