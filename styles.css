@@ -928,3 +928,41 @@ html:has(.page[data-mode="plain"]) { scroll-snap-type: none; }
 .probe span { font-size: 12px; line-height: 1.45; color: var(--color-dots); }
 @media (prefers-reduced-motion: reduce) { .probe { transition: none; } }
 @media print { .probe { display: none; } }
+
+/* ---------- Plain view, Dec 2026: a centered two-column document ----------
+   One content width for every section. Projects: write-up left, evidence right. Contact: details right. */
+:is(html:not(.js) .page, .page[data-mode="plain"]) { --plainw: min(1120px, calc(100vw - 2 * var(--edge))); }
+:is(html:not(.js) .page, .page[data-mode="plain"]) .intro { padding: 148px calc((100% - var(--plainw)) / 2) 64px; }
+:is(html:not(.js) .page, .page[data-mode="plain"]) :is(.panel, .colophon .panel) { width: var(--plainw); max-width: none; margin-inline: auto; padding: 64px 0; }
+:is(html:not(.js) .page, .page[data-mode="plain"]) .evidence .shot:not(.shot-phone) img { width: 100%; }
+:is(html:not(.js) .page, .page[data-mode="plain"]) .evidence .shot-phone img { width: 190px; }
+@media (min-width: 1000px) {
+  :is(html:not(.js) .page, .page[data-mode="plain"]) .intro .glance { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; width: 100%; margin-top: 56px; }
+  :is(html:not(.js) .page, .page[data-mode="plain"]) .intro .glance a { width: auto; }
+  /* projects */
+  :is(html:not(.js) .page, .page[data-mode="plain"]) .panel:has(> .evidence) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 400px); column-gap: clamp(40px, 5vw, 80px); align-items: start; }
+  :is(html:not(.js) .page, .page[data-mode="plain"]) .panel > .story { display: block; grid-column: 1; }
+  :is(html:not(.js) .page, .page[data-mode="plain"]) .panel > .evidence { display: block; grid-column: 2; position: sticky; top: 104px; }
+  :is(html:not(.js) .page, .page[data-mode="plain"]) .evidence > :first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+  :is(html:not(.js) .page, .page[data-mode="plain"]) .evidence .stats { gap: 12px; }
+  :is(html:not(.js) .page, .page[data-mode="plain"]) .evidence .stats dd { font-size: 30px; }
+  /* contact: write-up and links left, details right */
+  :is(html:not(.js) .page, .page[data-mode="plain"]) #contact .panel.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 440px); column-gap: clamp(40px, 5vw, 80px); align-items: start; grid-auto-flow: dense; }
+  :is(html:not(.js) .page, .page[data-mode="plain"]) #contact .panel.split > * { grid-column: 1; }
+  :is(html:not(.js) .page, .page[data-mode="plain"]) #contact .panel.split > .facts { grid-column: 2; grid-row: 1 / span 8; margin-top: 0; }
+  /* colophon: heading left, text right, like a document's closing note */
+  :is(html:not(.js) .page, .page[data-mode="plain"]) #colophon .panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); column-gap: clamp(40px, 5vw, 80px); }
+  :is(html:not(.js) .page, .page[data-mode="plain"]) #colophon .panel { grid-auto-flow: dense; row-gap: 0; }
+  :is(html:not(.js) .page, .page[data-mode="plain"]) #colophon .panel > .kicker { grid-column: 1; grid-row: 1; }
+  :is(html:not(.js) .page, .page[data-mode="plain"]) #colophon .panel > h2 { grid-column: 1; grid-row: 2 / span 12; align-self: start; }
+  :is(html:not(.js) .page, .page[data-mode="plain"]) #colophon .panel > :not(.kicker, h2) { grid-column: 2; max-width: 68ch; }
+  :is(html:not(.js) .page, .page[data-mode="plain"]) #colophon .panel > :not(.kicker, h2):first-of-type { margin-top: 0; }
+}
+@media print {
+  /* sections flow on from each other; only small blocks stay whole */
+  .scene { page-break-inside: auto !important; break-inside: auto !important; }
+  .scene.colophon, .tour, .shot, .src-note { display: none !important; }
+  .ba, .scorecard, .highlights, .facts, .psr > div, .stats, .lead-stat, .deep li { break-inside: avoid; }
+  .panel h2 { break-after: avoid; }
+  .page[data-mode="plain"] .panel, .panel { padding: 12px 0 !important; }
+}
