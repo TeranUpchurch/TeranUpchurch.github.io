@@ -46,10 +46,12 @@
   .case-stats { grid-template-columns: repeat(2, 1fr); row-gap: 22px; }
   .cards { grid-template-columns: 1fr; }
   .case-nav { gap: 14px; }
-  .arch { overflow-x: auto; margin-inline: calc(-1 * var(--edge)); padding-inline: var(--edge); }
-  .arch svg { min-width: 680px; }
-  .arch figcaption { position: sticky; left: 0; max-width: calc(100vw - 2 * var(--edge)); }
+  /* On a phone the wide diagram becomes the same steps, read top to bottom. */
+  .arch svg { display: none; }
+  .arch .arch-steps { display: block; }
 }
+.arch-steps { display: none; }
+.case-sec > p.stack { font: 12px/1.75 var(--font-mono); letter-spacing: 0.03em; color: var(--color-tech); }
 @media print {
   .case-top { position: static; background: none; backdrop-filter: none; }
   .case-sec > p, .lede, .cards p, .note { color: #333 !important; }

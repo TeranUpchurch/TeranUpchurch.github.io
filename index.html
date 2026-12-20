@@ -32,8 +32,7 @@
   <script type="importmap">
   {
     "imports": {
-      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"
     }
   }
   </script>
@@ -407,7 +406,7 @@
         var pre = document.createElement('link');
         pre.rel = 'modulepreload';
         pre.crossOrigin = 'anonymous';
-        pre.href = 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+        pre.href = 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
         document.head.appendChild(pre);
       }
       btn.addEventListener('click', function () { setPlain(page.dataset.mode !== 'plain', true); });

@@ -114,6 +114,13 @@
             <text class="s" x="739" y="130">status · RTT · ports</text>
           </g>
         </svg>
+        <ol class="flow-card arch-steps">
+          <li><b>Two scheduled runs</b><span>cron starts the service for the production devices and, on its own schedule, for the separate development network.</span></li>
+          <li><b>The monitoring service</b><span>Finds devices by network group, pings them in parallel, confirms a failure before marking a device down, reads ports and firmware, and skips logins that just failed. A lock file allows one run at a time.</span></li>
+          <li><b>Two SQLite databases</b><span>Production and development results are stored apart.</span></li>
+          <li><b>Email alerts</b><span>Responders hear about new outages; muted devices are filtered out.</span></li>
+          <li><b>The PyDM viewer</b><span>Reads both databases to show status, response times and ports.</span></li>
+        </ol>
         <figcaption>The service writes, the viewer reads. Opening the viewer doesn't start a scan (an optional refresh button can, where allowed), so it's quick to open from any network.</figcaption>
       </figure>
     </section>

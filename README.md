@@ -34,8 +34,8 @@ The cursor is a small light that the shapes turn toward.
 
 ## Before publishing
 
-The résumé button is a placeholder ("Résumé · coming soon"). Put `resume.pdf` in this folder,
-then replace both résumé placeholders (top bar and Contact section) with the links in the comments above them.
+The résumé links (top bar, Contact section and the SLAC case study) open `resume.pdf` in this folder.
+To update it, replace that file with the new PDF.
 
 ## Preview locally
 

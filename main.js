@@ -230,6 +230,13 @@ const dotsVertex = /* glsl */ `
       float fade = 1.0 - smoothstep(0.7, 1.62, length(vec2(fp.x, fp.y * 1.25)));
       b *= mix(1.0, (0.3 + 3.6 * pow(g, 7.0)) * fade, flowW);
     }
+    // Spin arrow (kind 8): pulses of light run along the arrow toward its head at the ball's own turning rate
+    // (param = angle travelled / spin rate), so the direction of spin reads at a glance.
+    float arrowW = (aFromM.x > 7.5 && aFromM.x < 8.5 ? 1.0 - em : 0.0) + (aToM.x > 7.5 && aToM.x < 8.5 ? em : 0.0);
+    if (arrowW > 0.0) {
+      float g = fract((mot.y - uAnim * uFlow) / 0.55);
+      b *= mix(1.0, 1.05 + 1.9 * pow(g, 6.0), arrowW);
+    }
     // Spacetime sheet: wave crests catch the light, the sheet dissolves softly at its edge, and dips glow faintly.
     float gwW = (aFromM.x > 6.5 && aFromM.x < 7.5 ? 1.0 - em : 0.0) + (aToM.x > 6.5 && aToM.x < 7.5 ? em : 0.0);
     if (gwW > 0.0) {
@@ -313,7 +320,7 @@ const dotsVertex = /* glsl */ `
     vA = mix(0.75, 1.0, e);
     vShine = max(max(shine * 0.45, rainHead * rF), hi * 0.55);
     vGlint = glint;
-    vLens = max(isLens, rainTrail * rF * 0.8);
+    vLens = max(max(isLens, rainTrail * rF * 0.8), arrowW * 0.8); // the spin arrow takes the blue tint too
     gl_PointSize = uSize * (0.45 + r2 * r2 * 1.3) * (1.0 + shine * 0.25) / -mv.z;
   }
 `;
@@ -900,7 +907,7 @@ function start(shapes) {
     1: [['Electron', 'electron  e⁻', 30], ['Proton|Neutron', 'nucleus  p⁺ n⁰', 205], ['Electron orbit', 'orbit', 320]],
     2: [['ring oxygen', 'ring oxygen', 150], ['anomeric', 'C1  anomeric carbon', 330], ['hydroxyl oxygen', 'OH  hydroxyl', 35]],
     3: [['^Spin', 'backspin  ω', 140], ['Magnus force', 'Magnus lift', 90], ['Airflow over', 'faster air · lower pressure', 28], ['Airflow under', 'slower air · higher pressure', 330]],
-    4: [['Crossing number', 'crossing', 30], ['Trefoil knot', 'trefoil  3₁', 210]],
+    4: [['^Crossing', 'crossing', 30], ['Trefoil knot', 'trefoil  3₁', 210]],
     5: [['Neutron star', 'neutron star', 40], ['Gravitational waves', 'gravitational waves', 330], ['^Spacetime', 'spacetime', 205]],
   };
   const figEl = document.createElement('div');
@@ -912,6 +919,36 @@ function start(shapes) {
   const caps = {};
   for (const sec of document.querySelectorAll('section.scene[data-fig]')) caps[+sec.dataset.scene] = sec.dataset.fig;
   let figScene = -1, figItems = [], figOn = 0, figBlocked = false;
+  // The caption stays put while the shape turns: it sits under the lowest point the shape can ever reach
+  // (each spinning dot sweeps a circle about the spin axis), worked out once per shape, in shape units.
+  const capLow = new Map();
+  function lowestReach(seen) {
+    if (capLow.has(activeScene)) return capLow.get(activeScene);
+    const gs = target.groups;
+    if (!gs) return null;
+    const sp = U.uSpinT.value, sc = U.uSpinTC.value, spins = Math.abs(sp.w) > 1e-6;
+    const A = [sp.x, sp.y, sp.z], off = Math.sqrt(Math.max(0, 1 - A[1] * A[1]));
+    let low = Infinity, far = 0;
+    for (let g = 1; g < gs.length; g++) {
+      const G = gs[g];
+      if (!G || G.kind === 2) continue; // electrons ride on the drawn orbits
+      const P = G.pts;
+      for (let i = 0; i < P.length; i += 3) {
+        if (!seen(G, P, i)) continue;
+        let y = P[i + 1];
+        if (spins && (G.kind === 1 || G.kind === 4)) {
+          const q0 = P[i] - sc.x, q1 = P[i + 1] - sc.y, q2 = P[i + 2] - sc.z, a = q0 * A[0] + q1 * A[1] + q2 * A[2];
+          y = sc.y + a * A[1] - Math.hypot(q0 - a * A[0], q1 - a * A[1], q2 - a * A[2]) * off;
+        }
+        if (G.kind === 7) y -= 0.08; // the spacetime sheet dips a little under the stars
+        low = Math.min(low, y);
+        far = Math.max(far, Math.hypot(P[i], P[i + 1], P[i + 2]));
+      }
+    }
+    const r = { low, far };
+    capLow.set(activeScene, r);
+    return r;
+  }
   function buildFigs(i) {
     figScene = i;
     figSvg.innerHTML = ''; figTags.innerHTML = '';
@@ -923,7 +960,7 @@ function start(shapes) {
       const tag = document.createElement('span');
       tag.textContent = text;
       figTags.appendChild(tag);
-      return { re: new RegExp(re), ang: (ang * Math.PI) / 180, line, dot, tag };
+      return { re: new RegExp(re), ang: (ang * Math.PI) / 180, line, dot, tag, ex: null, ey: null };
     });
     figCap.textContent = caps[i] || '';
   }
@@ -973,16 +1010,32 @@ function start(shapes) {
       it.tag.style.display = it.line.style.display = it.dot.style.display = show ? '' : 'none';
       if (!show) continue;
       const ex2 = tx + (right ? -4 : 4);
+      // the line's end glides (rather than jumps) when a different point of the part becomes the nearest
+      if (it.ex === null || figOn < 0.05 || reduce) { it.ex = best[2]; it.ey = best[3]; }
+      else { const f = ease(dt, 9); it.ex += (best[2] - it.ex) * f; it.ey += (best[3] - it.ey) * f; }
       it.line.setAttribute('x1', ex2.toFixed(1)); it.line.setAttribute('y1', ty.toFixed(1));
-      it.line.setAttribute('x2', best[2].toFixed(1)); it.line.setAttribute('y2', best[3].toFixed(1));
-      it.dot.setAttribute('cx', best[2].toFixed(1)); it.dot.setAttribute('cy', best[3].toFixed(1));
+      it.line.setAttribute('x2', it.ex.toFixed(1)); it.line.setAttribute('y2', it.ey.toFixed(1));
+      it.dot.setAttribute('cx', it.ex.toFixed(1)); it.dot.setAttribute('cy', it.ey.toFixed(1));
       it.tag.style.transform = `translate(${Math.round(right ? tx : tx - w)}px, ${Math.round(ty - 8)}px)`;
     }
-    // caption under the shape, centred on it, wrapped to the gap
-    const cw = Math.max(180, Math.min(narrow ? innerWidth - 40 : 340, (Rt - L) - 20));
-    figCap.style.width = cw + 'px';
-    const capY = Math.min(innerHeight - figCap.offsetHeight - 16, cy + R + (narrow ? 12 : 28));
-    figCap.style.transform = `translate(${Math.round(Math.max(L, Math.min(Rt - cw, cx - cw / 2)))}px, ${Math.round(capY)}px)`;
+    // caption under the shape, fixed in place: from the layout (not this frame's outline) and the columns' sides
+    const low = lowestReach(seen);
+    if (!low) return;
+    let cL = 10, cR = innerWidth - 10;
+    const S = U.uScale.value, sh = U.uShift.value;
+    pv.set(sh.x, sh.y, sh.z).project(camera);
+    const midX = ((pv.x + 1) / 2) * innerWidth;
+    if (panel && !narrow) for (const el of panel.children) {
+      const b = el.getBoundingClientRect();
+      if (!b.width) continue;
+      if (b.left + b.width / 2 < midX) cL = Math.max(cL, b.right + 24); else cR = Math.min(cR, b.left - 24);
+    }
+    pv.set(sh.x, sh.y + low.low * S, sh.z + low.far * S).project(camera); // nearest depth: the lowest it can look
+    const bottom = ((1 - pv.y) / 2) * innerHeight;
+    const cw = Math.max(180, Math.min(narrow ? innerWidth - 40 : 340, (cR - cL) - 20));
+    if (figCap.style.width !== cw + 'px') figCap.style.width = cw + 'px';
+    const capY = Math.min(innerHeight - figCap.offsetHeight - 16, bottom + (narrow ? 10 : 18));
+    figCap.style.transform = `translate(${Math.round(Math.max(cL, Math.min(cR - cw, midX - cw / 2)))}px, ${Math.round(capY)}px)`;
   }
 
   // ---------- loop ----------

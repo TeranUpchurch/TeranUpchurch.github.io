@@ -483,12 +483,26 @@ export function buildMagnus(seed = 83) {
   }
   // spin arrow (an arc in front of the ball, clockwise) and lift arrow
   c.group('Spin', 'Backspin: the top of the ball moves the same way as the air flowing past it');
-  const arc = []; for (let i = 0; i <= 40; i++) { const t = 2.2 - (i / 40) * 2.0; arc.push([0.68 * Math.cos(t), 0.68 * Math.sin(t), 0.25]); }
-  poly(c, rand, arc, 2200, 0.016, 2, 0.6, 0.3);
-  const e = arc[arc.length - 1], d = norm(sub(e, arc[arc.length - 3]));
-  const side = norm(cross(d, [0, 0, 1]));
-  seg(c, rand, e, add(e, add(scale(d, -0.1), scale(side, 0.07))), 300, 0.014, 2);
-  seg(c, rand, e, add(e, add(scale(d, -0.1), scale(side, -0.07))), 300, 0.014, 2);
+  // A long clockwise arc just outside the ball, in front of it, with a bold head. Its dots carry the angle travelled
+  // so the shader can send pulses along it at the ball's turning rate (kind 8).
+  const AR = 0.7, T0 = 2.75, SPAN = 2.85, AZ = 0.22;
+  const at = (t) => [AR * Math.cos(t), AR * Math.sin(t), AZ];
+  for (let k = 0; k < 3400; k++) {
+    const u = rand(), t = T0 - u * SPAN;
+    c.motion(8, (u * SPAN) / omegaFlow);
+    tubeDot(c, at(t), [Math.sin(t), -Math.cos(t), 0], 0.02 * (0.6 + 0.4 * Math.sqrt(rand())), rand, 0.6, 0.3, 2, 0.6);
+  }
+  c.motion(0);
+  // the head: a filled triangle pointing along the arc
+  const tE = T0 - SPAN, e = at(tE - 0.05), d = [Math.sin(tE), -Math.cos(tE), 0], side = [Math.cos(tE), Math.sin(tE), 0];
+  const back = add(e, scale(d, -0.2));
+  c.motion(8, SPAN / omegaFlow); // the head lights up as each pulse arrives
+  for (let k = 0; k < 900; k++) {
+    const u = Math.sqrt(rand()), w = (rand() * 2 - 1) * u;
+    const p = add(add(e, scale(sub(back, e), u)), scale(side, w * 0.1));
+    tubeDot(c, p, d, 0.012, rand, 0.6, 0.3, 2, 0.6);
+  }
+  c.motion(0);
   c.group('Magnus force', 'Faster air above, slower air below: the pressure difference pushes the ball up');
   seg(c, rand, [0, 0.58, 0], [0, 1.12, 0], 1400, 0.018, 4, 0.6, 0.3);
   seg(c, rand, [0, 1.16, 0], [-0.07, 1.04, 0], 250, 0.014, 4); seg(c, rand, [0, 1.16, 0], [0.07, 1.04, 0], 250, 0.014, 4);
@@ -533,16 +547,21 @@ export function buildTrefoil(seed = 139) {
   const c = new Cloud(BUILD);
   const M = rotMat(0.3, 0.2, 0);
   const K = (t) => [(Math.sin(t) + 2 * Math.sin(2 * t)) * 0.36, (Math.cos(t) - 2 * Math.cos(2 * t)) * 0.36, -Math.sin(3 * t) * 0.36];
-  const lobes = [
-    ['Trefoil knot', 'The simplest knot that cannot be untied without cutting it'],
-    ['Crossing number 3', 'No drawing of this knot has fewer than three crossings'],
-    ['A chiral knot', 'It cannot be deformed into its own mirror image'],
-  ];
-  const gid = lobes.map(([l, d]) => c.group(l, d));
+  const gKnot = c.group('Trefoil knot', 'The simplest knot that cannot be untied without cutting it');
+  const gChiral = c.group('A chiral knot', 'It cannot be deformed into its own mirror image');
+  const gCross = c.group('Crossing', 'One of its three crossings. No drawing of this knot has fewer than three');
+  // Seen down its three-fold axis the strands cross where K(a) and K(b) meet: a = 0.2705, b = 3.9183 (found
+  // numerically), and the same a third of a turn on. Dots within 0.07 of a crossing are labelled as one.
+  const third = (Math.PI * 2) / 3, cross = [];
+  for (let k = 0; k < 3; k++) cross.push(0.2705 + k * third, 3.9183 + k * third);
+  const wrap = (x) => { x %= Math.PI * 2; return x < 0 ? x + Math.PI * 2 : x; };
+  const passes = cross.map(wrap).sort((x, y) => x - y);
+  const near = (t) => passes.some((q) => { const d = Math.abs(t - q); return Math.min(d, Math.PI * 2 - d) < 0.07; });
   // kind 4: the knot turns about its three-fold axis, and light runs along it (param = position along the knot)
   while (c.left > 0) {
     const u = rand(), t = u * Math.PI * 2, p = K(t), d = norm(sub(K(t + 1e-3), p));
-    c.mg = gid[Math.min(2, Math.floor(u * 3))]; c.motion(4, u);
+    const arcIdx = passes.filter((q) => q < t).length % 2; // the six strands between crossings alternate labels
+    c.mg = near(t) ? gCross : arcIdx ? gChiral : gKnot; c.motion(4, u);
     tubeDot(c, p, d, 0.13, rand, rand() < 0.12 ? 0.8 : -0.1, 0, rand() < 0.08 ? 3 : 0, 0);
   }
   c.transform(M);
