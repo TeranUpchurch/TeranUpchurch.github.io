@@ -700,7 +700,7 @@ function start(shapes) {
   const card = exEl.querySelector('.ex-card'), reticle = exEl.querySelector('.ex-reticle'), list = exEl.querySelector('.ex-list');
   // On-screen name tags for the landmarks in view; nearby stars and planets appear as you fly closer to the Sun.
   const tagsEl = exEl.querySelector('.ex-tags');
-  const tagOrder = { centre: 0, sun: 1, far: 2, near: 3, planet: 4 };
+  const tagOrder = { centre: 0, sun: 1, galaxy: 2, far: 3, near: 4, planet: 5 };
   const tagMarks = galaxy.marks.filter((m) => m.cat in tagOrder).sort((a, b) => tagOrder[a.cat] - tagOrder[b.cat]);
   for (const m of tagMarks) {
     const b = document.createElement('button');
@@ -722,8 +722,10 @@ function start(shapes) {
   const centreMark = galaxy.marks.find((m) => m.cat === 'centre');
   const GROUPS = [
     ['Centre', (m) => m.cat === 'centre'],
-    ['Our neighbourhood', (m) => m.cat === 'sun' || (m.cat === 'planet' && m.label === 'Earth') || m.cat === 'near'],
+    ['The solar system', (m) => m.cat === 'sun' || m.cat === 'planet'],
+    ['Nearby stars', (m) => m.cat === 'near'],
     ['Across the galaxy', (m) => m.cat === 'far'],
+    ['Neighbouring galaxies', (m) => m.cat === 'galaxy'],
   ];
   for (const [name, f] of GROUPS) {
     const g = document.createElement('div');
@@ -744,7 +746,8 @@ function start(shapes) {
 
   function flyTo(m) {
     ex.follow = m;
-    ex.to.dist = (m.cat === 'far' ? 1.25 : m.cat === 'centre' ? 1.9 : 0.75) * (narrow ? 1.6 : 1);
+    ex.to.dist = (m.cat === 'galaxy' ? m.size * 11 : m.cat === 'far' ? 1.25 : m.cat === 'centre' ? 1.9 : 0.75) * (narrow ? 1.6 : 1);
+    if (m.cat === 'galaxy') { ex.to.spin = galaxy.spinToFront(m, ex.to.spin, narrow); ex.to.tilt = 0; } // our galaxy shows behind it
     card.hidden = false;
     card.children[0].textContent = m.label;
     card.children[1].textContent = m.detail;
@@ -799,6 +802,9 @@ function start(shapes) {
     else if (!ex.active && history.state && history.state.galaxy && activeScene === 0) enterExplore();
   });
   exEl.querySelector('.ex-close').addEventListener('click', closeExplore);
+  // The logo is the way home from anywhere, explore mode included: there it closes the galaxy view.
+  const logoEl = document.querySelector('.logo');
+  if (logoEl) logoEl.addEventListener('click', (e) => { if (ex.active) { e.preventDefault(); closeExplore(); } });
   exEl.querySelector('.ex-reset').addEventListener('click', resetView);
   for (const b of exEl.querySelectorAll('[data-z]')) b.addEventListener('click', () => zoomBy(+b.dataset.z));
   if (exBtn) exBtn.addEventListener('click', () => enterExplore());
@@ -813,7 +819,7 @@ function start(shapes) {
     if (direct) lastTurn = performance.now();
   };
   function zoomBy(f, cx, cy) {
-    const v = ex.to, nd = Math.min(14, Math.max(0.3, v.dist * f));
+    const v = ex.to, nd = Math.min(30, Math.max(0.3, v.dist * f)); // out to 30: far enough to see the Magellanic Clouds
     if (cx != null && !ex.follow) {
       // keep the point under the pointer where it is
       const nx = (cx / innerWidth) * 2 - 1, ny = -(cy / innerHeight) * 2 + 1, asp = innerWidth / innerHeight;
@@ -909,7 +915,11 @@ function start(shapes) {
   const tmpV = new THREE.Vector3();
   function stepExplore(dt) {
     if (!ex.active) return;
-    if (ex.follow) { galaxy.worldOf(ex.follow, tmpV); ex.to.tx = tmpV.x; ex.to.ty = tmpV.y; ex.to.tz = tmpV.z; }
+    if (ex.follow) {
+      galaxy.worldOf(ex.follow, tmpV); ex.to.tx = tmpV.x; ex.to.ty = tmpV.y; ex.to.tz = tmpV.z;
+      // planets and nearby stars are drawn at a pixel offset from the Sun: centre on the one picked, not on the Sun
+      if (ex.follow.px) { const o = galaxy.pxOffset(ex.follow), k = (2 * T15e * ex.cur.dist) / innerHeight; ex.to.tx += o[0] * k; ex.to.ty -= o[1] * k; }
+    }
     const now = performance.now(), slow = reduce ? 1 : ease(dt, ex.closing ? 2.6 : 3), fast = reduce ? 1 : ease(dt, 18);
     const turning = !ex.closing && now - lastTurn < 450, pinching = !ex.closing && now - lastPinch < 450;
     for (const key in ex.cur) {
@@ -927,7 +937,9 @@ function start(shapes) {
     if (ex.active) {
       tmpV.set(0, 0, 0).project(galaxy.camera);
       U.uShift.value.set(tmpV.x * halfW, tmpV.y * halfH, 0);
-      U.uScale.value = layoutFor(0).s * Math.pow(galaxy.homeDist(narrow) / Math.max(galaxy.camera.position.length(), 0.05), 0.45);
+      // sized by distance, gently up close; seen from a neighbouring galaxy it shrinks with ours
+      const D = Math.max(galaxy.camera.position.length(), 0.05);
+      U.uScale.value = layoutFor(0).s * Math.pow(galaxy.homeDist(narrow) / D, 0.45) * (D > 14 ? Math.pow(14 / D, 0.6) : 1) * (tmpV.z > 1 ? 0 : 1);
       U.uTiltM.value = ex.cur.tilt;
     }
     // Name tags: most important first, skipping any that would overlap one already placed or sit under the panels.
@@ -938,7 +950,7 @@ function start(shapes) {
       const top = narrow ? 60 : 70, bottom = innerHeight - (narrow ? 130 : 70), left = narrow ? 8 : 250, right = innerWidth - (narrow ? 8 : ex.follow ? 310 : 20);
       for (const m of tagMarks) {
         let pos = null;
-        const want = m === ex.follow || m.cat === 'centre' || m.cat === 'sun' || m.cat === 'far' || (m.cat === 'near' && zoom > 1.8) || (m.cat === 'planet' && zoom > 3);
+        const want = m === ex.follow || m.cat === 'centre' || m.cat === 'sun' || m.cat === 'far' || m.cat === 'galaxy' || (m.cat === 'near' && zoom > 1.8) || (m.cat === 'planet' && zoom > 3);
         if (want) pos = galaxy.screenPos(m);
         let ok = pos && pos[0] > left && pos[0] < right && pos[1] > top && pos[1] < bottom;
         if (ok) {
@@ -976,6 +988,10 @@ function start(shapes) {
   const caps = {};
   for (const sec of document.querySelectorAll('section.scene[data-fig]')) caps[+sec.dataset.scene] = sec.dataset.fig;
   let figScene = -1, figItems = [], figOn = 0, figBlocked = false, capH = 0, figOp = '', figSizes = 0;
+  // The leader lines and tags step aside while the visitor points at a part (the hover label takes over), but only
+  // after a deliberate hover, and they come back a moment after the pointer moves on, so sweeping the mouse
+  // across the shape never makes them flicker. The caption below the shape stays put throughout.
+  let armsOn = 1, armsOp = '', hoverT0 = -1, armsHideUntil = 0;
   // The caption stays put while the shape turns: it sits under the lowest point the shape can ever reach
   // (each spinning dot sweeps a circle about the spin axis), worked out once per shape, in shape units.
   const capLow = new Map();
@@ -1023,11 +1039,17 @@ function start(shapes) {
     capH = 0;
   }
   function stepFigs(dt) {
-    const want = ready && !ex.active && !isPlain() && U.uMorph.value >= 1 && figScene === activeScene && CALLOUTS[activeScene] && !shown && !figBlocked;
+    const want = ready && !ex.active && !isPlain() && U.uMorph.value >= 1 && figScene === activeScene && CALLOUTS[activeScene] && !figBlocked;
     figOn += ((want ? 1 : 0) - figOn) * (reduce ? 1 : ease(dt, want ? 2.2 : 6));
     if (activeScene !== figScene && figOn < 0.02) buildFigs(activeScene);
     const op = figOn.toFixed(3);
     if (op !== figOp) { figEl.style.opacity = op; figOp = op; }
+    const nowMs = performance.now();
+    if (shown) { if (hoverT0 < 0) hoverT0 = nowMs; if (nowMs - hoverT0 > 220) armsHideUntil = nowMs + 1100; } else hoverT0 = -1;
+    const armsWant = nowMs >= armsHideUntil;
+    armsOn += ((armsWant ? 1 : 0) - armsOn) * (reduce ? 1 : ease(dt, armsWant ? 2.6 : 7));
+    const aop = armsOn.toFixed(3);
+    if (aop !== armsOp) { figSvg.style.opacity = aop; figTags.style.opacity = aop; armsOp = aop; }
     if (figSizes !== sizesDirty) { figSizes = sizesDirty; capH = 0; for (const it of figItems) it.w = 0; }
     if ((figOn < 0.01 && !(figBlocked && figScene === activeScene && U.uMorph.value >= 1)) || !figItems.length) return; // while blocked, keep measuring so the tags come back
     // the shape's centre and extent on screen
@@ -1055,7 +1077,7 @@ function start(shapes) {
     }
     // on a phone the text scrolls up beneath the shape: step aside before it gets there
     if (narrow && panel && panelRects.length) { const f = panelRects[0]; figBlocked = f.top < cy + R + 16; } else figBlocked = false;
-    for (const it of figItems) {
+    for (const it of (armsOn < 0.01 ? [] : figItems)) { // hidden while the visitor hovers: no need to move them
       const r = R * 0.98 + (narrow ? 14 : 30);
       let tx = cx + Math.cos(it.ang) * r, ty = cy - Math.sin(it.ang) * r;
       const right = Math.cos(it.ang) >= 0;
@@ -1070,7 +1092,7 @@ function start(shapes) {
       if (!show) continue;
       const ex2 = tx + (right ? -4 : 4);
       // the line's end glides (rather than jumps) when a different point of the part becomes the nearest
-      if (it.ex === null || figOn < 0.05 || reduce) { it.ex = best[2]; it.ey = best[3]; }
+      if (it.ex === null || figOn < 0.05 || armsOn < 0.05 || reduce) { it.ex = best[2]; it.ey = best[3]; }
       else { const f = ease(dt, 9); it.ex += (best[2] - it.ex) * f; it.ey += (best[3] - it.ey) * f; }
       it.line.setAttribute('x1', ex2.toFixed(1)); it.line.setAttribute('y1', ty.toFixed(1));
       it.line.setAttribute('x2', it.ex.toFixed(1)); it.line.setAttribute('y2', it.ey.toFixed(1));

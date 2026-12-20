@@ -998,7 +998,7 @@ html:has(.page[data-mode="plain"]) { scroll-snap-type: none; }
 @media print { .explore-btn, .explore { display: none !important; } }
 
 html.exploring, html.exploring body { overflow: hidden; overscroll-behavior: none; }
-.page[data-explore] :is(.intro > *, .topbar, .index, .hint, .pill, .here, .logo) { opacity: 0 !important; visibility: hidden; pointer-events: none; transition: opacity 0.45s, visibility 0.45s; }
+.page[data-explore] :is(.intro > *, .topbar, .index, .hint, .pill, .here) { opacity: 0 !important; visibility: hidden; pointer-events: none; transition: opacity 0.45s, visibility 0.45s; }
 
 .explore { position: fixed; inset: 0; z-index: 20; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; opacity: 0; transition: opacity 0.5s; }
 .explore.on { opacity: 1; }
@@ -1006,7 +1006,7 @@ html.exploring, html.exploring body { overflow: hidden; overscroll-behavior: non
 .explore button { font: inherit; color: inherit; cursor: pointer; }
 .explore :is(.ex-close, .ex-head, .ex-list, .ex-card, .ex-ctrls) { position: absolute; z-index: 1; }
 .ex-close {
-  top: 18px; left: 18px; display: inline-flex; align-items: center; gap: 9px;
+  top: 18px; right: 18px; display: inline-flex; align-items: center; gap: 9px;
   font: 12.5px var(--font-mono) !important; letter-spacing: 0.03em; color: var(--color-paper) !important;
   background: color-mix(in srgb, var(--color-night) 70%, transparent); border: 1px solid color-mix(in srgb, var(--color-paper) 22%, transparent);
   padding: 9px 13px; border-radius: 8px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
@@ -1054,7 +1054,7 @@ html.exploring, html.exploring body { overflow: hidden; overscroll-behavior: non
 
 @media (max-width: 900px) {
   .explore-btn { bottom: 12px; left: 12px; right: auto; padding: 6px 9px; font-size: 11px; }
-  .ex-close { top: 12px; left: 12px; padding: 8px 11px; }
+  .ex-close { top: 12px; right: 12px; padding: 8px 11px; }
   .ex-close kbd { display: none; }
   .ex-head { top: auto; bottom: 66px; }
   .ex-head b { font-size: 18px; }
@@ -1115,3 +1115,8 @@ html.exploring, html.exploring body { overflow: hidden; overscroll-behavior: non
   .page:not([data-mode="plain"]) .panel, .page:not([data-mode="plain"]) .colophon .panel { padding-inline: max(20px, calc((100% - 680px) / 2)); }
 }
 .ex-tags.measure .ex-tag { display: block; visibility: hidden; } /* explore tags are measured once, not every frame */
+
+/* Explore mode keeps the logo, above the galaxy, as the way home; "Back to the portfolio" sits top right. */
+.page[data-explore] .logo { z-index: 21; opacity: 0.9; }
+.page[data-explore="leaving"] .logo { z-index: 5; }
+@media (min-width: 901px) { .ex-card { top: 72px; } }
