@@ -221,6 +221,9 @@ export function makeGalaxy(THREE, dpr, U) {
   }));
   stars.frustumCulled = false;
   scene.add(stars);
+  // Past the intro only the far sky is lit; the far-sky stars are one block of the buffer, so draw just those.
+  const FIELD0 = NDISK + NSPUR + NBULGE;
+  let skyOnly = false;
 
   // The black hole itself, so explore mode can fly to it.
   marks.push({ label: 'Sagittarius A*', detail: 'The black hole at the centre of the Milky Way: 4 million times the Sun’s mass, 26,000 light-years from Earth.', g: [0, 0, 0], px: 0, ang: 0, cat: 'centre' });
@@ -229,27 +232,18 @@ export function makeGalaxy(THREE, dpr, U) {
   const v = new THREE.Vector3();
   const worldOf = (m, out = new THREE.Vector3()) => {
     const r = m.g[0], th = m.g[1] + GU.uPhase.value + GU.uAnim.value * omega(r);
-    let x = r * Math.cos(th), y = r * Math.sin(th), z = m.g[2];
+    let x = r * Math.cos(th), y = r * Math.sin(th), z = m.g[2], t;
     const ci = Math.cos(GU.uInc.value), si = Math.sin(GU.uInc.value);
-    [y, z] = [y * ci - z * si, y * si + z * ci];
+    t = y * ci - z * si; z = y * si + z * ci; y = t;
     const cp = Math.cos(GU.uPA.value), sp = Math.sin(GU.uPA.value);
-    [x, y] = [x * cp - y * sp, x * sp + y * cp];
-    const hx = GU.uHead.value.x, hy = GU.uHead.value.y;
-    [y, z] = [Math.cos(hy) * y - Math.sin(hy) * z, Math.sin(hy) * y + Math.cos(hy) * z];
-    [x, z] = [Math.cos(hx) * x + Math.sin(hx) * z, -Math.sin(hx) * x + Math.cos(hx) * z];
+    t = x * cp - y * sp; y = x * sp + y * cp; x = t;
+    const hx = GU.uHead.value.x, hy = GU.uHead.value.y, chy = Math.cos(hy), shy = Math.sin(hy), chx = Math.cos(hx), shx = Math.sin(hx);
+    t = chy * y - shy * z; z = shy * y + chy * z; y = t;
+    t = chx * x + shx * z; z = -shx * x + chx * z; x = t;
     return out.set(x, y, z);
   };
   const screenOf = (m, out) => {
-    const r = m.g[0], th = m.g[1] + GU.uPhase.value + GU.uAnim.value * omega(r);
-    let x = r * Math.cos(th), y = r * Math.sin(th), z = m.g[2];
-    const ci = Math.cos(GU.uInc.value), si = Math.sin(GU.uInc.value);
-    [y, z] = [y * ci - z * si, y * si + z * ci];
-    const cp = Math.cos(GU.uPA.value), sp = Math.sin(GU.uPA.value);
-    [x, y] = [x * cp - y * sp, x * sp + y * cp];
-    const hx = GU.uHead.value.x, hy = GU.uHead.value.y;
-    [y, z] = [Math.cos(hy) * y - Math.sin(hy) * z, Math.sin(hy) * y + Math.cos(hy) * z];
-    [x, z] = [Math.cos(hx) * x + Math.sin(hx) * z, -Math.sin(hx) * x + Math.cos(hx) * z];
-    v.set(x, y, z).project(camera);
+    worldOf(m, v).project(camera);
     let sx = ((v.x + GU.uHole.value.x + 1) / 2) * innerWidth, sy = ((1 - v.y - GU.uHole.value.y) / 2) * innerHeight;
     if (m.px) {
       const a = m.ang + GU.uAnim.value * (m.w || 0);
@@ -284,6 +278,8 @@ export function makeGalaxy(THREE, dpr, U) {
       GU.uRes.value.set(innerWidth * devicePixelRatio, innerHeight * devicePixelRatio);
       GU.uOn.value += ((visible ? 1 : 0) - GU.uOn.value) * k;
       GU.uSky.value += ((visible ? 0 : this.sky) - GU.uSky.value) * k;
+      const only = GU.uOn.value < 2e-4;
+      if (only !== skyOnly) { skyOnly = only; if (only) geo.setDrawRange(FIELD0, NFIELD); else geo.setDrawRange(0, Infinity); }
       GU.uHole.value.set(holeX, holeY);
       GU.uPtrOn.value += ((hasPointer ? 1 : 0) - GU.uPtrOn.value) * kp;
       if (hasPointer) ptr.copy(ndc);

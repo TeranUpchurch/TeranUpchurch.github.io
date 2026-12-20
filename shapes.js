@@ -445,21 +445,35 @@ export function buildGlucose(seed = 71) {
 
 
 function ballInto(c, rand, ctr, Rr, count, rot, seamGroup = 0) {
-  const a = 0.7, b = 0.3, k2 = 2 * Math.sqrt(a * b);
+  // A baseball: an evenly lit leather surface, the seam groove, and V-shaped double stitches along it.
+  const a = 0.7, b = 0.3, k2 = 2 * Math.sqrt(a * b), STITCHES = 44;
   const seam = (t) => [a * Math.cos(t) + b * Math.cos(3 * t), a * Math.sin(t) - b * Math.sin(3 * t), k2 * Math.sin(2 * t)];
-  const ns = Math.floor(count * 0.28);
+  const nStitch = Math.floor(count * 0.2), nGroove = Math.floor(count * 0.04);
   for (let i = 0; i < count; i++) {
-    let q;
-    if (i < ns) { const t = rand() * Math.PI * 2, p = seam(t), T = norm(sub(seam(t + 1e-3), p)), B = norm(cross(p, T)); q = norm(add(p, scale(B, (rand() < 0.5 ? 1 : -1) * (0.07 + rand() * 0.03)))); }
-    else { const z = rand() * 2 - 1, ph = rand() * Math.PI * 2, r = Math.sqrt(1 - z * z); q = [r * Math.cos(ph), r * Math.sin(ph), z]; }
+    let q, isSeam = true;
+    if (i < nStitch) {
+      // each stitch is two short legs leaning back from the groove, one on each side: >>
+      const k = Math.floor(rand() * STITCHES * 2), side = k % 2 ? 1 : -1, t = ((Math.floor(k / 2) + 0.5) / STITCHES) * Math.PI * 2;
+      const p = seam(t), T = norm(sub(seam(t + 1e-3), p)), B = norm(cross(p, T)), v = rand();
+      q = norm(add(add(p, scale(B, side * (0.035 + 0.075 * v))), scale(T, -0.05 * v + (rand() - 0.5) * 0.012)));
+    } else if (i < nStitch + nGroove) {
+      const t = rand() * Math.PI * 2;
+      q = norm(seam(t));
+    } else {
+      const z = rand() * 2 - 1, ph = rand() * Math.PI * 2, r = Math.sqrt(1 - z * z);
+      q = [r * Math.cos(ph), r * Math.sin(ph), z];
+      isSeam = false;
+    }
     q = applyM(rot, q);
-    const g = c.mg; if (i < ns && seamGroup) c.mg = seamGroup;
-    c.add(ctr[0] + q[0] * Rr, ctr[1] + q[1] * Rr, ctr[2] + q[2] * Rr, q[0], q[1], q[2], i < ns ? 0.9 : -0.5, i < ns ? 0.35 : 0, i < ns ? 3 : 0);
+    const g = c.mg; if (isSeam && seamGroup) c.mg = seamGroup;
+    const lift = isSeam ? 1.012 : 1; // the stitches stand slightly proud of the leather
+    c.add(ctr[0] + q[0] * Rr * lift, ctr[1] + q[1] * Rr * lift, ctr[2] + q[2] * Rr * lift, q[0], q[1], q[2], isSeam ? 0.95 : -0.35, isSeam ? 0.35 : 0, isSeam ? 3 : 0);
     c.mg = g;
   }
 }
 
-// Baseball Trends: the Magnus effect. A spinning ball, airflow streamlines bending around it, spin and lift arrows.
+// Baseball Trends: the Magnus effect. A spinning ball, smooth streamlines bending around it and turned
+// downward behind it, a faint turbulent wake, and the spin and lift arrows.
 export function buildMagnus(seed = 83) {
   const rand = mulberry32(seed);
   const c = new Cloud(BUILD);
@@ -471,44 +485,58 @@ export function buildMagnus(seed = 83) {
   c.motion(1);
   c.group('Baseball with backspin', 'A spinning ball drags a layer of air around with it');
   const seamGroup = c.groups.length; c.groups.push({ label: 'Seams', detail: 'The raised stitches help the spinning ball grip the air' });
-  ballInto(c, rand, [0, 0, 0], a * 0.98, 16000, rotMat(0.4, 0.6, 0.3), seamGroup);
+  ballInto(c, rand, [0, 0, 0], a * 0.98, 19000, rotMat(0.4, 0.6, 0.3), seamGroup);
   c.motion(0);
   const vel = (x, y) => { const r2 = x * x + y * y, r4 = r2 * r2; return [U * (1 - (a * a * (x * x - y * y)) / r4) + (G * y) / (2 * Math.PI * r2), (-U * 2 * a * a * x * y) / r4 - (G * x) / (2 * Math.PI * r2)]; };
-  // Each streamline keeps its travel time, so the shader's puffs of air move at the local flow speed.
+  // A real ball leaves the air turned downward behind it (the reaction to the lift). Each line bends by an
+  // amount set by its starting height, so lines never cross, and the bend grows smoothly from the ball's rear.
+  const ss = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
+  const down = (x, y0) => (x <= 0 ? 0 : 0.24 * ss(x / 1.5) * Math.exp(-(y0 * y0) / 0.6));
+  // Each streamline keeps its travel time, so the shader's glows move at the local flow speed.
   const lines = [];
-  for (const y0 of [-1.0, -0.78, -0.56, -0.36, -0.18, 0.18, 0.36, 0.56, 0.78, 1.0]) {
-    let x = -1.6, y = y0, tau = 0; const pts = [[x, y, 0, 0]];
-    for (let s = 0; s < 6000 && x < 1.6; s++) { const [u, v] = vel(x, y), m = Math.hypot(u, v) || 1; x += (u / m) * 0.004; y += (v / m) * 0.004; tau += 0.004 / m; if (Math.hypot(x, y) < a * 1.04) break; if (s % 6 === 0) pts.push([x, y, 0, tau]); }
-    if (pts.length > 4) lines.push([pts, y0]);
+  for (const y0 of [-1.06, -0.9, -0.74, -0.59, -0.45, -0.32, -0.2, 0.25, 0.38, 0.52, 0.67, 0.83, 0.99]) { // a clear lane over the ball for the spin arrow
+    let x = -1.7, y = y0, tau = 0, hit = false; const pts = [[x, y, 0, 0]];
+    for (let s = 0; s < 7000 && x < 1.7; s++) { const [u, v] = vel(x, y), m = Math.hypot(u, v) || 1; x += (u / m) * 0.004; y += (v / m) * 0.004; tau += 0.004 / m; if (Math.hypot(x, y) < a * 1.06) { hit = true; break; } if (s % 5 === 0) pts.push([x, y - down(x, y0), 0, tau]); }
+    if (!hit && pts.length > 4) lines.push([pts, y0]);
   }
-  // spin arrow (an arc in front of the ball, clockwise) and lift arrow
+  // spin arrow: a long clockwise arc just outside the ball, in front of it, with a bold head. Its dots carry the
+  // angle travelled so the shader can send pulses along it at the ball's turning rate (kind 8).
   c.group('Spin', 'Backspin: the top of the ball moves the same way as the air flowing past it');
-  // A long clockwise arc just outside the ball, in front of it, with a bold head. Its dots carry the angle travelled
-  // so the shader can send pulses along it at the ball's turning rate (kind 8).
-  const AR = 0.7, T0 = 2.75, SPAN = 2.85, AZ = 0.22;
+  const AR = 0.63, T0 = 2.7, SPAN = 2.75, AZ = 0.3;
   const at = (t) => [AR * Math.cos(t), AR * Math.sin(t), AZ];
-  for (let k = 0; k < 3400; k++) {
+  for (let k = 0; k < 3200; k++) {
     const u = rand(), t = T0 - u * SPAN;
     c.motion(8, (u * SPAN) / omegaFlow);
-    tubeDot(c, at(t), [Math.sin(t), -Math.cos(t), 0], 0.02 * (0.6 + 0.4 * Math.sqrt(rand())), rand, 0.6, 0.3, 2, 0.6);
+    tubeDot(c, at(t), [Math.sin(t), -Math.cos(t), 0], 0.018 * (0.6 + 0.4 * Math.sqrt(rand())), rand, 0.6, 0.3, 2, 0.6);
   }
-  c.motion(0);
-  // the head: a filled triangle pointing along the arc
   const tE = T0 - SPAN, e = at(tE - 0.05), d = [Math.sin(tE), -Math.cos(tE), 0], side = [Math.cos(tE), Math.sin(tE), 0];
-  const back = add(e, scale(d, -0.2));
+  const back = add(e, scale(d, -0.18));
   c.motion(8, SPAN / omegaFlow); // the head lights up as each pulse arrives
   for (let k = 0; k < 900; k++) {
     const u = Math.sqrt(rand()), w = (rand() * 2 - 1) * u;
-    const p = add(add(e, scale(sub(back, e), u)), scale(side, w * 0.1));
-    tubeDot(c, p, d, 0.012, rand, 0.6, 0.3, 2, 0.6);
+    tubeDot(c, add(add(e, scale(sub(back, e), u)), scale(side, w * 0.09)), d, 0.011, rand, 0.6, 0.3, 2, 0.6);
   }
   c.motion(0);
+  // lift arrow: a bold shaft and a filled head, straight up from the ball, in front of the airflow
   c.group('Magnus force', 'Faster air above, slower air below: the pressure difference pushes the ball up');
-  seg(c, rand, [0, 0.58, 0], [0, 1.12, 0], 1400, 0.018, 4, 0.6, 0.3);
-  seg(c, rand, [0, 1.16, 0], [-0.07, 1.04, 0], 250, 0.014, 4); seg(c, rand, [0, 1.16, 0], [0.07, 1.04, 0], 250, 0.014, 4);
+  const LZ = 0.32;
+  seg(c, rand, [0, 0.6, LZ], [0, 1.2, LZ], 2600, 0.022, 4, 0.7, 0.3);
+  for (let k = 0; k < 1300; k++) {
+    const u = Math.sqrt(rand()), w = (rand() * 2 - 1) * u; // u = 0 at the tip
+    tubeDot(c, [w * 0.11, 1.36 - u * 0.2, LZ], [0, 1, 0], 0.012, rand, 0.7, 0.3, 4, 0.6);
+  }
   // The airflow fades out in a soft oval around the ball (main.js applies the same fade to brightness), so the
   // streamlines dissolve into the background instead of ending at a box. Dots go mostly where the air is visible.
   const flowFade = (x, y) => { const r = Math.hypot(x, y * 1.25), t = Math.min(1, Math.max(0, (r - 0.7) / 0.92)); return 1 - t * t * (3 - 2 * t); };
+  // the wake: a faint, slow, churning trail behind the ball, turned downward with the flow
+  c.group('Wake', 'Behind the ball the air leaves turned downward; pushing air down pushes the ball up');
+  for (let k = 0; k < 1500; k++) {
+    const u = Math.pow(rand(), 0.8), x = 0.3 + u * 1.25, yc = -0.1 - 1.35 * down(x, -0.1), w = 0.15 + 0.34 * u;
+    const y = yc + (rand() + rand() + rand() - 1.5) * w * 0.9 + 0.035 * Math.sin(x * 11 + rand() * 2);
+    if (Math.hypot(x, y) < a * 1.08) { k--; continue; }
+    c.motion(3, x / 0.42 + rand() * 0.18); // drifts at under half the free-stream speed, in soft puffs
+    tubeDot(c, [x, y, (rand() - 0.5) * 0.1], [1, 0, 0], 0.005 + 0.003 * rand(), rand, -0.9, 0, 0, 2.5); // faint: a haze, not a spray
+  }
   const per = Math.floor(c.left / lines.length);
   lines.forEach(([pts, y0], li) => {
     if (y0 > 0) c.group('Airflow over the ball', 'Moving faster here, so the pressure is lower (Bernoulli)');
@@ -522,12 +550,13 @@ export function buildMagnus(seed = 83) {
         sArc = rand() * tot; i = 0;
         while (i < L.length - 1 && sArc > L[i]) { sArc -= L[i]; i++; }
         A = pts[i]; B = pts[i + 1]; f = Math.min(1, sArc / (L[i] || 1));
-        const w = Math.max(0.15, Math.sqrt(flowFade(A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f)));
+        const w = Math.max(0.3, Math.sqrt(flowFade(A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f)));
         if (tries > 20 || rand() < w) break;
       }
       c.motion(3, A[3] + (B[3] - A[3]) * f + li * 0.137);
       const p = [A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f, 0];
-      tubeDot(c, p, norm([B[0] - A[0], B[1] - A[1], 0]), 0.008 * (0.6 + 0.4 * Math.sqrt(rand())), rand, 0.3, 0.3, 3, 0.6);
+      // normals turned toward the viewer, so a line is lit evenly along its length instead of sparkling
+      tubeDot(c, p, norm([B[0] - A[0], B[1] - A[1], 0]), 0.007 * (0.7 + 0.3 * Math.sqrt(rand())), rand, 0, 0.3, 3, 2.5);
     }
   });
   c.motion(0);

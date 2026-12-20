@@ -228,7 +228,7 @@ const dotsVertex = /* glsl */ `
       // a soft oval fade: the streamlines dissolve into the background toward their ends and on the outermost lines
       vec3 fp = uFlowM * (aToM.x > 2.5 && aToM.x < 3.5 ? aTo : position);
       float fade = 1.0 - smoothstep(0.7, 1.62, length(vec2(fp.x, fp.y * 1.25)));
-      b *= mix(1.0, (0.3 + 3.6 * pow(g, 7.0)) * fade, flowW);
+      b *= mix(1.0, (0.5 + 1.6 * pow(g, 3.0)) * fade, flowW); // a continuous line with long, soft glows riding along it
     }
     // Spin arrow (kind 8): pulses of light run along the arrow toward its head at the ball's own turning rate
     // (param = angle travelled / spin rate), so the direction of spin reads at a glance.
@@ -472,14 +472,28 @@ function start(shapes) {
   // On touch screens there is no cursor light to move: the hint says what a finger can do.
   if (matchMedia('(hover: none)').matches) document.querySelector('.hint').textContent = 'Tap a part · Scroll';
   const textBoxes = [...document.querySelectorAll('.intro-id, .intro .tagline, .intro .glance a, .topbar, .hint, .pill, .index')];
+  // Layout reads happen at the start of a frame, before any style is written, and only when something could
+  // have moved (a scroll, a resize, or every 0.3 s for transitions); the rest of the frame uses these copies.
+  const panelOf = SCENES.map((_, i) => document.querySelector(`section.scene[data-scene="${i}"] .panel`));
+  let boxRects = [], panelRects = [], rectsFor = -1, rectsAt = -1e9, rectsDirty = true, sizesDirty = 0;
+  addEventListener('scroll', () => { rectsDirty = true; }, { passive: true });
+  addEventListener('resize', () => { rectsDirty = true; sizesDirty++; probeW = 0; tagsMeasured = false; });
+  function readRects(now) {
+    if (!rectsDirty && rectsFor === activeScene && now - rectsAt < 300) return;
+    rectsDirty = false; rectsFor = activeScene; rectsAt = now;
+    boxRects = textBoxes.map((el) => el.getBoundingClientRect());
+    const pn = panelOf[activeScene];
+    panelRects = pn ? [...pn.children].map((el) => el.getBoundingClientRect()) : [];
+  }
 
   // ---------- layout ----------
   let halfW = 1, halfH = 1, narrow = false;
+  const twoCol = SCENES.map((_, i) => !!sections.find((s) => +s.dataset.scene === i)?.querySelector('.panel > .evidence, .panel.split'));
   const layoutFor = (i) => {
     const sc = SCENES[i];
     if (narrow) return { x: 0, y: sc.mob.y === 'top' ? halfH * 0.6 : sc.mob.y, s: sc.mob.s };
     // Sections laid out in columns either side (an evidence column, or .split) center the shape between them on wide screens.
-    const two = sections.find((s) => +s.dataset.scene === i)?.querySelector('.panel > .evidence, .panel.split') && innerWidth >= 1180 && page.dataset.mode !== 'plain';
+    const two = twoCol[i] && innerWidth >= 1180 && page.dataset.mode !== 'plain';
     if (sc.desk.x === 'side' && two) return { x: 0, y: sc.desk.y, s: sc.desk.s * 0.8 };
     return { x: sc.desk.x === 'side' ? halfW * 0.47 : sc.desk.x, y: sc.desk.y, s: sc.desk.s };
   };
@@ -578,32 +592,56 @@ function start(shapes) {
   page.appendChild(probe);
   let shown = 0;
   const pv = new THREE.Vector3();
-  const rot = (v, A, a) => { // Rodrigues, like rotA in the shader
-    const c = Math.cos(a), s = Math.sin(a), d = A[0] * v[0] + A[1] * v[1] + A[2] * v[2];
-    return [v[0] * c + (A[1] * v[2] - A[2] * v[1]) * s + A[0] * d * (1 - c), v[1] * c + (A[2] * v[0] - A[0] * v[2]) * s + A[1] * d * (1 - c), v[2] * c + (A[0] * v[1] - A[1] * v[0]) * s + A[2] * d * (1 - c)];
-  };
   // Every sample point of every part of the current shape, on screen (CSS px), moved exactly as the shader moves it.
-  function eachSample(fn) {
+  // Worked out once per frame and shared by the hover label and the figure callouts, without allocating.
+  let frameNo = 0, sampAt = -1, sampOf = null, sampN = 0, sampG = null, sampI = null, sampXYZ = null;
+  const RS = new Float64Array(9), RO = [new Float64Array(9), new Float64Array(9), new Float64Array(9)], VP = new THREE.Matrix4();
+  const rotM = (M, ax, ay, az, a) => { // Rodrigues rotation about a unit axis, as a matrix (rotA in the shader)
+    const c = Math.cos(a), s = Math.sin(a), t = 1 - c;
+    M[0] = c + ax * ax * t; M[1] = -az * s + ax * ay * t; M[2] = ay * s + ax * az * t;
+    M[3] = az * s + ay * ax * t; M[4] = c + ay * ay * t; M[5] = -ax * s + ay * az * t;
+    M[6] = -ay * s + az * ax * t; M[7] = ax * s + az * ay * t; M[8] = c + az * az * t;
+  };
+  function sampleAll() {
+    if (sampAt === frameNo && sampOf === target) return;
     const gs = target.groups;
+    if (sampOf !== target) { // index this shape's sample points once
+      sampOf = target;
+      let n = 0;
+      if (gs) for (let g = 1; g < gs.length; g++) if (gs[g]) n += gs[g].pts.length / 3;
+      sampN = n; sampG = new Uint16Array(n); sampI = new Uint32Array(n); sampXYZ = new Float32Array(n * 3);
+      let k = 0;
+      if (gs) for (let g = 1; g < gs.length; g++) { const G = gs[g]; if (!G) continue; for (let i = 0; i < G.pts.length; i += 3) { sampG[k] = g; sampI[k] = i; k++; } }
+    }
+    sampAt = frameNo;
     if (!gs) return;
     const tm = U.uAnim.value, sp = U.uSpinT.value, sc = U.uSpinTC.value, S = U.uScale.value, sh = U.uShift.value;
+    rotM(RS, sp.x, sp.y, sp.z, tm * sp.w);
+    for (let o = 0; o < 3; o++) { const u = U['uOrb' + o]; if (u) rotM(RO[o], u.value.x, u.value.y, u.value.z, tm * u.value.w); }
     const hx = U.uHead.value.x, hy = U.uHead.value.y, cX = Math.cos(hy), sX = Math.sin(hy), cY = Math.cos(hx), sY = Math.sin(hx);
-    for (let g = 1; g < gs.length; g++) {
-      const G = gs[g];
-      if (!G) continue;
-      const k = G.kind, P = G.pts;
-      for (let i = 0; i < P.length; i += 3) {
-        let q = [P[i], P[i + 1], P[i + 2]];
-        if (k === 1 || k === 4) q = rot([q[0] - sc.x, q[1] - sc.y, q[2] - sc.z], [sp.x, sp.y, sp.z], tm * sp.w).map((v, j) => v + sc.getComponent(j));
-        else if (k === 2) { const o = U['uOrb' + Math.round(G.param)].value; q = rot(q, [o.x, o.y, o.z], tm * o.w); q = rot([q[0] - sc.x, q[1] - sc.y, q[2] - sc.z], [sp.x, sp.y, sp.z], tm * sp.w).map((v, j) => v + sc.getComponent(j)); }
-        // scale, turn toward the light (rotX, then rotY), shift, project
-        let x = q[0] * S, y = q[1] * S, z = q[2] * S;
-        const y1 = cX * y - sX * z, z1 = sX * y + cX * z;
-        const x2 = cY * x + sY * z1, z2 = -sY * x + cY * z1;
-        pv.set(x2 + sh.x, y1 + sh.y, z2 + sh.z).project(camera);
-        fn(g, G, ((pv.x + 1) / 2) * innerWidth, ((1 - pv.y) / 2) * innerHeight, z2, P, i);
-      }
+    VP.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    const e = VP.elements, W = innerWidth, H = innerHeight, scx = sc.x, scy = sc.y, scz = sc.z;
+    for (let k = 0; k < sampN; k++) {
+      const G = gs[sampG[k]], P = G.pts, i = sampI[k], kind = G.kind;
+      let x = P[i], y = P[i + 1], z = P[i + 2];
+      if (kind === 2) { const M = RO[Math.round(G.param)], a = x, b = y, c = z; x = M[0] * a + M[1] * b + M[2] * c; y = M[3] * a + M[4] * b + M[5] * c; z = M[6] * a + M[7] * b + M[8] * c; }
+      if (kind === 1 || kind === 2 || kind === 4) { const a = x - scx, b = y - scy, c = z - scz; x = RS[0] * a + RS[1] * b + RS[2] * c + scx; y = RS[3] * a + RS[4] * b + RS[5] * c + scy; z = RS[6] * a + RS[7] * b + RS[8] * c + scz; }
+      // scale, turn toward the light (rotX, then rotY), shift, project
+      x *= S; y *= S; z *= S;
+      const y1 = cX * y - sX * z, z1 = sX * y + cX * z;
+      const x2 = cY * x + sY * z1, z2 = -sY * x + cY * z1;
+      const wx = x2 + sh.x, wy = y1 + sh.y, wz = z2 + sh.z;
+      const iw = 1 / (e[3] * wx + e[7] * wy + e[11] * wz + e[15]);
+      sampXYZ[k * 3] = (((e[0] * wx + e[4] * wy + e[8] * wz + e[12]) * iw + 1) / 2) * W;
+      sampXYZ[k * 3 + 1] = ((1 - (e[1] * wx + e[5] * wy + e[9] * wz + e[13]) * iw) / 2) * H;
+      sampXYZ[k * 3 + 2] = z2;
     }
+  }
+  function eachSample(fn) {
+    sampleAll();
+    const gs = target.groups;
+    if (!gs) return;
+    for (let k = 0; k < sampN; k++) { const g = sampG[k], G = gs[g]; fn(g, G, sampXYZ[k * 3], sampXYZ[k * 3 + 1], sampXYZ[k * 3 + 2], G.pts, sampI[k]); }
   }
   function pick() {
     const lim = (narrow ? 30 : 24) ** 2;
@@ -612,6 +650,7 @@ function start(shapes) {
     return best;
   }
   // g: a part of the current shape (highlighted too), or info: a landmark in the galaxy.
+  let probeEm = '', probeW = 0, probeH = 0;
   function showProbe(g, info) {
     const key = info || g;
     if (key !== shown) {
@@ -619,11 +658,14 @@ function start(shapes) {
       const it = info || (g && target.groups[g]);
       if (it) { probe.children[0].textContent = it.label; probe.children[1].textContent = it.detail; }
       probe.classList.toggle('on', !!it);
+      probeW = 0;
     }
     // On the intro, with a mouse: the black hole and the landmarks open explore mode.
-    probe.children[2].textContent = key && !ex.active && activeScene === 0 && mode === 'mouse' && (info || shapeNow === 0) ? 'Click to explore the galaxy' : '';
+    const em = key && !ex.active && activeScene === 0 && mode === 'mouse' && (info || shapeNow === 0) ? 'Click to explore the galaxy' : '';
+    if (em !== probeEm) { probeEm = em; probe.children[2].textContent = em; probeW = 0; }
     if (key) {
-      const w = probe.offsetWidth, h = probe.offsetHeight;
+      if (!probeW) { probeW = probe.offsetWidth; probeH = probe.offsetHeight; } // measured when its text changes
+      const w = probeW, h = probeH;
       const x = px + 18 + w > innerWidth - 8 ? px - 18 - w : px + 18;
       const y = Math.min(innerHeight - h - 8, Math.max(8, py + 16));
       probe.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
@@ -669,6 +711,13 @@ function start(shapes) {
     b.addEventListener('click', () => flyTo(m));
     tagsEl.appendChild(b);
     m.tag = b;
+  }
+  let tagsMeasured = false;
+  function measureTags() {
+    tagsEl.classList.add('measure');
+    for (const m of tagMarks) m.tagW = m.tag.offsetWidth || 80;
+    tagsEl.classList.remove('measure');
+    tagsMeasured = true;
   }
   const centreMark = galaxy.marks.find((m) => m.cat === 'centre');
   const GROUPS = [
@@ -718,6 +767,7 @@ function start(shapes) {
     page.dataset.explore = 'on';
     root.classList.add('exploring');
     exEl.hidden = false;
+    measureTags();
     requestAnimationFrame(() => exEl.classList.add('on'));
     if (!history.state || !history.state.galaxy) history.pushState({ galaxy: true }, '', '#galaxy');
     exEl.querySelector('.ex-close').focus({ preventScroll: true });
@@ -753,12 +803,14 @@ function start(shapes) {
   for (const b of exEl.querySelectorAll('[data-z]')) b.addEventListener('click', () => zoomBy(+b.dataset.z));
   if (exBtn) exBtn.addEventListener('click', () => enterExplore());
 
-  // Steering. Dragging moves the view directly; buttons, keys and fly-to ease there.
+  // Steering. Dragging sets where the view is heading and the view glides there in about 50 ms, so pointer
+  // events (which arrive at the mouse's or trackpad's own rate, not the screen's) never show as uneven steps.
+  // Buttons, keys and fly-to ease there more slowly.
+  let lastTurn = -1e9, lastPinch = -1e9;
   const turnBy = (dx, dy, direct) => {
-    const ds = dx * 0.006, dt2 = dy * 0.004;
-    ex.to.spin += ds;
-    ex.to.tilt = Math.max(-0.2, Math.min(1.05, ex.to.tilt + dt2));
-    if (direct) { ex.cur.spin += ds; ex.cur.tilt = ex.to.tilt; }
+    ex.to.spin += dx * 0.006;
+    ex.to.tilt = Math.max(-0.2, Math.min(1.05, ex.to.tilt + dy * 0.004));
+    if (direct) lastTurn = performance.now();
   };
   function zoomBy(f, cx, cy) {
     const v = ex.to, nd = Math.min(14, Math.max(0.3, v.dist * f));
@@ -772,9 +824,10 @@ function start(shapes) {
   }
   function panBy(dx, dy) {
     ex.follow = null;
-    const k = (2 * T15e * ex.cur.dist) / innerHeight;
-    ex.to.tx -= dx * k; ex.cur.tx -= dx * k;
-    ex.to.ty += dy * k; ex.cur.ty += dy * k;
+    const k = (2 * T15e * ex.to.dist) / innerHeight;
+    ex.to.tx -= dx * k;
+    ex.to.ty += dy * k;
+    lastPinch = performance.now();
   }
   const markPx = () => {
     const cx = ((U.uShift.value.x / halfW + 1) / 2) * innerWidth, cy = ((1 - U.uShift.value.y / halfH) / 2) * innerHeight;
@@ -807,7 +860,6 @@ function start(shapes) {
       const [a, b] = [...ptrs.values()];
       const span = Math.hypot(a[0] - b[0], a[1] - b[1]), mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
       zoomBy(lastSpan / Math.max(span, 1), mid[0], mid[1]);
-      ex.cur.dist = ex.to.dist;
       panBy(mid[0] - lastMid[0], mid[1] - lastMid[1]);
       lastSpan = span; lastMid = mid; moved = 99;
     }
@@ -858,8 +910,12 @@ function start(shapes) {
   function stepExplore(dt) {
     if (!ex.active) return;
     if (ex.follow) { galaxy.worldOf(ex.follow, tmpV); ex.to.tx = tmpV.x; ex.to.ty = tmpV.y; ex.to.tz = tmpV.z; }
-    const k = reduce ? 1 : ease(dt, ex.closing ? 2.6 : 3);
-    for (const key in ex.cur) ex.cur[key] += (ex.to[key] - ex.cur[key]) * k;
+    const now = performance.now(), slow = reduce ? 1 : ease(dt, ex.closing ? 2.6 : 3), fast = reduce ? 1 : ease(dt, 18);
+    const turning = !ex.closing && now - lastTurn < 450, pinching = !ex.closing && now - lastPinch < 450;
+    for (const key in ex.cur) {
+      const quick = (turning && (key === 'spin' || key === 'tilt')) || (pinching && (key === 'tx' || key === 'ty' || key === 'dist'));
+      ex.cur[key] += (ex.to[key] - ex.cur[key]) * (quick ? fast : slow);
+    }
     if (ex.closing) {
       const c = ex.cur, h = ex.to;
       const settled = Math.abs(c.dist - h.dist) < 0.01 && Math.abs(c.tx) + Math.abs(c.ty) + Math.abs(c.tz) < 0.005 && Math.abs(c.tilt) < 0.003 && Math.abs(c.spin - h.spin) < 0.003;
@@ -886,7 +942,8 @@ function start(shapes) {
         if (want) pos = galaxy.screenPos(m);
         let ok = pos && pos[0] > left && pos[0] < right && pos[1] > top && pos[1] < bottom;
         if (ok) {
-          const w = m.tag.offsetWidth || 80;
+          if (!tagsMeasured) measureTags();
+          const w = m.tagW;
           const x0 = pos[0] + 9, x1 = x0 + w, y0 = pos[1] - 8, y1 = pos[1] + 8;
           ok = !placed.some((r) => x0 < r[2] + 6 && x1 > r[0] - 6 && y0 < r[3] + 3 && y1 > r[1] - 3);
           if (ok) { placed.push([x0, y0, x1, y1]); m.tag.style.transform = `translate(${Math.round(pos[0] + 9)}px, ${Math.round(pos[1] - 8)}px)`; }
@@ -918,7 +975,7 @@ function start(shapes) {
   const figSvg = figEl.querySelector('svg'), figTags = figEl.querySelector('.fig-tags'), figCap = figEl.querySelector('.fig-cap');
   const caps = {};
   for (const sec of document.querySelectorAll('section.scene[data-fig]')) caps[+sec.dataset.scene] = sec.dataset.fig;
-  let figScene = -1, figItems = [], figOn = 0, figBlocked = false;
+  let figScene = -1, figItems = [], figOn = 0, figBlocked = false, capH = 0, figOp = '', figSizes = 0;
   // The caption stays put while the shape turns: it sits under the lowest point the shape can ever reach
   // (each spinning dot sweeps a circle about the spin axis), worked out once per shape, in shape units.
   const capLow = new Map();
@@ -960,15 +1017,18 @@ function start(shapes) {
       const tag = document.createElement('span');
       tag.textContent = text;
       figTags.appendChild(tag);
-      return { re: new RegExp(re), ang: (ang * Math.PI) / 180, line, dot, tag, ex: null, ey: null };
+      return { re: new RegExp(re), ang: (ang * Math.PI) / 180, line, dot, tag, ex: null, ey: null, w: 0 };
     });
     figCap.textContent = caps[i] || '';
+    capH = 0;
   }
   function stepFigs(dt) {
     const want = ready && !ex.active && !isPlain() && U.uMorph.value >= 1 && figScene === activeScene && CALLOUTS[activeScene] && !shown && !figBlocked;
     figOn += ((want ? 1 : 0) - figOn) * (reduce ? 1 : ease(dt, want ? 2.2 : 6));
     if (activeScene !== figScene && figOn < 0.02) buildFigs(activeScene);
-    figEl.style.opacity = figOn.toFixed(3);
+    const op = figOn.toFixed(3);
+    if (op !== figOp) { figEl.style.opacity = op; figOp = op; }
+    if (figSizes !== sizesDirty) { figSizes = sizesDirty; capH = 0; for (const it of figItems) it.w = 0; }
     if ((figOn < 0.01 && !(figBlocked && figScene === activeScene && U.uMorph.value >= 1)) || !figItems.length) return; // while blocked, keep measuring so the tags come back
     // the shape's centre and extent on screen
     let cx = 0, cy = 0, n = 0;
@@ -987,20 +1047,19 @@ function start(shapes) {
     let R = 0;
     for (const p of pts) R = Math.max(R, Math.hypot(p[2] - cx, p[3] - cy));
     // keep tags in the gap between the text columns
-    const panel = document.querySelector(`section.scene[data-scene="${activeScene}"] .panel`);
+    const panel = panelOf[activeScene];
     let L = 10, Rt = innerWidth - 10;
-    if (panel && !narrow) for (const el of panel.children) {
-      const b = el.getBoundingClientRect();
+    if (panel && !narrow) for (const b of panelRects) {
       if (!b.width || b.bottom < 0 || b.top > innerHeight) continue;
       if (b.left + b.width / 2 < cx) L = Math.max(L, b.right + 24); else Rt = Math.min(Rt, b.left - 24);
     }
     // on a phone the text scrolls up beneath the shape: step aside before it gets there
-    if (narrow && panel) { const f = panel.firstElementChild.getBoundingClientRect(); figBlocked = f.top < cy + R + 16; } else figBlocked = false;
+    if (narrow && panel && panelRects.length) { const f = panelRects[0]; figBlocked = f.top < cy + R + 16; } else figBlocked = false;
     for (const it of figItems) {
       const r = R * 0.98 + (narrow ? 14 : 30);
       let tx = cx + Math.cos(it.ang) * r, ty = cy - Math.sin(it.ang) * r;
       const right = Math.cos(it.ang) >= 0;
-      const w = it.tag.offsetWidth;
+      const w = it.w || (it.w = it.tag.offsetWidth);
       tx = right ? Math.min(tx, Rt - w) : Math.max(tx, L + w);
       ty = Math.max(70, Math.min(innerHeight - 40, ty));
       // nearest point of the named part to the tag
@@ -1025,17 +1084,18 @@ function start(shapes) {
     const S = U.uScale.value, sh = U.uShift.value;
     pv.set(sh.x, sh.y, sh.z).project(camera);
     const midX = ((pv.x + 1) / 2) * innerWidth;
-    if (panel && !narrow) for (const el of panel.children) {
-      const b = el.getBoundingClientRect();
+    if (panel && !narrow) for (const b of panelRects) {
       if (!b.width) continue;
       if (b.left + b.width / 2 < midX) cL = Math.max(cL, b.right + 24); else cR = Math.min(cR, b.left - 24);
     }
     pv.set(sh.x, sh.y + low.low * S, sh.z + low.far * S).project(camera); // nearest depth: the lowest it can look
     const bottom = ((1 - pv.y) / 2) * innerHeight;
     const cw = Math.max(180, Math.min(narrow ? innerWidth - 40 : 340, (cR - cL) - 20));
-    if (figCap.style.width !== cw + 'px') figCap.style.width = cw + 'px';
-    const capY = Math.min(innerHeight - figCap.offsetHeight - 16, bottom + (narrow ? 10 : 18));
-    figCap.style.transform = `translate(${Math.round(Math.max(cL, Math.min(cR - cw, midX - cw / 2)))}px, ${Math.round(capY)}px)`;
+    if (figCap.style.width !== cw + 'px') { figCap.style.width = cw + 'px'; capH = 0; }
+    if (!capH) capH = figCap.offsetHeight; // measured when its width or text changes
+    const capY = Math.min(innerHeight - capH - 16, bottom + (narrow ? 10 : 18));
+    const capTf = `translate(${Math.round(Math.max(cL, Math.min(cR - cw, midX - cw / 2)))}px, ${Math.round(capY)}px)`;
+    if (figCap.style.transform !== capTf) figCap.style.transform = capTf;
   }
 
   // ---------- loop ----------
@@ -1072,9 +1132,12 @@ function start(shapes) {
     requestAnimationFrame((now) => { last = now; frame(now); });
   };
 
+  let hereTf = '', hereOp = '';
   function frame(now) {
     if (isPlain()) { running = false; showProbe(0); return; } // stop drawing; resume() restarts
     if (t0 === null) { t0 = now; last = now; }
+    frameNo++;
+    readRects(now);
     const raw = (now - last) / 1000;
     const dt = Math.min(raw, 0.05);
     last = now;
@@ -1163,14 +1226,16 @@ function start(shapes) {
     const sunXY = ready && galaxy.disk > 0.3 ? galaxy.sunAt() : null;
     let hereOn = !!sunXY;
     if (sunXY) {
-      here.style.transform = `translate(${Math.round(sunXY[0])}px, ${Math.round(sunXY[1])}px)`;
+      const tf = `translate(${Math.round(sunXY[0])}px, ${Math.round(sunXY[1])}px)`;
+      if (tf !== hereTf) { here.style.transform = tf; hereTf = tf; }
       // above the Sun if that is clear of text, else below it, else hidden
-      const clear = (y0, y1) => { const x0 = sunXY[0] + 10, x1 = x0 + 110; for (const el of textBoxes) { const r = el.getBoundingClientRect(); if (r.width && x0 < r.right && x1 > r.left && y0 < r.bottom && y1 > r.top) return false; } return true; };
+      const clear = (y0, y1) => { const x0 = sunXY[0] + 10, x1 = x0 + 110; for (const r of boxRects) { if (r.width && x0 < r.right && x1 > r.left && y0 < r.bottom && y1 > r.top) return false; } return true; };
       const above = ex.active || clear(sunXY[1] - 40, sunXY[1]), below = !above && clear(sunXY[1] + 8, sunXY[1] + 34);
       here.classList.toggle('below', below);
       hereOn = above || below;
     }
-    here.style.opacity = hereOn ? Math.min(1, galaxy.disk) * 0.85 : 0;
+    const hop = hereOn ? (Math.min(1, galaxy.disk) * 0.85).toFixed(3) : '0';
+    if (hop !== hereOp) { here.style.opacity = hop; hereOp = hop; }
 
 
     // The galaxy's centre is the black hole mark.
