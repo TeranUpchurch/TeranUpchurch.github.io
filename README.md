@@ -5,7 +5,7 @@ with an accretion disk that turns by Kepler's law and Doppler beaming on the sid
 the viewer, at the centre of a turning Milky Way of about 150,000 more dots (galaxy.js), with the
 Sun, its inner planets, nearby stars and nebulae marked and labeled. As visitors scroll, the dots re-form into an atom for the SLAC
 internship, a glucose molecule for the Campus Nutrition Planner, airflow around a spinning ball
-(the Magnus effect) for Baseball Trends, and a trefoil knot for the Lean proofs, then return to the mark for contact.
+(the Magnus effect) for Baseball Trends, a trefoil knot for the Lean proofs, and two orbiting neutron stars sending gravitational waves across a sheet of spacetime for contact.
 The cursor is a small light that the shapes turn toward.
 
 ## Built for recruiters

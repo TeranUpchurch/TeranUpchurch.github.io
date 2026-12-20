@@ -552,3 +552,56 @@ export function buildTrefoil(seed = 139) {
 }
 
 
+
+// Contact: two neutron stars orbit each other on a sheet of spacetime. The sheet dips under each star and
+// carries spiral gravitational waves outward (main.js bends the grid, kind 7); the stars turn with the shape (kind 1).
+export function buildGWaves(seed = 97) {
+  const rand = mulberry32(seed);
+  const c = new Cloud(BUILD);
+  const M = rotMat(0.86, 0, 0.1), rb = 0.2, R = 1.45;
+  // the stars rest in the bottoms of their wells (same depth formula as the shader's gwField)
+  const f = (d2) => 1 / Math.sqrt(d2 + 0.02);
+  const depth = -0.022 * (f(0) + f(4 * rb * rb) - 2 * f(R * R));
+  c.motion(1);
+  for (const sgn of [1, -1]) {
+    c.group('Neutron star', 'About 1.4 times the Sun’s mass, packed into a ball roughly 20 km across');
+    const p = [sgn * rb, depth + 0.085, 0];
+    sphere(c, rand, p, 0.085, 3600, 2, 0.8);
+    for (let k = 0; k < 900; k++) { // a faint glow
+      const u = rand() * 2 - 1, ph = rand() * Math.PI * 2, w = Math.sqrt(1 - u * u), r = 0.1 + rand() * 0.06;
+      c.add(p[0] + w * Math.cos(ph) * r, p[1] + u * r, p[2] + w * Math.sin(ph) * r, w * Math.cos(ph), u, w * Math.sin(ph), -0.5, 0.9, 2);
+    }
+  }
+  c.group('Orbit', 'Gravitational waves carry energy away, so the pair slowly spirals inward');
+  for (let k = 0; k < 1600; k++) {
+    const a = rand() * Math.PI * 2;
+    if (Math.floor((a / (Math.PI * 2)) * 90) % 2) continue;
+    c.add(rb * Math.cos(a), depth + 0.085, rb * Math.sin(a), 0, 1, 0, -0.3, 0.8, 4);
+  }
+  // the sheet: a square grid clipped to a circle, built flat in x-z (normal +y)
+  c.motion(7);
+  const inner = c.group('Spacetime', 'Mass bends spacetime: the grid dips under each star, and the stars orbit in the dip');
+  const outer = c.group('Gravitational waves', 'Ripples in spacetime that spread at the speed of light. LIGO first detected them in 2015.');
+  const sp = 0.075, K = Math.floor(R / sp), lines = [];
+  for (let k = -K; k <= K; k++) {
+    const o = k * sp, half = Math.sqrt(Math.max(R * R - o * o, 0));
+    if (half > 0.03) { lines.push([o, half, 0]); lines.push([o, half, 1]); }
+  }
+  const L = lines.reduce((a, l) => a + 2 * l[1], 0), n = c.left;
+  for (let i = 0; i < n; i++) {
+    let s = rand() * L, j = 0;
+    while (s > 2 * lines[j][1]) { s -= 2 * lines[j][1]; j++; }
+    const [o, half, dir] = lines[j], u = -half + s;
+    const a = rand() * Math.PI * 2, oy = Math.cos(a) * 0.0028, op = Math.sin(a) * 0.0028;
+    const x = dir ? o + op : u, z = dir ? u : o + op, r = Math.hypot(x, z);
+    c.mg = r < 0.5 ? inner : outer;
+    c.add(x, oy, z, 0, 1, 0, 0.15 - 0.4 * (r / R) ** 2, 0.35, 0);
+  }
+  c.motion(0);
+  c.transform(M);
+  const res = c.finish(rand);
+  const axis = applyM(M, [0, 1, 0]);
+  res.spin = { axis, center: [0, 0, 0], omega: 0.5 };
+  res.gw = { star: applyM(M, [rb, 0, 0]), normal: axis, R };
+  return res;
+}

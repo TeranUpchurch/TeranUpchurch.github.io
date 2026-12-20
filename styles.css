@@ -345,7 +345,7 @@ html:not(.js) .plain-toggle { display: none; }
 .colophon .desc { font-size: 15px; }
 
 /* ---------- phones ---------- */
-@media (max-width: 760px) {
+@media (max-width: 900px) {
   .index { display: none; }
   .scene { align-items: flex-end; }
   .panel, .colophon .panel {
@@ -356,7 +356,7 @@ html:not(.js) .plain-toggle { display: none; }
   }
   .stats dd { font-size: 32px; }
 }
-@media (max-width: 700px) {
+@media (max-width: 900px) {
   .intro-id, .intro .tagline { font-size: 16px; top: 72px; translate: 0 10px; }
   /* Too long to sit side by side on a phone: the tagline goes under the name. */
   .intro .tagline { top: 148px; right: auto; left: var(--edge); }
@@ -366,7 +366,7 @@ html:not(.js) .plain-toggle { display: none; }
   .page[data-phase="failed"] .intro .tagline { translate: 0 0; }
   .hint { bottom: 60px; }
 }
-@media (max-width: 600px) {
+@media (max-width: 900px) {
   .pill { padding: 6px 9px; font-size: 11px; bottom: 12px; left: auto; right: 12px; }
 }
 
@@ -489,7 +489,7 @@ html:not(.js) .plain-toggle { display: none; }
 .deep b { color: var(--color-paper); font-weight: 500; }
 .colophon b { color: var(--color-paper); font-weight: 500; }
 
-@media (max-width: 760px) {
+@media (max-width: 900px) {
   .status { display: none; }
   .topbar { top: 26px; gap: 14px; }
   .glance { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 14px; bottom: 92px; right: var(--edge); }
@@ -611,7 +611,7 @@ html:not(.js) .plain-toggle { display: none; }
 }
 
 /* Intro text never runs into the mark: it wraps before the ring's edge. */
-@media (min-width: 701px) {
+@media (min-width: 901px) {
   .intro-id, .intro .tagline { max-width: calc(50vw - var(--ring, 220px) - var(--edge) - 32px); }
   .intro .tagline { text-align: right; }
 }
@@ -822,7 +822,7 @@ html:has(.page[data-mode="plain"]) { scroll-snap-type: none; }
 .page[data-mode="plain"] .panel > .story, .page[data-mode="plain"] .panel > .evidence { display: contents; }
 .page[data-mode="plain"] .story > :is(.stack, .src-note, .links, .deep) { order: 2; }
 .page[data-mode="plain"] .evidence > * { order: 1; }
-@media (max-width: 700px) {
+@media (max-width: 900px) {
   .scene:not(.intro) { padding-top: 36svh; }
   .scene:not(.intro) .panel { padding-top: 8px; padding-bottom: 64px; }
   .evidence .shot-phone img { width: 190px; }
@@ -1052,7 +1052,7 @@ html.exploring, html.exploring body { overflow: hidden; overscroll-behavior: non
 .probe em { font: 10px var(--font-mono); font-style: normal; text-transform: uppercase; letter-spacing: 0.1em; color: var(--color-paper); opacity: 0.6; }
 .probe em:empty { display: none; }
 
-@media (max-width: 760px) {
+@media (max-width: 900px) {
   .explore-btn { bottom: 12px; left: 12px; right: auto; padding: 6px 9px; font-size: 11px; }
   .ex-close { top: 12px; left: 12px; padding: 8px 11px; }
   .ex-close kbd { display: none; }
@@ -1072,11 +1072,11 @@ html.exploring, html.exploring body { overflow: hidden; overscroll-behavior: non
 .ex-tag { position: absolute; left: 0; top: 0; display: none; pointer-events: auto; background: none; border: 0; padding: 0 3px; font: 10.5px/16px var(--font-mono) !important; letter-spacing: 0.04em; white-space: nowrap; color: color-mix(in srgb, var(--color-paper) 62%, transparent) !important; text-shadow: 0 0 6px var(--color-night), 0 0 2px var(--color-night); }
 .ex-tag.on { display: block; }
 .ex-tag:hover, .ex-tag.sel { color: var(--color-paper) !important; }
-@media (max-width: 760px) {
+@media (max-width: 900px) {
   .explore:has(.ex-card:not([hidden])) .ex-head { opacity: 0; }
   .ex-head { transition: opacity 0.3s; }
 }
-@media (min-width: 761px) {
+@media (min-width: 901px) {
   .explore::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 300px; pointer-events: none; background: linear-gradient(90deg, color-mix(in srgb, var(--color-night) 78%, transparent), transparent); }
 }
 
@@ -1089,4 +1089,28 @@ html.exploring, html.exploring body { overflow: hidden; overscroll-behavior: non
 .fig-cap { position: absolute; left: 0; top: 0; margin: 0; font: 11px/1.55 var(--font-mono); letter-spacing: 0.02em; text-align: center; color: var(--color-muted); text-wrap: balance; }
 .page[data-mode="plain"] .figs, html:not(.js) .figs { display: none; }
 @media print { .figs { display: none; } }
-@media (max-width: 760px) { .fig-tags span { font-size: 9.5px; } .fig-cap { display: none; } }
+@media (max-width: 900px) { .fig-tags span { font-size: 9.5px; } .fig-cap { display: none; } }
+
+/* ---------- Spacing pass (Dec 2026) ----------
+   Wide screens: both columns start on the same line (the section label), and the content is capped so the
+   columns stay near the shape on big monitors instead of drifting to the screen edges. */
+@media (min-width: 1180px) {
+  .page:not([data-mode="plain"]) .panel:has(> .evidence) > .evidence { align-self: start; }
+  .page:not([data-mode="plain"]) .panel:has(> .evidence),
+  .page:not([data-mode="plain"]) #contact .panel.split { width: min(calc(100vw - 2 * var(--edge)), 1460px); margin-inline: auto; }
+  .page:not([data-mode="plain"]) #contact .panel.split > .facts { align-self: start; }
+  .page:not([data-mode="plain"]) #contact .panel.split { grid-template-columns: min(440px, 33vw) 1fr min(370px, 28vw); } /* room for all four contact buttons on one row */
+}
+@media (min-width: 1700px) {
+  .page:not([data-mode="plain"]) .panel:has(> .evidence) { grid-template-columns: 430px 1fr 350px; }
+  .page:not([data-mode="plain"]) #contact .panel.split { grid-template-columns: 440px 1fr 390px; }
+}
+/* Long paragraphs read better left-aligned; the colophon keeps its centred heading. */
+.page:not([data-mode="plain"]) .colophon .desc { text-align: left; }
+/* The featured-work row shrinks with the window instead of running off it. */
+.glance a { width: min(236px, calc((100vw - 2 * var(--edge) - 84px) / 4)); }
+@media (max-width: 900px) { .glance a { width: auto; } }
+/* Tablets in portrait: the stacked layout, with the text kept to a readable column in the middle. */
+@media (min-width: 601px) and (max-width: 900px) {
+  .page:not([data-mode="plain"]) .panel, .page:not([data-mode="plain"]) .colophon .panel { padding-inline: max(20px, calc((100% - 680px) / 2)); }
+}

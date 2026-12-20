@@ -1,5 +1,5 @@
 import { makeGalaxy } from './galaxy.js';
-import { N, MARK_PA, buildMark, buildGlucose, buildMagnus, buildTrefoil, buildAtom, buildRain } from './shapes.js';
+import { N, MARK_PA, buildMark, buildGlucose, buildMagnus, buildTrefoil, buildAtom, buildRain, buildGWaves } from './shapes.js';
 
 // three.js is loaded only when the dots are shown, so Plain view never downloads it.
 let THREE;
@@ -24,7 +24,7 @@ const SCENES = [
   { shape: 1, desk: { x: 'side', y: 0, s: 0.95 }, mob: { x: 0, y: 'top', s: 0.5 } },
   { shape: 2, desk: { x: 'side', y: 0, s: 0.84 }, mob: { x: 0, y: 'top', s: 0.52 } },
   { shape: 3, desk: { x: 'side', y: 0, s: 0.95 }, mob: { x: 0, y: 'top', s: 0.52 } },
-  { shape: 0, desk: { x: 'side', y: 0, s: 0.74 }, mob: { x: 0, y: 'top', s: 0.42 } },
+  { shape: 6, desk: { x: 'side', y: 0, s: 0.95 }, mob: { x: 0, y: 'top', s: 0.56 } },
   // The colophon's code rain is a dim backdrop behind centered text.
   { shape: 5, desk: { x: 0, y: 0, s: 1.33, dim: 0.32 }, mob: { x: 0, y: 0, s: 0.95, dim: 0.26 } },
 ];
@@ -56,7 +56,7 @@ async function main() {
   THREE = await import('three');
   THREE.ColorManagement.enabled = false; // the hex colours below are used exactly as written
   loader.set(0.2);
-    const builders = [buildMark, buildGlucose, buildMagnus, buildTrefoil, buildAtom, buildRain];
+    const builders = [buildMark, buildGlucose, buildMagnus, buildTrefoil, buildAtom, buildRain, buildGWaves];
   const shapes = [];
   for (let k = 0; k < builders.length; k++) {
     await nextFrame();
@@ -106,6 +106,8 @@ const dotsVertex = /* glsl */ `
   uniform vec3 uSpinFC, uSpinTC;
   uniform float uHi, uFlow, uTiltM;
   uniform mat3 uFlowM;  // shape space back to the airflow's plane
+  uniform vec3 uGwS, uGwN;  // gravitational waves: first star's place at rest, and the sheet's normal
+  uniform float uGwR;
   uniform vec3 uMaj;  // explore mode tilts the black hole about its disk's long axis, with the galaxy
   attribute vec3 aFromN, aTo, aToN, aFromM, aToM;
   attribute vec4 aFromI, aToI;
@@ -118,7 +120,23 @@ const dotsVertex = /* glsl */ `
   vec3 rotA(vec3 v, vec3 A, float a) { float c = cos(a), s = sin(a); return v * c + cross(A, v) * s + A * dot(A, v) * (1.0 - c); }
   // Where a dot of motion kind m.x is now: spinning with its shape (1, 4) or carried round an electron orbit (2).
   vec4 orbOf(float k) { return k < 0.5 ? uOrb0 : (k < 1.5 ? uOrb1 : uOrb2); }
+  // The spacetime sheet (kind 7): a dip under each star, plus the two-armed spiral of gravitational waves.
+  // Farther out, the sheet shows where the stars were a moment ago (the waves travel at a finite speed), so the
+  // crests trail into a spiral. Returns the height along the sheet's normal and the crest (-1..1, faded).
+  vec2 gwField(vec3 p, vec4 sp) {
+    vec3 st = rotA(uGwS, sp.xyz, uAnim * sp.w);          // star one now; star two is opposite
+    vec3 q = p - uGwN * dot(p, uGwN);
+    float r = length(q);
+    vec3 d1 = q - st, d2 = q + st;
+    float well = -0.022 * (inversesqrt(dot(d1, d1) + 0.02) + inversesqrt(dot(d2, d2) + 0.02) - 2.0 * inversesqrt(uGwR * uGwR + 0.02));
+    vec3 e1 = normalize(st), e2 = cross(uGwN, e1) * sign(sp.w);
+    float phi = atan(dot(q, e2), dot(q, e1));
+    float env = smoothstep(0.2, 0.55, r) * sqrt(0.55 / max(r, 0.55)) * (1.0 - smoothstep(0.95, uGwR, r));
+    float h = cos(2.0 * phi + 2.0 * 4.9 * r) * env;      // crest where phi = -4.9 r: trailing arms
+    return vec2(well + 0.055 * h, h);
+  }
   vec3 moveP(vec3 p, vec3 m, vec4 sp, vec3 sc) {
+    if (m.x > 6.5 && m.x < 7.5) return p + uGwN * gwField(p, sp).x;
     if ((m.x > 0.5 && m.x < 1.5) || (m.x > 3.5 && m.x < 4.5)) return sc + rotA(p - sc, sp.xyz, uAnim * sp.w);
     if (m.x > 1.5 && m.x < 2.5) { vec4 o = orbOf(m.y); vec3 q = rotA(p, o.xyz, uAnim * o.w); return sc + rotA(q - sc, sp.xyz, uAnim * sp.w); }
     return p;
@@ -211,6 +229,17 @@ const dotsVertex = /* glsl */ `
       vec3 fp = uFlowM * (aToM.x > 2.5 && aToM.x < 3.5 ? aTo : position);
       float fade = 1.0 - smoothstep(0.7, 1.62, length(vec2(fp.x, fp.y * 1.25)));
       b *= mix(1.0, (0.3 + 3.6 * pow(g, 7.0)) * fade, flowW);
+    }
+    // Spacetime sheet: wave crests catch the light, the sheet dissolves softly at its edge, and dips glow faintly.
+    float gwW = (aFromM.x > 6.5 && aFromM.x < 7.5 ? 1.0 - em : 0.0) + (aToM.x > 6.5 && aToM.x < 7.5 ? em : 0.0);
+    if (gwW > 0.0) {
+      bool toSide = aToM.x > 6.5 && aToM.x < 7.5;
+      vec3 gp = toSide ? aTo : position;
+      vec2 f = gwField(gp, toSide ? uSpinT : uSpinF);
+      float gr = length(gp - uGwN * dot(gp, uGwN));
+      float edge = 1.0 - smoothstep(0.75, uGwR, gr);
+      float nearStars = smoothstep(0.12, 0.42, gr);  // the grid thins out around the stars so they stand clear
+      b *= mix(1.0, (0.5 + 1.15 * max(f.y, 0.0)) * edge * mix(0.45, 1.0, nearStars), gwW);
     }
     // Knot (kind 4): three soft lights run along the knot.
     float knotW = (aFromM.x > 3.5 && aFromM.x < 4.5 ? 1.0 - em : 0.0) + (aToM.x > 3.5 && aToM.x < 4.5 ? em : 0.0);
@@ -389,13 +418,15 @@ function start(shapes) {
     uSpinF: { value: new THREE.Vector4() }, uSpinT: { value: new THREE.Vector4() },
     uSpinFC: { value: new THREE.Vector3() }, uSpinTC: { value: new THREE.Vector3() },
     uOrb0: { value: new THREE.Vector4() }, uOrb1: { value: new THREE.Vector4() }, uOrb2: { value: new THREE.Vector4() },
-    uHi: { value: 0 }, uFlow: { value: 0.8 }, uFlowM: { value: new THREE.Matrix3() }, uTiltM: { value: 0 }, uMaj: { value: new THREE.Vector3(Math.cos(MARK_PA), Math.sin(MARK_PA), 0) },
+    uHi: { value: 0 }, uFlow: { value: 0.8 }, uFlowM: { value: new THREE.Matrix3() }, uGwS: { value: new THREE.Vector3() }, uGwN: { value: new THREE.Vector3(0, 1, 0) }, uGwR: { value: 1.45 }, uTiltM: { value: 0 }, uMaj: { value: new THREE.Vector3(Math.cos(MARK_PA), Math.sin(MARK_PA), 0) },
     uInk: { value: vec('#c9d4b8') }, uBlue: { value: vec('#7fa8a3') }, uCream: { value: vec('#f0e5c8') },
   };
   const atomShape = shapes.find((sh) => sh.orb);
   if (atomShape) atomShape.orb.forEach((o, k) => U['uOrb' + k].value.fromArray(o));
   const flowShape = shapes.find((sh) => sh.flow);
   if (flowShape) { U.uFlow.value = flowShape.flow; U.uFlowM.value.fromArray(flowShape.flowM); }
+  const gwShape = shapes.find((sh) => sh.gw);
+  if (gwShape) { U.uGwS.value.fromArray(gwShape.gw.star); U.uGwN.value.fromArray(gwShape.gw.normal); U.uGwR.value = gwShape.gw.R; }
   const dots = new THREE.Points(geo, new THREE.ShaderMaterial({ uniforms: U, vertexShader: dotsVertex, fragmentShader: dotsFragment, ...pointsOpts }));
   dots.frustumCulled = false;
   scene.add(dots);
@@ -431,6 +462,8 @@ function start(shapes) {
   here.setAttribute('aria-hidden', 'true');
   here.textContent = 'You are here';
   page.appendChild(here);
+  // On touch screens there is no cursor light to move: the hint says what a finger can do.
+  if (matchMedia('(hover: none)').matches) document.querySelector('.hint').textContent = 'Tap a part · Scroll';
   const textBoxes = [...document.querySelectorAll('.intro-id, .intro .tagline, .intro .glance a, .topbar, .hint, .pill, .index')];
 
   // ---------- layout ----------
@@ -455,7 +488,7 @@ function start(shapes) {
     U.uRingRadius.value = (loader.ringPx() * 2 * dist * T15) / h;
     halfH = dist * T15;
     halfW = halfH * camera.aspect;
-    narrow = w <= 760;
+    narrow = w <= 900; // phones and tablets in portrait get the stacked layout (matches styles.css)
   }
   resize();
   addEventListener('resize', resize);
@@ -868,7 +901,7 @@ function start(shapes) {
     2: [['ring oxygen', 'ring oxygen', 150], ['anomeric', 'C1  anomeric carbon', 330], ['hydroxyl oxygen', 'OH  hydroxyl', 35]],
     3: [['^Spin', 'backspin  ω', 140], ['Magnus force', 'Magnus lift', 90], ['Airflow over', 'faster air · lower pressure', 28], ['Airflow under', 'slower air · higher pressure', 330]],
     4: [['Crossing number', 'crossing', 30], ['Trefoil knot', 'trefoil  3₁', 210]],
-    5: [['Photon ring', 'photon ring', 40], ['^Shadow', 'shadow', 215], ['Accretion disk', 'accretion disk', 330]],
+    5: [['Neutron star', 'neutron star', 40], ['Gravitational waves', 'gravitational waves', 330], ['^Spacetime', 'spacetime', 205]],
   };
   const figEl = document.createElement('div');
   figEl.className = 'figs';
