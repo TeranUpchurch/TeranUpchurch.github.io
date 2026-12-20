@@ -1,3 +1,4 @@
+import { makeGalaxy } from './galaxy.js';
 import { N, buildMark, buildGlucose, buildMagnus, buildTrefoil, buildAtom, buildRain } from './shapes.js';
 
 // three.js is loaded only when the dots are shown, so Plain view never downloads it.
@@ -67,6 +68,8 @@ async function main() {
 }
 
 // Plain view skips WebGL entirely; the dots start the first time dot view is shown.
+// How fast the shapes move on their own, relative to real time. The morph between sections is unaffected.
+const ANIM_SPEED = 0.55;
 const isPlain = () => page.dataset.mode === 'plain';
 let launched = false;
 let resume = () => {};
@@ -89,6 +92,8 @@ const EASE = /* glsl */ `
 `;
 
 const dotsVertex = /* glsl */ `
+  // uAnim: the shapes' own clock (orbits, airflow, spin, disk, code rain), slower than the dots' fly-in.
+  uniform float uAnim;
   uniform float uTime, uAssemble, uMorph, uSize, uGlint, uShine, uScale, uRingRadius, uDim;
   uniform vec2 uHead;
   uniform vec3 uLight, uShift, uRingCenter;
@@ -112,13 +117,13 @@ const dotsVertex = /* glsl */ `
   // Where a dot of motion kind m.x is now: spinning with its shape (1, 4) or carried round an electron orbit (2).
   vec4 orbOf(float k) { return k < 0.5 ? uOrb0 : (k < 1.5 ? uOrb1 : uOrb2); }
   vec3 moveP(vec3 p, vec3 m, vec4 sp, vec3 sc) {
-    if ((m.x > 0.5 && m.x < 1.5) || (m.x > 3.5 && m.x < 4.5)) return sc + rotA(p - sc, sp.xyz, uTime * sp.w);
-    if (m.x > 1.5 && m.x < 2.5) { vec4 o = orbOf(m.y); return rotA(p, o.xyz, uTime * o.w); }
+    if ((m.x > 0.5 && m.x < 1.5) || (m.x > 3.5 && m.x < 4.5)) return sc + rotA(p - sc, sp.xyz, uAnim * sp.w);
+    if (m.x > 1.5 && m.x < 2.5) { vec4 o = orbOf(m.y); return rotA(p, o.xyz, uAnim * o.w); }
     return p;
   }
   vec3 moveN(vec3 n, vec3 m, vec4 sp) {
-    if ((m.x > 0.5 && m.x < 1.5) || (m.x > 3.5 && m.x < 4.5)) return rotA(n, sp.xyz, uTime * sp.w);
-    if (m.x > 1.5 && m.x < 2.5) { vec4 o = orbOf(m.y); return rotA(n, o.xyz, uTime * o.w); }
+    if ((m.x > 0.5 && m.x < 1.5) || (m.x > 3.5 && m.x < 4.5)) return rotA(n, sp.xyz, uAnim * sp.w);
+    if (m.x > 1.5 && m.x < 2.5) { vec4 o = orbOf(m.y); return rotA(n, o.xyz, uAnim * o.w); }
     return n;
   }
 
@@ -140,7 +145,7 @@ const dotsVertex = /* glsl */ `
     float oF = (aFromI.z > 5.5 && aFromI.z < 6.5 ? 1.0 - em : 0.0) + (aToI.z > 5.5 && aToI.z < 6.5 ? em : 0.0);
     if (oF > 0.0) {
       float orbR = ((aToI.z > 5.5 && aToI.z < 6.5 ? aToI.z : aFromI.z) - 6.0) * 4.0;
-      float a = uTime * uFxO * pow(max(orbR, 0.05) / uFxR, -1.5);
+      float a = uAnim * uFxO * pow(max(orbR, 0.05) / uFxR, -1.5);
       vec3 rel = local - uFxC;
       float hh = dot(rel, uFxA);
       vec3 rad = rel - hh * uFxA;
@@ -196,13 +201,13 @@ const dotsVertex = /* glsl */ `
     // Airflow (kind 3): puffs travel along each streamline at the local flow speed (param = travel time).
     float flowW = (aFromM.x > 2.5 && aFromM.x < 3.5 ? 1.0 - em : 0.0) + (aToM.x > 2.5 && aToM.x < 3.5 ? em : 0.0);
     if (flowW > 0.0) {
-      float g = fract((mot.y - uTime * uFlow) / 0.42);
+      float g = fract((mot.y - uAnim * uFlow) / 0.42);
       b *= mix(1.0, 0.3 + 3.6 * pow(g, 7.0), flowW);
     }
     // Knot (kind 4): three soft lights run along the knot.
     float knotW = (aFromM.x > 3.5 && aFromM.x < 4.5 ? 1.0 - em : 0.0) + (aToM.x > 3.5 && aToM.x < 4.5 ? em : 0.0);
     if (knotW > 0.0) {
-      float g = fract(mot.y * 3.0 - uTime * 0.09);
+      float g = fract(mot.y * 3.0 - uAnim * 0.09);
       b *= mix(1.0, 0.75 + 1.7 * pow(g, 10.0), knotW);
     }
     // The part under the cursor lights up.
@@ -218,7 +223,7 @@ const dotsVertex = /* glsl */ `
       float rb = 0.0;
       for (int h = 0; h < 2; h++) {
         float sp = 0.16 + fract(cs * 7.3 + float(h) * 0.37) * 0.22;
-        float hy = 1.55 - fract(uTime * sp + cs * 13.0 + float(h) * 0.5) * 4.2;
+        float hy = 1.55 - fract(uAnim * sp + cs * 13.0 + float(h) * 0.5) * 4.2;
         float d = ry - hy;
         rainTrail = max(rainTrail, d >= 0.0 ? exp(-d * 2.6) : 0.0);
         rainHead = max(rainHead, exp(-d * d * 900.0));
@@ -334,7 +339,7 @@ function start(shapes) {
   geo.setAttribute('aRand', new THREE.BufferAttribute(rand, 1));
 
   const U = {
-    uTime: { value: 0 }, uAssemble: { value: reduce ? 1 : 0 }, uMorph: { value: 1 },
+    uAnim: { value: 0 }, uTime: { value: 0 }, uAssemble: { value: reduce ? 1 : 0 }, uMorph: { value: 1 },
     uSize: { value: 30 * dpr }, uGlint: { value: -9 }, uShine: { value: 99 },
     uHead: { value: new THREE.Vector2() }, uLight: { value: new THREE.Vector3(-1.4, 1.2, 1.6) },
     uShift: { value: new THREE.Vector3() }, uScale: { value: 1 }, uDim: { value: 1 },
@@ -376,6 +381,11 @@ function start(shapes) {
   const dust = new THREE.Points(dustGeo, new THREE.ShaderMaterial({ uniforms: DU, vertexShader: dustVertex, fragmentShader: dustFragment, ...pointsOpts }));
   dust.frustumCulled = false;
   scene.add(dust);
+
+  // The Milky Way behind the intro, centred on the black hole mark (drawn first, in screen space).
+  const galaxy = makeGalaxy(THREE, dpr, U);
+  renderer.autoClear = false;
+  const noPointer = new THREE.Vector2();
 
   // ---------- layout ----------
   let halfW = 1, halfH = 1, narrow = false;
@@ -489,7 +499,7 @@ function start(shapes) {
   function pick() {
     const gs = target.groups;
     if (!gs) return 0;
-    const tm = U.uTime.value, sp = U.uSpinT.value, sc = U.uSpinTC.value, S = U.uScale.value, sh = U.uShift.value;
+    const tm = U.uAnim.value, sp = U.uSpinT.value, sc = U.uSpinTC.value, S = U.uScale.value, sh = U.uShift.value;
     const hx = U.uHead.value.x, hy = U.uHead.value.y, cX = Math.cos(hy), sX = Math.sin(hy), cY = Math.cos(hx), sY = Math.sin(hx);
     const lim = (narrow ? 30 : 24) ** 2;
     let best = 0, bd = lim;
@@ -539,7 +549,7 @@ function start(shapes) {
   // Adaptive quality: if a device can't keep up (average frame over ~2 s slower than 36 fps),
   // first drop to 1x pixel ratio, then draw 60% of the dots a little larger. The look holds.
   let level = 0, winStart = 0, winFrames = 0, winTime = 0;
-  const sizes = () => { U.uSize.value = 30 * pr * (level >= 2 ? 1.22 : 1); LU.uSize.value = 240 * pr; DU.uSize.value = 22 * pr; };
+  const sizes = () => { U.uSize.value = 30 * pr * (level >= 2 ? 1.22 : 1); LU.uSize.value = 240 * pr; DU.uSize.value = 22 * pr; galaxy.pixelRatio(pr); };
   let pr = dpr;
   function adapt(raw, now) {
     if (level >= 2 || raw > 0.25 || U.uAssemble.value < 1) { winStart = now; winFrames = 0; winTime = 0; return; }
@@ -573,6 +583,7 @@ function start(shapes) {
     const assemble = reduce ? 1 : Math.min(1, t / 2.6);
     U.uAssemble.value = assemble;
     U.uTime.value = reduce ? 0 : t;
+    U.uAnim.value = reduce ? 0 : t * ANIM_SPEED;
     if (!ready && assemble > 0.55) {
       ready = true;
       page.dataset.phase = 'ready';
@@ -643,6 +654,11 @@ function start(shapes) {
     showProbe(probing ? pick() : 0);
 
 
+    // The galaxy follows the mark: its centre is the hole, its shadow the size of the photon ring (0.336 in shape units).
+    galaxy.update(reduce ? 1 : ease(dt, 1.4), reduce ? 0 : ease(dt, 2.5), mode === 'mouse' ? ndc : noPointer, camera.aspect,
+      activeScene === 0, U.uShift.value.x / halfH, U.uShift.value.y / halfH, (0.336 * U.uScale.value) / halfH, narrow ? 0.6 : 0);
+    renderer.clear();
+    if (galaxy.on > 0.003) renderer.render(galaxy.scene, galaxy.camera);
     renderer.render(scene, camera);
     requestAnimationFrame(frame);
   }
