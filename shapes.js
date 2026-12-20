@@ -492,6 +492,9 @@ export function buildMagnus(seed = 83) {
   c.group('Magnus force', 'Faster air above, slower air below: the pressure difference pushes the ball up');
   seg(c, rand, [0, 0.58, 0], [0, 1.12, 0], 1400, 0.018, 4, 0.6, 0.3);
   seg(c, rand, [0, 1.16, 0], [-0.07, 1.04, 0], 250, 0.014, 4); seg(c, rand, [0, 1.16, 0], [0.07, 1.04, 0], 250, 0.014, 4);
+  // The airflow fades out in a soft oval around the ball (main.js applies the same fade to brightness), so the
+  // streamlines dissolve into the background instead of ending at a box. Dots go mostly where the air is visible.
+  const flowFade = (x, y) => { const r = Math.hypot(x, y * 1.25), t = Math.min(1, Math.max(0, (r - 0.7) / 0.92)); return 1 - t * t * (3 - 2 * t); };
   const per = Math.floor(c.left / lines.length);
   lines.forEach(([pts, y0], li) => {
     if (y0 > 0) c.group('Airflow over the ball', 'Moving faster here, so the pressure is lower (Bernoulli)');
@@ -500,9 +503,14 @@ export function buildMagnus(seed = 83) {
     const L = []; let tot = 0;
     for (let i = 1; i < pts.length; i++) { const l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); L.push(l); tot += l; }
     for (let k = 0; k < n; k++) {
-      let sArc = rand() * tot, i = 0;
-      while (i < L.length - 1 && sArc > L[i]) { sArc -= L[i]; i++; }
-      const A = pts[i], B = pts[i + 1], f = Math.min(1, sArc / (L[i] || 1));
+      let sArc, i, A, B, f;
+      for (let tries = 0; ; tries++) {
+        sArc = rand() * tot; i = 0;
+        while (i < L.length - 1 && sArc > L[i]) { sArc -= L[i]; i++; }
+        A = pts[i]; B = pts[i + 1]; f = Math.min(1, sArc / (L[i] || 1));
+        const w = Math.max(0.15, Math.sqrt(flowFade(A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f)));
+        if (tries > 20 || rand() < w) break;
+      }
       c.motion(3, A[3] + (B[3] - A[3]) * f + li * 0.137);
       const p = [A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f, 0];
       tubeDot(c, p, norm([B[0] - A[0], B[1] - A[1], 0]), 0.008 * (0.6 + 0.4 * Math.sqrt(rand())), rand, 0.3, 0.3, 3, 0.6);
@@ -514,6 +522,7 @@ export function buildMagnus(seed = 83) {
   // clockwise in the flow plane = negative about the plane's normal
   res.spin = { axis: applyM(M, [0, 0, 1]), center: [0, 0, 0], omega: -omegaFlow * FLOW };
   res.flow = FLOW;
+  res.flowM = M; // rows of M; read column-major by three.js this is M's transpose, which takes the shape back to the flow plane
   return res;
 }
 

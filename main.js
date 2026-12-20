@@ -105,6 +105,7 @@ const dotsVertex = /* glsl */ `
   uniform vec4 uSpinF, uSpinT, uOrb0, uOrb1, uOrb2;
   uniform vec3 uSpinFC, uSpinTC;
   uniform float uHi, uFlow, uTiltM;
+  uniform mat3 uFlowM;  // shape space back to the airflow's plane
   uniform vec3 uMaj;  // explore mode tilts the black hole about its disk's long axis, with the galaxy
   attribute vec3 aFromN, aTo, aToN, aFromM, aToM;
   attribute vec4 aFromI, aToI;
@@ -206,7 +207,10 @@ const dotsVertex = /* glsl */ `
     float flowW = (aFromM.x > 2.5 && aFromM.x < 3.5 ? 1.0 - em : 0.0) + (aToM.x > 2.5 && aToM.x < 3.5 ? em : 0.0);
     if (flowW > 0.0) {
       float g = fract((mot.y - uAnim * uFlow) / 0.42);
-      b *= mix(1.0, 0.3 + 3.6 * pow(g, 7.0), flowW);
+      // a soft oval fade: the streamlines dissolve into the background toward their ends and on the outermost lines
+      vec3 fp = uFlowM * (aToM.x > 2.5 && aToM.x < 3.5 ? aTo : position);
+      float fade = 1.0 - smoothstep(0.7, 1.62, length(vec2(fp.x, fp.y * 1.25)));
+      b *= mix(1.0, (0.3 + 3.6 * pow(g, 7.0)) * fade, flowW);
     }
     // Knot (kind 4): three soft lights run along the knot.
     float knotW = (aFromM.x > 3.5 && aFromM.x < 4.5 ? 1.0 - em : 0.0) + (aToM.x > 3.5 && aToM.x < 4.5 ? em : 0.0);
@@ -385,13 +389,13 @@ function start(shapes) {
     uSpinF: { value: new THREE.Vector4() }, uSpinT: { value: new THREE.Vector4() },
     uSpinFC: { value: new THREE.Vector3() }, uSpinTC: { value: new THREE.Vector3() },
     uOrb0: { value: new THREE.Vector4() }, uOrb1: { value: new THREE.Vector4() }, uOrb2: { value: new THREE.Vector4() },
-    uHi: { value: 0 }, uFlow: { value: 0.8 }, uTiltM: { value: 0 }, uMaj: { value: new THREE.Vector3(Math.cos(MARK_PA), Math.sin(MARK_PA), 0) },
+    uHi: { value: 0 }, uFlow: { value: 0.8 }, uFlowM: { value: new THREE.Matrix3() }, uTiltM: { value: 0 }, uMaj: { value: new THREE.Vector3(Math.cos(MARK_PA), Math.sin(MARK_PA), 0) },
     uInk: { value: vec('#c9d4b8') }, uBlue: { value: vec('#7fa8a3') }, uCream: { value: vec('#f0e5c8') },
   };
   const atomShape = shapes.find((sh) => sh.orb);
   if (atomShape) atomShape.orb.forEach((o, k) => U['uOrb' + k].value.fromArray(o));
   const flowShape = shapes.find((sh) => sh.flow);
-  if (flowShape) U.uFlow.value = flowShape.flow;
+  if (flowShape) { U.uFlow.value = flowShape.flow; U.uFlowM.value.fromArray(flowShape.flowM); }
   const dots = new THREE.Points(geo, new THREE.ShaderMaterial({ uniforms: U, vertexShader: dotsVertex, fragmentShader: dotsFragment, ...pointsOpts }));
   dots.frustumCulled = false;
   scene.add(dots);
@@ -557,7 +561,7 @@ function start(shapes) {
         const y1 = cX * y - sX * z, z1 = sX * y + cX * z;
         const x2 = cY * x + sY * z1, z2 = -sY * x + cY * z1;
         pv.set(x2 + sh.x, y1 + sh.y, z2 + sh.z).project(camera);
-        fn(g, G, ((pv.x + 1) / 2) * innerWidth, ((1 - pv.y) / 2) * innerHeight, z2);
+        fn(g, G, ((pv.x + 1) / 2) * innerWidth, ((1 - pv.y) / 2) * innerHeight, z2, P, i);
       }
     }
   }
@@ -899,7 +903,15 @@ function start(shapes) {
     // the shape's centre and extent on screen
     let cx = 0, cy = 0, n = 0;
     const pts = [];
-    eachSample((g, G, x, y) => { cx += x; cy += y; n++; pts.push([g, G, x, y]); });
+    // Airflow dots fade toward the ends (same oval as the shader): ignore the faint ones when placing tags.
+    const FM = flowShape && flowShape.flowM;
+    const seen = (G, P, i) => {
+      if (G.kind !== 3 || !FM) return true;
+      const q0 = P[i], q1 = P[i + 1], q2 = P[i + 2];
+      const x = FM[0] * q0 + FM[3] * q1 + FM[6] * q2, y = FM[1] * q0 + FM[4] * q1 + FM[7] * q2;
+      return Math.hypot(x, y * 1.25) < 1.15;
+    };
+    eachSample((g, G, x, y, z, P, i) => { if (!seen(G, P, i)) return; cx += x; cy += y; n++; pts.push([g, G, x, y]); });
     if (!n) return;
     cx /= n; cy /= n;
     let R = 0;
