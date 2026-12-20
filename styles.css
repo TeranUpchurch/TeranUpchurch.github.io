@@ -1120,3 +1120,7 @@ html.exploring, html.exploring body { overflow: hidden; overscroll-behavior: non
 .page[data-explore] .logo { z-index: 21; opacity: 0.9; }
 .page[data-explore="leaving"] .logo { z-index: 5; }
 @media (min-width: 901px) { .ex-card { top: 72px; } }
+
+/* The SLAC role reads as a job at a glance: title in the sans, dates and place beside it. */
+.role-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-top: 10px; }
+.role-line b { font: 500 17px/1.2 var(--font-sans); text-transform: none; letter-spacing: 0; color: var(--color-paper); }
