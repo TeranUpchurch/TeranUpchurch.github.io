@@ -1,9 +1,9 @@
 # Teran Upchurch · Portfolio
 
-A single page drawn in 39,605 glowing dots (three.js), one for every line of checker-verified Lean in the 15 accepted proofs. The dots form the mark: a black hole inside
-a ring of 96 beads, with an accretion disk that turns by Kepler's law and Doppler beaming on the
-side moving toward the viewer. The loader's progress ring is drawn exactly where those beads land,
-so the ring becomes the logo. As visitors scroll, the dots re-form into an atom for the SLAC
+A single page drawn in 39,605 glowing dots (three.js), one for every line of checker-verified Lean in the 15 accepted proofs. The dots form the mark: a black hole
+with an accretion disk that turns by Kepler's law and Doppler beaming on the side moving toward
+the viewer, at the centre of a turning Milky Way of about 150,000 more dots (galaxy.js), with the
+Sun, its inner planets, nearby stars and nebulae marked and labeled. As visitors scroll, the dots re-form into an atom for the SLAC
 internship, a glucose molecule for the Campus Nutrition Planner, airflow around a spinning ball
 (the Magnus effect) for Baseball Trends, and a trefoil knot for the Lean proofs, then return to the mark for contact.
 The cursor is a small light that the shapes turn toward.

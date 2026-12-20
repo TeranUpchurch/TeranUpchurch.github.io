@@ -966,3 +966,11 @@ html:has(.page[data-mode="plain"]) { scroll-snap-type: none; }
   .panel h2 { break-after: avoid; }
   .page[data-mode="plain"] .panel, .panel { padding: 12px 0 !important; }
 }
+
+/* "You are here": follows the Sun in the intro's galaxy (main.js). */
+.here { position: fixed; left: 0; top: 0; z-index: 3; pointer-events: none; opacity: 0; transition: opacity 0.4s; font: 9.5px/1 var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-paper); white-space: nowrap; margin: -34px 0 0 14px; padding-left: 12px; }
+.here::before { content: ""; position: absolute; left: -2px; top: 9px; width: 12px; height: 14px; border-left: 1px solid color-mix(in srgb, var(--color-paper) 45%, transparent); border-bottom: 1px solid color-mix(in srgb, var(--color-paper) 45%, transparent); transform: skewX(-30deg); transform-origin: bottom left; }
+.page[data-mode="plain"] .here { display: none; }
+@media print { .here { display: none; } }
+.here.below { margin-top: 14px; }
+.here.below::before { display: none; }

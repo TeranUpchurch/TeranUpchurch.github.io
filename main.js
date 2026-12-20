@@ -385,7 +385,12 @@ function start(shapes) {
   // The Milky Way behind the intro, centred on the black hole mark (drawn first, in screen space).
   const galaxy = makeGalaxy(THREE, dpr, U);
   renderer.autoClear = false;
-  const noPointer = new THREE.Vector2();
+  const here = document.createElement('div');
+  here.className = 'here';
+  here.setAttribute('aria-hidden', 'true');
+  here.textContent = 'You are here';
+  page.appendChild(here);
+  const textBoxes = [...document.querySelectorAll('.intro-id, .intro .tagline, .intro .glance a, .topbar, .hint, .pill, .index')];
 
   // ---------- layout ----------
   let halfW = 1, halfH = 1, narrow = false;
@@ -522,19 +527,22 @@ function start(shapes) {
     }
     return best;
   }
-  function showProbe(g) {
-    if (g !== shown) {
-      shown = g;
-      if (g) { probe.firstChild.textContent = target.groups[g].label; probe.lastChild.textContent = target.groups[g].detail; }
-      probe.classList.toggle('on', !!g);
+  // g: a part of the current shape (highlighted too), or info: a landmark in the galaxy.
+  function showProbe(g, info) {
+    const key = info || g;
+    if (key !== shown) {
+      shown = key;
+      const it = info || (g && target.groups[g]);
+      if (it) { probe.firstChild.textContent = it.label; probe.lastChild.textContent = it.detail; }
+      probe.classList.toggle('on', !!it);
     }
-    if (g) {
+    if (key) {
       const w = probe.offsetWidth, h = probe.offsetHeight;
       const x = px + 18 + w > innerWidth - 8 ? px - 18 - w : px + 18;
       const y = Math.min(innerHeight - h - 8, Math.max(8, py + 16));
       probe.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
     }
-    U.uHi.value = g;
+    U.uHi.value = info ? 0 : g;
   }
 
   // ---------- loop ----------
@@ -651,12 +659,26 @@ function start(shapes) {
 
     // Hover label: a mouse over the shape, or a recent tap; only once the shape has fully formed.
     const probing = ready && U.uMorph.value >= 1 && !overUI && SCENES[activeScene].shape !== 5 && (mode === 'mouse' || (mode === 'touch' && now - touchAt < 2600));
-    showProbe(probing ? pick() : 0);
+    let hit = probing ? pick() : 0, land = null;
+    if (probing && !hit && activeScene === 0 && galaxy.on > 0.5) land = galaxy.pick(px, py, narrow ? 22 : 14);
+    showProbe(hit, land);
+    // "You are here" follows the Sun round the galaxy.
+    const sunXY = ready && galaxy.on > 0.3 ? galaxy.sunAt() : null;
+    let hereOn = !!sunXY;
+    if (sunXY) {
+      here.style.transform = `translate(${Math.round(sunXY[0])}px, ${Math.round(sunXY[1])}px)`;
+      // above the Sun if that is clear of text, else below it, else hidden
+      const clear = (y0, y1) => { const x0 = sunXY[0] + 10, x1 = x0 + 110; for (const el of textBoxes) { const r = el.getBoundingClientRect(); if (r.width && x0 < r.right && x1 > r.left && y0 < r.bottom && y1 > r.top) return false; } return true; };
+      const above = clear(sunXY[1] - 40, sunXY[1]), below = !above && clear(sunXY[1] + 8, sunXY[1] + 34);
+      here.classList.toggle('below', below);
+      hereOn = above || below;
+    }
+    here.style.opacity = hereOn ? Math.min(1, galaxy.on) * 0.85 : 0;
 
 
-    // The galaxy follows the mark: its centre is the hole, its shadow the size of the photon ring (0.336 in shape units).
-    galaxy.update(reduce ? 1 : ease(dt, 1.4), reduce ? 0 : ease(dt, 2.5), mode === 'mouse' ? ndc : noPointer, camera.aspect,
-      activeScene === 0, U.uShift.value.x / halfH, U.uShift.value.y / halfH, (0.336 * U.uScale.value) / halfH, narrow ? 0.6 : 0);
+    // The galaxy's centre is the black hole mark.
+    galaxy.update(reduce ? 1 : ease(dt, 1.4), reduce ? 1 : ease(dt, 4), ndc, hasPointer, camera.aspect,
+      activeScene === 0, U.uShift.value.x / halfW, U.uShift.value.y / halfH, narrow, (1.12 * U.uScale.value) / halfH);
     renderer.clear();
     if (galaxy.on > 0.003) renderer.render(galaxy.scene, galaxy.camera);
     renderer.render(scene, camera);

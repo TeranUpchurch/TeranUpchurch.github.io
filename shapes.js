@@ -139,6 +139,7 @@ class Cloud {
 
 
 // Radius of the bead ring in world units. index.html sizes the loader ring from the same value.
+export const MARK_PA = Math.atan(0.5);
 export const MARK_R = window.dotLoader?.mark.R ?? 1.25;
 
 // ---------- 1: a phone showing the Campus Nutrition "Today" screen ----------
@@ -244,7 +245,8 @@ const ORB = (r) => 6 + r / 4; // part code for a dot that orbits at radius r
 export function buildMark(seed = 7) {
   const rand = mulberry32(seed);
   const c = new Cloud(BUILD);
-  const m = rotMat(0.2, 0, 0.12), rin = 0.44, rout = 1.12;
+  // The disk lies in the Milky Way's plane (galaxy.js: tilt 1.3 rad, turned atan(0.5)), so the mark reads as its centre.
+  const m = rotMat(0.27, 0, 0), turn = rotMat(0, 0, MARK_PA), rin = 0.44, rout = 1.12;
   const spots = Array.from({ length: 46 }, () => [rin + rand() * (rout - rin), rand() * Math.PI * 2, 0.4 + rand() * 0.6]);
   const DISK = 34000;
   let made = 0;
@@ -285,14 +287,13 @@ export function buildMark(seed = 7) {
   c.group('Far side of the disk, from below', "Gravity bends this light under the hole, so you see the disk's underside");
   ring(2000, 0.36, 0.4, Math.PI + 0.3, Math.PI * 2 - 0.3, 0, -0.1, 0.5);
   c.group('Far side of the disk', 'The part behind the hole, bent up over the top by gravity (gravitational lensing)');
-  ring(c.left - RING_DOTS, 0.355, 0.5, 0.08, Math.PI - 0.08, 0, 0.3, 0.45);
-  c.group('Loader ring', '96 beads: the ring that counted the page loading becomes the logo');
-  beadRing(c, rand, MARK_R, 150);
+  ring(c.left, 0.355, 0.5, 0.08, Math.PI - 0.08, 0, 0.3, 0.45);
   // nothing is drawn inside the photon ring; these points let the hover label find the shadow
   c.group('Shadow', "The event horizon's dark silhouette. Nothing, not even light, escapes from inside.", [[0, 0.02, 0], [0.13, 0.1, 0], [-0.13, 0.1, 0], [0.13, -0.08, 0], [-0.13, -0.08, 0], [0, 0.2, 0], [0, -0.16, 0], [0.22, 0.02, 0], [-0.22, 0.02, 0]]);
   c.mg = 0;
+  c.transform(turn); // turn the whole picture (disk and lensed rings together) to match the galaxy
   const res = c.finish(rand);
-  res.fx = { center: applyM(m, [0, 0, 0]), axis: applyM(m, [0, 1, 0]), omega: 0.55, r0: 0.5 };
+  res.fx = { center: [0, 0, 0], axis: applyM(turn, applyM(m, [0, 1, 0])), omega: 0.55, r0: 0.5 };
   return res;
 }
 
