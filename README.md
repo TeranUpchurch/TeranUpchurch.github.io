@@ -62,3 +62,5 @@ Update them there.
 - `slac.html` (with `case.css`) is the SLAC Network Monitor case study. The tool's code is internal to SLAC, so the page uses an architecture diagram and an illustrated viewer with invented device names.
 - Orbiting dots use part codes 6.x (6 + orbit radius / 4); the shader turns them about the shape's `fx` axis. The other logo candidates were never published; their code is kept locally in `_tools/mark-candidates.js` (git-ignored).
 - Stat numbers link to their sources (CI, merged PRs, write-ups, the Left to Solve profile).
+
+On the intro, **Explore the galaxy** (or clicking the black hole) opens a full-screen view: drag to turn, scroll or pinch to zoom, and pick a landmark to fly to it. Esc or the back button returns to the page.

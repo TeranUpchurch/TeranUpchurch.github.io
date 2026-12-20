@@ -206,6 +206,7 @@ export function buildAtom(seed = 43) {
   const axis = (k) => { const n = [0, -Math.sin(tilt), Math.cos(tilt)], r = turn(k); return [n[0] * Math.cos(r) - n[1] * Math.sin(r), n[0] * Math.sin(r) + n[1] * Math.cos(r), n[2]]; };
   // nucleus: protons (cream) and neutrons (sage) packed in a small cluster
   const nuc = [[0, 0, 0.1], [0.1, 0.05, 0.02], [-0.09, 0.06, 0.03], [0.02, -0.1, 0.04], [0.06, 0.1, -0.07], [-0.07, -0.07, -0.05], [0.1, -0.05, -0.06], [-0.1, 0.02, -0.1], [0, 0.02, -0.13]];
+  c.motion(1);
   nuc.forEach((p, i) => {
     if (i % 2) c.group('Neutron', 'No electric charge · one up quark and two down quarks');
     else c.group('Proton', 'Charge +1 · two up quarks and one down quark');
@@ -217,7 +218,7 @@ export function buildAtom(seed = 43) {
     c.motion(2, k);
     sphere(c, rand, orbit(k, u), 0.085, 3400, 2, 0.95);
   });
-  c.motion(0);
+  c.motion(1);
   // orbits
   const per = Math.floor(c.left / 3);
   for (let k = 0; k < 3; k++) {
@@ -231,7 +232,9 @@ export function buildAtom(seed = 43) {
   c.transform(M);
   const res = c.finish(rand);
   // electrons go round at slightly different speeds, all in the same sense
-  res.orb = [0, 1, 2].map((k) => [...applyM(M, axis(k)), [1.3, 1.05, 1.55][k]]);
+  res.orb = [0, 1, 2].map((k) => [...applyM(M, axis(k)), [0.95, 0.78, 1.15][k]]);
+  // the whole atom turns slowly about its vertical axis; the electrons orbit inside it
+  res.spin = { axis: [0.12, 0.99, 0.05], center: [0, 0, 0], omega: 0.16 };
   return res;
 }
 
@@ -281,13 +284,17 @@ export function buildMark(seed = 7) {
       c.add(r * Math.cos(a), r * Math.sin(a) + 0.02, -0.05, Math.cos(a) * 0.3, Math.sin(a) * 0.3, 1, ridge, thin, part);
     }
   };
-  c.group('Photon ring', 'Light that circled the black hole before escaping toward you');
+  // kind 6: bright spots race round the photon ring; kind 5: the lensed images of the far side flow with the disk (main.js)
+  c.motion(6);
+  c.group('Photon ring', 'Light that circled the black hole before escaping toward you. Hot spots of gas race around it.');
   ring(2800, 0.334, 0.339, 0, Math.PI * 2, 2, 1, 0.1);
   ring(1600, 0.31, 0.333, 0, Math.PI * 2, 0, -0.7, 0.9); // a faint glow just inside
+  c.motion(5);
   c.group('Far side of the disk, from below', "Gravity bends this light under the hole, so you see the disk's underside");
   ring(2000, 0.36, 0.4, Math.PI + 0.3, Math.PI * 2 - 0.3, 0, -0.1, 0.5);
   c.group('Far side of the disk', 'The part behind the hole, bent up over the top by gravity (gravitational lensing)');
   ring(c.left, 0.355, 0.5, 0.08, Math.PI - 0.08, 0, 0.3, 0.45);
+  c.motion(0);
   // nothing is drawn inside the photon ring; these points let the hover label find the shadow
   c.group('Shadow', "The event horizon's dark silhouette. Nothing, not even light, escapes from inside.", [[0, 0.02, 0], [0.13, 0.1, 0], [-0.13, 0.1, 0], [0.13, -0.08, 0], [-0.13, -0.08, 0], [0, 0.2, 0], [0, -0.16, 0], [0.22, 0.02, 0], [-0.22, 0.02, 0]]);
   c.mg = 0;
@@ -460,7 +467,7 @@ export function buildMagnus(seed = 83) {
   // G > 0 here is clockwise circulation: air speeds up over the top, slows underneath, and the pressure difference lifts the ball.
   const a = 0.5, U = 1, G = 2.2, M = rotMat(0.15, -0.35, 0);
   // The ball's surface moves at the speed that gives this circulation: omega * a = G / (2 * PI * a), in flow-time units.
-  const omegaFlow = G / (2 * Math.PI * a * a), FLOW = 0.8; // FLOW: flow-time units per second on screen
+  const omegaFlow = G / (2 * Math.PI * a * a), FLOW = 0.6; // FLOW: flow-time units per second on screen
   c.motion(1);
   c.group('Baseball with backspin', 'A spinning ball drags a layer of air around with it');
   const seamGroup = c.groups.length; c.groups.push({ label: 'Seams', detail: 'The raised stitches help the spinning ball grip the air' });
@@ -531,7 +538,7 @@ export function buildTrefoil(seed = 139) {
   }
   c.transform(M);
   const res = c.finish(rand);
-  res.spin = { axis: applyM(M, [0, 0, 1]), center: [0, 0, 0], omega: 0.22 };
+  res.spin = { axis: applyM(M, [0, 0, 1]), center: [0, 0, 0], omega: 0.16 };
   return res;
 }
 

@@ -974,3 +974,119 @@ html:has(.page[data-mode="plain"]) { scroll-snap-type: none; }
 @media print { .here { display: none; } }
 .here.below { margin-top: 14px; }
 .here.below::before { display: none; }
+
+/* ---------- Explore the galaxy (Dec 2026) ----------
+   A full-screen mode over the intro: drag to turn, scroll or pinch to zoom, pick a landmark to fly to it.
+   The page underneath is locked and its text steps aside; Esc, the back button or "Back to the portfolio" return. */
+.explore-btn {
+  position: fixed; z-index: 7; bottom: 20px; right: 20px;
+  display: inline-flex; align-items: center; gap: 8px;
+  font: 12px var(--font-mono); letter-spacing: 0.04em; color: var(--color-ink);
+  background: color-mix(in srgb, var(--color-surface) 80%, transparent);
+  border: 0; padding: 8px 12px; border-radius: 6px; cursor: pointer;
+  box-shadow: 0 0 0 1px var(--color-line), 0 10px 24px -12px #0006;
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  animation: pill-in 0.6s var(--ease-out) 4.3s both;
+  transition: visibility 0.4s, opacity 0.4s, box-shadow 0.2s;
+}
+.explore-btn i { width: 7px; height: 7px; border-radius: 50%; background: var(--color-accent, #b9cfa2); box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-accent, #b9cfa2) 60%, transparent); animation: ex-ping 2.8s ease-out 5s infinite; }
+.explore-btn:hover { box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-paper) 40%, transparent), 0 10px 24px -12px #0006; }
+.explore-btn:focus-visible { outline: 2px solid var(--color-paper); outline-offset: 3px; }
+@keyframes ex-ping { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-accent, #b9cfa2) 55%, transparent); } 70%, 100% { box-shadow: 0 0 0 9px transparent; } }
+.page:not([data-phase="ready"]) .explore-btn, .page:not([data-scene="0"]) .explore-btn, .page[data-explore] .explore-btn { visibility: hidden; opacity: 0; }
+:is(html:not(.js) .page, .page[data-mode="plain"]) .explore-btn { display: none; }
+@media print { .explore-btn, .explore { display: none !important; } }
+
+html.exploring, html.exploring body { overflow: hidden; overscroll-behavior: none; }
+.page[data-explore] :is(.intro > *, .topbar, .index, .hint, .pill, .here, .logo) { opacity: 0 !important; visibility: hidden; pointer-events: none; transition: opacity 0.45s, visibility 0.45s; }
+
+.explore { position: fixed; inset: 0; z-index: 20; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; opacity: 0; transition: opacity 0.5s; }
+.explore.on { opacity: 1; }
+.explore.dragging { cursor: grabbing; }
+.explore button { font: inherit; color: inherit; cursor: pointer; }
+.explore :is(.ex-close, .ex-head, .ex-list, .ex-card, .ex-ctrls) { position: absolute; z-index: 1; }
+.ex-close {
+  top: 18px; left: 18px; display: inline-flex; align-items: center; gap: 9px;
+  font: 12.5px var(--font-mono) !important; letter-spacing: 0.03em; color: var(--color-paper) !important;
+  background: color-mix(in srgb, var(--color-night) 70%, transparent); border: 1px solid color-mix(in srgb, var(--color-paper) 22%, transparent);
+  padding: 9px 13px; border-radius: 8px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+}
+.ex-close:hover { border-color: color-mix(in srgb, var(--color-paper) 50%, transparent); }
+.ex-close kbd { font: 10px var(--font-mono); opacity: 0.6; border: 1px solid color-mix(in srgb, var(--color-paper) 30%, transparent); border-radius: 4px; padding: 1px 5px; }
+.ex-head { top: 22px; left: 50%; translate: -50% 0; text-align: center; pointer-events: none; display: grid; gap: 4px; }
+.ex-head b { font: 400 22px/1 var(--font-serif); color: var(--color-paper); letter-spacing: 0.01em; }
+.ex-head span { font: 10.5px var(--font-mono); text-transform: uppercase; letter-spacing: 0.12em; color: var(--color-dots); opacity: 0.8; }
+.ex-list {
+  top: 78px; left: 18px; bottom: 84px; width: 210px; overflow-y: auto; scrollbar-width: thin;
+  display: grid; align-content: start; gap: 14px; padding-right: 6px; cursor: default;
+  mask-image: linear-gradient(#000 calc(100% - 28px), transparent);
+}
+.ex-group { display: grid; gap: 1px; }
+.ex-group p { margin: 0 0 4px; font: 10px var(--font-mono); text-transform: uppercase; letter-spacing: 0.12em; color: var(--color-dots); opacity: 0.7; }
+.ex-group button { text-align: left; background: none; border: 0; padding: 4px 8px; margin-left: -8px; border-radius: 5px; font: 13px/1.3 var(--font-sans); color: color-mix(in srgb, var(--color-paper) 78%, transparent); transition: background 0.15s, color 0.15s; }
+.ex-group button:hover { background: color-mix(in srgb, var(--color-paper) 8%, transparent); color: var(--color-paper); }
+.ex-group button[aria-current="true"] { color: var(--color-paper); background: color-mix(in srgb, var(--color-paper) 11%, transparent); }
+.ex-group button:focus-visible, .ex-ctrls button:focus-visible, .ex-close:focus-visible { outline: 2px solid var(--color-paper); outline-offset: 2px; }
+.ex-card {
+  right: 18px; top: 78px; width: 280px; padding: 14px 16px 15px; border-radius: 10px; cursor: default; display: grid; gap: 6px;
+  border: 1px solid color-mix(in srgb, var(--color-paper) 16%, transparent); background: color-mix(in srgb, var(--color-night) 80%, transparent);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); animation: ex-card 0.35s var(--ease-out);
+}
+.ex-card[hidden] { display: none; }
+.ex-card b { font: 500 15px/1.3 var(--font-sans); color: var(--color-paper); }
+.ex-card span { font-size: 13px; line-height: 1.5; color: var(--color-dots); }
+@keyframes ex-card { from { opacity: 0; translate: 0 6px; } }
+.ex-ctrls { right: 18px; bottom: 18px; display: flex; gap: 6px; cursor: default; }
+.ex-ctrls button {
+  min-width: 36px; height: 36px; padding: 0 12px; border-radius: 8px; font: 13px var(--font-mono) !important; color: var(--color-paper) !important;
+  background: color-mix(in srgb, var(--color-night) 70%, transparent); border: 1px solid color-mix(in srgb, var(--color-paper) 20%, transparent);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+}
+.ex-ctrls button[data-z] { font-size: 17px !important; padding: 0; }
+.ex-ctrls button:hover { border-color: color-mix(in srgb, var(--color-paper) 45%, transparent); }
+.ex-reticle { position: absolute; left: 0; top: 0; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; pointer-events: none; opacity: 0; transition: opacity 0.3s; border: 1px solid color-mix(in srgb, var(--color-paper) 55%, transparent); }
+.ex-reticle::before, .ex-reticle::after { content: ""; position: absolute; inset: -7px; border-radius: 50%; border: 1px dashed color-mix(in srgb, var(--color-paper) 22%, transparent); animation: ex-spin 14s linear infinite; }
+.ex-reticle::after { inset: 6px; border: 0; }
+.ex-reticle.on { opacity: 1; }
+@keyframes ex-spin { to { rotate: 1turn; } }
+.probe em { font: 10px var(--font-mono); font-style: normal; text-transform: uppercase; letter-spacing: 0.1em; color: var(--color-paper); opacity: 0.6; }
+.probe em:empty { display: none; }
+
+@media (max-width: 760px) {
+  .explore-btn { bottom: 12px; left: 12px; right: auto; padding: 6px 9px; font-size: 11px; }
+  .ex-close { top: 12px; left: 12px; padding: 8px 11px; }
+  .ex-close kbd { display: none; }
+  .ex-head { top: auto; bottom: 66px; }
+  .ex-head b { font-size: 18px; }
+  .ex-list { top: auto; bottom: 14px; left: 12px; right: 140px; width: auto; display: flex; overflow-x: auto; overflow-y: hidden; gap: 10px; mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent); }
+  .ex-group { display: flex; gap: 4px; flex: none; align-items: center; }
+  .ex-group p { display: none; }
+  .ex-group button { white-space: nowrap; margin: 0; padding: 7px 10px; font-size: 12.5px; border: 1px solid color-mix(in srgb, var(--color-paper) 16%, transparent); background: color-mix(in srgb, var(--color-night) 70%, transparent); }
+  .ex-card { top: auto; bottom: 106px; left: 12px; right: 12px; width: auto; }
+  .ex-ctrls { right: 12px; bottom: 14px; }
+  .ex-ctrls .ex-reset { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .explore, .ex-card, .ex-reticle { transition: none; animation: none; } .explore-btn, .explore-btn i, .ex-reticle::before { animation: none; } }
+.ex-tags { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.4s; }
+.ex-tags.on { opacity: 1; }
+.ex-tag { position: absolute; left: 0; top: 0; display: none; pointer-events: auto; background: none; border: 0; padding: 0 3px; font: 10.5px/16px var(--font-mono) !important; letter-spacing: 0.04em; white-space: nowrap; color: color-mix(in srgb, var(--color-paper) 62%, transparent) !important; text-shadow: 0 0 6px var(--color-night), 0 0 2px var(--color-night); }
+.ex-tag.on { display: block; }
+.ex-tag:hover, .ex-tag.sel { color: var(--color-paper) !important; }
+@media (max-width: 760px) {
+  .explore:has(.ex-card:not([hidden])) .ex-head { opacity: 0; }
+  .ex-head { transition: opacity 0.3s; }
+}
+@media (min-width: 761px) {
+  .explore::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 300px; pointer-events: none; background: linear-gradient(90deg, color-mix(in srgb, var(--color-night) 78%, transparent), transparent); }
+}
+
+/* ---------- Figure callouts (Dec 2026): each section's shape labelled like a figure in a paper ---------- */
+.figs { position: fixed; inset: 0; z-index: 3; pointer-events: none; opacity: 0; }
+.figs svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.figs line { stroke: color-mix(in srgb, var(--color-paper) 30%, transparent); stroke-width: 1; }
+.figs circle { fill: var(--color-paper); opacity: 0.75; }
+.fig-tags span { position: absolute; left: 0; top: 0; font: 10.5px/16px var(--font-mono); letter-spacing: 0.04em; white-space: pre; color: color-mix(in srgb, var(--color-paper) 72%, transparent); text-shadow: 0 0 6px var(--color-night); }
+.fig-cap { position: absolute; left: 0; top: 0; margin: 0; font: 11px/1.55 var(--font-mono); letter-spacing: 0.02em; text-align: center; color: var(--color-muted); text-wrap: balance; }
+.page[data-mode="plain"] .figs, html:not(.js) .figs { display: none; }
+@media print { .figs { display: none; } }
+@media (max-width: 760px) { .fig-tags span { font-size: 9.5px; } .fig-cap { display: none; } }

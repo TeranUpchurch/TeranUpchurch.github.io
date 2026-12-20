@@ -7,7 +7,7 @@
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 const page = document.querySelector('.page');
 const root = document.documentElement;
-const off = () => reduce.matches || page.dataset.mode === 'plain';
+const off = () => reduce.matches || page.dataset.mode === 'plain' || root.classList.contains('exploring');
 const maxY = () => root.scrollHeight - innerHeight;
 const clamp = (v) => Math.max(0, Math.min(maxY(), v));
 

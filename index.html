@@ -126,7 +126,7 @@
     </section>
 
     <!-- 1 · an atom: nucleus, three orbits, three electrons -->
-    <section class="scene" id="slac" data-scene="1">
+    <section class="scene" id="slac" data-fig="Fig. 1 · An atom in the Bohr picture. SLAC’s two-mile linear accelerator drives electrons like these to nearly the speed of light." data-scene="1">
       <div class="panel">
         <div class="story">
           <p class="kicker">01 · Experience · Jan–Jul 2026</p>
@@ -157,7 +157,7 @@
     </section>
 
     <!-- 2 · a glucose molecule -->
-    <section class="scene" id="nutrition" data-scene="2">
+    <section class="scene" id="nutrition" data-fig="Fig. 2 · β-D-glucose, C₆H₁₂O₆. Carbohydrate carries 4 kcal per gram, one of the numbers behind every meal the app logs." data-scene="2">
       <div class="panel">
         <div class="story">
           <p class="kicker">02 · Full-stack web app · Live</p>
@@ -207,7 +207,7 @@
     </section>
 
     <!-- 3 · the Magnus effect on a spinning ball -->
-    <section class="scene" id="baseball" data-scene="3">
+    <section class="scene" id="baseball" data-fig="Fig. 3 · The Magnus effect. Backspin speeds the air over the ball and slows it underneath, and the pressure difference lifts it." data-scene="3">
       <div class="panel">
         <div class="story">
           <p class="kicker">03 · Data pipeline + applied ML · Live</p>
@@ -257,7 +257,7 @@
     </section>
 
     <!-- 4 · a trefoil knot -->
-    <section class="scene" id="proofs" data-scene="4">
+    <section class="scene" id="proofs" data-fig="Fig. 4 · The trefoil knot, 3₁. Three crossings, chiral, and impossible to untie without cutting." data-scene="4">
       <div class="panel">
         <div class="story">
           <p class="kicker">04 · Formal verification · Left to Solve</p>
@@ -292,7 +292,7 @@
     </section>
 
     <!-- 5 · back to the mark -->
-    <section class="scene" id="contact" data-scene="5">
+    <section class="scene" id="contact" data-fig="Fig. 5 · A black hole: its shadow, the photon ring, and the far side of the disk, bent into view by gravity." data-scene="5">
       <div class="panel split">
         <p class="kicker">05 · Contact</p>
         <h2>Let's build something.</h2>
@@ -327,13 +327,14 @@
         <p class="kicker">Colophon</p>
         <h2>How this page was made</h2>
         <p class="desc">Prefer a plain page? Use <b>Plain view</b> at the top. It stops all motion, skips the 3D library entirely and is remembered on this device. It also prints cleanly.</p>
-        <p class="desc">Each shape is 39,605 points, one for every line of checker-verified Lean in my 15 accepted proofs, drawn with three.js and custom shaders. No 3D model is downloaded: your browser generates every shape when the page loads, and the loader counts that work. The mark is a black hole: its accretion disk turns with Kepler's law (inner gas fastest), gas moving toward you glows brighter (Doppler beaming), and gravity bends the far side of the disk over the top. The loader's ring of dots unwinds into it. The atom's three orbits frame the SLAC section. The nutrition app gets a ball-and-stick model of β-D-glucose. Baseball Trends gets the Magnus effect: airflow streamlines computed around a spinning ball, with the spin and lift that make a pitch break. The proofs get a trefoil knot, the simplest knot that cannot be untied. They move by their physics: electrons orbit, each puff of air travels at the flow speed computed for that point, and the ball spins at the rate that produces that circulation. Point at any part of a shape to see what it is. On the intro, the black hole sits at the centre of a Milky Way made of about 150,000 more dots, its disk tilted in the galaxy's plane and turning the same way,, as Sagittarius A* sits at ours. The galaxy turns, inner stars faster than outer ones; a dust lane dims the near side; and your pointer tips it and lights the stars nearby. Point at the Sun to find Earth and the other inner planets, nearby stars such as Betelgeuse and Sirius, and nebulae across the disk. Behind this text, scattered streaks of 5×7 dot-matrix code characters fall as code rain: a light runs down each streak at its own speed, and the glyphs glow as it passes.</p>
+        <p class="desc">Each shape is 39,605 points, one for every line of checker-verified Lean in my 15 accepted proofs, drawn with three.js and custom shaders. No 3D model is downloaded: your browser generates every shape when the page loads, and the loader counts that work. The mark is a black hole: its accretion disk turns with Kepler's law (inner gas fastest), gas moving toward you glows brighter (Doppler beaming), and gravity bends the far side of the disk over the top. The loader's ring of dots unwinds into it. The atom's three orbits frame the SLAC section. The nutrition app gets a ball-and-stick model of β-D-glucose. Baseball Trends gets the Magnus effect: airflow streamlines computed around a spinning ball, with the spin and lift that make a pitch break. The proofs get a trefoil knot, the simplest knot that cannot be untied. They move by their physics: electrons orbit, each puff of air travels at the flow speed computed for that point, and the ball spins at the rate that produces that circulation. Point at any part of a shape to see what it is. On the intro, the black hole sits at the centre of a Milky Way made of about 150,000 more dots, its disk tilted in the galaxy's plane and turning the same way,, as Sagittarius A* sits at ours. The galaxy turns, inner stars faster than outer ones; a dust lane dims the near side; and your pointer tips it and lights the stars nearby. Point at the Sun to find Earth and the other inner planets, nearby stars such as Betelgeuse and Sirius, and nebulae across the disk. “Explore the galaxy” opens it full screen: drag to turn it, zoom in, and fly to any landmark. Each later section labels its shape like a figure in a paper. Behind this text, scattered streaks of 5×7 dot-matrix code characters fall as code rain: a light runs down each streak at its own speed, and the glyphs glow as it passes.</p>
         <p class="desc">Your cursor is the only moving light. Each dot's brightness comes from its angle and distance to the light, plus the curvature around it, so edges, orbits and bonds catch the light. As you scroll, every dot flies to its place in the next shape. If your device struggles, the page quietly lowers its resolution and dot count. Hand-written HTML, CSS and JavaScript: no framework, no build step, no tracking, and it respects reduced-motion settings.</p>
       </div>
     </section>
 
     <p class="hint">Move the light · Point at a part · Scroll</p>
     <a class="pill" href="#colophon">How this page was made →</a>
+    <button class="explore-btn" type="button"><i aria-hidden="true"></i>Explore the galaxy</button>
   </main>
 
   <script>

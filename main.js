@@ -1,5 +1,5 @@
 import { makeGalaxy } from './galaxy.js';
-import { N, buildMark, buildGlucose, buildMagnus, buildTrefoil, buildAtom, buildRain } from './shapes.js';
+import { N, MARK_PA, buildMark, buildGlucose, buildMagnus, buildTrefoil, buildAtom, buildRain } from './shapes.js';
 
 // three.js is loaded only when the dots are shown, so Plain view never downloads it.
 let THREE;
@@ -104,7 +104,8 @@ const dotsVertex = /* glsl */ `
   // airflow speed, and the hovered part (uHi, 0 = none).
   uniform vec4 uSpinF, uSpinT, uOrb0, uOrb1, uOrb2;
   uniform vec3 uSpinFC, uSpinTC;
-  uniform float uHi, uFlow;
+  uniform float uHi, uFlow, uTiltM;
+  uniform vec3 uMaj;  // explore mode tilts the black hole about its disk's long axis, with the galaxy
   attribute vec3 aFromN, aTo, aToN, aFromM, aToM;
   attribute vec4 aFromI, aToI;
   attribute float aRand;
@@ -118,12 +119,12 @@ const dotsVertex = /* glsl */ `
   vec4 orbOf(float k) { return k < 0.5 ? uOrb0 : (k < 1.5 ? uOrb1 : uOrb2); }
   vec3 moveP(vec3 p, vec3 m, vec4 sp, vec3 sc) {
     if ((m.x > 0.5 && m.x < 1.5) || (m.x > 3.5 && m.x < 4.5)) return sc + rotA(p - sc, sp.xyz, uAnim * sp.w);
-    if (m.x > 1.5 && m.x < 2.5) { vec4 o = orbOf(m.y); return rotA(p, o.xyz, uAnim * o.w); }
+    if (m.x > 1.5 && m.x < 2.5) { vec4 o = orbOf(m.y); vec3 q = rotA(p, o.xyz, uAnim * o.w); return sc + rotA(q - sc, sp.xyz, uAnim * sp.w); }
     return p;
   }
   vec3 moveN(vec3 n, vec3 m, vec4 sp) {
     if ((m.x > 0.5 && m.x < 1.5) || (m.x > 3.5 && m.x < 4.5)) return rotA(n, sp.xyz, uAnim * sp.w);
-    if (m.x > 1.5 && m.x < 2.5) { vec4 o = orbOf(m.y); return rotA(n, o.xyz, uAnim * o.w); }
+    if (m.x > 1.5 && m.x < 2.5) { vec4 o = orbOf(m.y); return rotA(rotA(n, o.xyz, uAnim * o.w), sp.xyz, uAnim * sp.w); }
     return n;
   }
 
@@ -160,6 +161,9 @@ const dotsVertex = /* glsl */ `
     mat3 R = rotY(uHead.x) * rotX(uHead.y);
     vec3 lp = R * (local * uScale);
     n = normalize(R * n);
+    // Explore mode: the disk tilts with the galaxy. The lensed images (kinds 5, 6) always face us, as images do.
+    bool lensDot = mot.x > 4.5 && mot.x < 6.5;
+    if (uTiltM != 0.0 && !lensDot) { lp = rotA(lp, uMaj, uTiltM); n = rotA(n, uMaj, uTiltM); }
     lp += n * sin(uTime * 1.4 + aRand * 60.0) * 0.006;
     vec3 home = lp + uShift;
 
@@ -207,9 +211,42 @@ const dotsVertex = /* glsl */ `
     // Knot (kind 4): three soft lights run along the knot.
     float knotW = (aFromM.x > 3.5 && aFromM.x < 4.5 ? 1.0 - em : 0.0) + (aToM.x > 3.5 && aToM.x < 4.5 ? em : 0.0);
     if (knotW > 0.0) {
-      float g = fract(mot.y * 3.0 - uAnim * 0.09);
+      float g = fract(mot.y * 3.0 - uAnim * 0.065);
       b *= mix(1.0, 0.75 + 1.7 * pow(g, 10.0), knotW);
     }
+    // Lensed light (kinds 5 and 6, the black hole). Each point of the arcs over and under the hole is an image of
+    // the far side of the disk, at the same position along the disk's long axis; the clumps of hot gas there orbit
+    // at the Kepler rate for their radius, so the pattern flows across the arcs with the disk, and the side
+    // moving toward us is brighter (Doppler beaming). The photon ring shows the innermost gas: fast, racing spots.
+    float lensW = (aFromM.x > 4.5 && aFromM.x < 6.5 ? 1.0 - em : 0.0) + (aToM.x > 4.5 && aToM.x < 6.5 ? em : 0.0);
+    if (lensW > 0.0) {
+      vec3 A = normalize(uFxA);
+      vec3 maj = normalize(cross(A, vec3(0.0, 0.0, 1.0)));   // the disk's long axis on screen
+      vec3 far = cross(A, maj);                               // toward the far side of the disk
+      vec2 q = local.xy - uFxC.xy;
+      float rho = length(q);
+      float c = clamp(dot(q / max(rho, 1e-4), maj.xy), -1.0, 1.0);
+      float lb;
+      if (mot.x < 5.5) {
+        float rd = mix(0.44, 1.12, clamp((rho - 0.355) / 0.145, 0.0, 1.0));
+        float phi = acos(c);                                  // azimuth of the imaged point on the far side
+        float sp = phi - uAnim * uFxO * pow(rd / uFxR, -1.5);
+        float f = 0.8 * pow(0.5 + 0.5 * sin(3.0 * sp + 1.3), 6.0) + 0.7 * pow(0.5 + 0.5 * sin(5.0 * sp + 4.1), 8.0) + 0.55 * pow(0.5 + 0.5 * sin(8.0 * sp + 2.0), 10.0);
+        vec3 P = rd * (c * maj + sqrt(1.0 - c * c) * far);
+        float dop = normalize(cross(A, P)).z;
+        lb = (0.45 + 1.35 * f) * (1.0 + 0.7 * dop);
+        // seen more face-on (explore mode), the arcs over and under the hole fade: they belong to the edge-on view
+        lb *= 1.0 - smoothstep(0.45, 0.85, abs(rotA(A, uMaj, uTiltM).z));
+      } else {
+        float psi = atan(q.y * maj.x - q.x * maj.y, dot(q, maj.xy)) * sign(A.z); // angle round the ring, in the disk's sense
+        float sp = psi - uAnim * uFxO * 1.25;
+        float g = pow(0.5 + 0.5 * cos(sp), 22.0) + 0.8 * pow(0.5 + 0.5 * cos(sp * 2.0 + 2.4), 30.0) + 0.6 * pow(0.5 + 0.5 * cos(sp * 3.0 + 0.7), 40.0);
+        float flick = 0.88 + 0.12 * sin(uAnim * 7.0 + psi * 5.0);
+        lb = (0.62 + 1.5 * g) * flick * (1.0 - 0.4 * c);       // the approaching side (−c) is brighter
+      }
+      b *= mix(1.0, lb, lensW);
+    }
+
     // The part under the cursor lights up.
     float hi = uHi > 0.5 && abs(mot.z - uHi) < 0.5 && em > 0.99 ? 1.0 : 0.0;
     b *= 1.0 + hi * 1.3;
@@ -223,7 +260,7 @@ const dotsVertex = /* glsl */ `
       float rb = 0.0;
       for (int h = 0; h < 2; h++) {
         float sp = 0.16 + fract(cs * 7.3 + float(h) * 0.37) * 0.22;
-        float hy = 1.55 - fract(uAnim * sp + cs * 13.0 + float(h) * 0.5) * 4.2;
+        float hy = 1.55 - fract(uAnim * 0.75 * sp + cs * 13.0 + float(h) * 0.5) * 4.2;
         float d = ry - hy;
         rainTrail = max(rainTrail, d >= 0.0 ? exp(-d * 2.6) : 0.0);
         rainHead = max(rainHead, exp(-d * d * 900.0));
@@ -237,14 +274,14 @@ const dotsVertex = /* glsl */ `
     b += glint * 0.6;
     float band = lp.y - lp.x * 0.5 - uShine;
     float shine = exp(-band * band * 4.0);
-    b += shine * 1.3;
+    b += shine * 0.55;
 
     vB = b * uDim;
     vA = mix(0.75, 1.0, e);
-    vShine = max(max(shine, rainHead * rF), hi * 0.55);
+    vShine = max(max(shine * 0.45, rainHead * rF), hi * 0.55);
     vGlint = glint;
     vLens = max(isLens, rainTrail * rF * 0.8);
-    gl_PointSize = uSize * (0.45 + r2 * r2 * 1.3) * (1.0 + shine * 0.6) / -mv.z;
+    gl_PointSize = uSize * (0.45 + r2 * r2 * 1.3) * (1.0 + shine * 0.25) / -mv.z;
   }
 `;
 
@@ -348,7 +385,7 @@ function start(shapes) {
     uSpinF: { value: new THREE.Vector4() }, uSpinT: { value: new THREE.Vector4() },
     uSpinFC: { value: new THREE.Vector3() }, uSpinTC: { value: new THREE.Vector3() },
     uOrb0: { value: new THREE.Vector4() }, uOrb1: { value: new THREE.Vector4() }, uOrb2: { value: new THREE.Vector4() },
-    uHi: { value: 0 }, uFlow: { value: 0.8 },
+    uHi: { value: 0 }, uFlow: { value: 0.8 }, uTiltM: { value: 0 }, uMaj: { value: new THREE.Vector3(Math.cos(MARK_PA), Math.sin(MARK_PA), 0) },
     uInk: { value: vec('#c9d4b8') }, uBlue: { value: vec('#7fa8a3') }, uCream: { value: vec('#f0e5c8') },
   };
   const atomShape = shapes.find((sh) => sh.orb);
@@ -493,7 +530,7 @@ function start(shapes) {
   const probe = document.createElement('div');
   probe.className = 'probe';
   probe.setAttribute('aria-hidden', 'true'); // a visual extra: the same facts are in the text
-  probe.innerHTML = '<b></b><span></span>';
+  probe.innerHTML = '<b></b><span></span><em></em>';
   page.appendChild(probe);
   let shown = 0;
   const pv = new THREE.Vector3();
@@ -501,13 +538,12 @@ function start(shapes) {
     const c = Math.cos(a), s = Math.sin(a), d = A[0] * v[0] + A[1] * v[1] + A[2] * v[2];
     return [v[0] * c + (A[1] * v[2] - A[2] * v[1]) * s + A[0] * d * (1 - c), v[1] * c + (A[2] * v[0] - A[0] * v[2]) * s + A[1] * d * (1 - c), v[2] * c + (A[0] * v[1] - A[1] * v[0]) * s + A[2] * d * (1 - c)];
   };
-  function pick() {
+  // Every sample point of every part of the current shape, on screen (CSS px), moved exactly as the shader moves it.
+  function eachSample(fn) {
     const gs = target.groups;
-    if (!gs) return 0;
+    if (!gs) return;
     const tm = U.uAnim.value, sp = U.uSpinT.value, sc = U.uSpinTC.value, S = U.uScale.value, sh = U.uShift.value;
     const hx = U.uHead.value.x, hy = U.uHead.value.y, cX = Math.cos(hy), sX = Math.sin(hy), cY = Math.cos(hx), sY = Math.sin(hx);
-    const lim = (narrow ? 30 : 24) ** 2;
-    let best = 0, bd = lim;
     for (let g = 1; g < gs.length; g++) {
       const G = gs[g];
       if (!G) continue;
@@ -515,16 +551,20 @@ function start(shapes) {
       for (let i = 0; i < P.length; i += 3) {
         let q = [P[i], P[i + 1], P[i + 2]];
         if (k === 1 || k === 4) q = rot([q[0] - sc.x, q[1] - sc.y, q[2] - sc.z], [sp.x, sp.y, sp.z], tm * sp.w).map((v, j) => v + sc.getComponent(j));
-        else if (k === 2) { const o = U['uOrb' + Math.round(G.param)].value; q = rot(q, [o.x, o.y, o.z], tm * o.w); }
+        else if (k === 2) { const o = U['uOrb' + Math.round(G.param)].value; q = rot(q, [o.x, o.y, o.z], tm * o.w); q = rot([q[0] - sc.x, q[1] - sc.y, q[2] - sc.z], [sp.x, sp.y, sp.z], tm * sp.w).map((v, j) => v + sc.getComponent(j)); }
         // scale, turn toward the light (rotX, then rotY), shift, project
         let x = q[0] * S, y = q[1] * S, z = q[2] * S;
         const y1 = cX * y - sX * z, z1 = sX * y + cX * z;
         const x2 = cY * x + sY * z1, z2 = -sY * x + cY * z1;
         pv.set(x2 + sh.x, y1 + sh.y, z2 + sh.z).project(camera);
-        const dx = ((pv.x + 1) / 2) * innerWidth - px, dy = ((1 - pv.y) / 2) * innerHeight - py, d = dx * dx + dy * dy;
-        if (d < bd) { bd = d; best = g; }
+        fn(g, G, ((pv.x + 1) / 2) * innerWidth, ((1 - pv.y) / 2) * innerHeight, z2);
       }
     }
+  }
+  function pick() {
+    const lim = (narrow ? 30 : 24) ** 2;
+    let best = 0, bd = lim;
+    eachSample((g, G, x, y) => { const d = (x - px) ** 2 + (y - py) ** 2; if (d < bd) { bd = d; best = g; } });
     return best;
   }
   // g: a part of the current shape (highlighted too), or info: a landmark in the galaxy.
@@ -533,9 +573,11 @@ function start(shapes) {
     if (key !== shown) {
       shown = key;
       const it = info || (g && target.groups[g]);
-      if (it) { probe.firstChild.textContent = it.label; probe.lastChild.textContent = it.detail; }
+      if (it) { probe.children[0].textContent = it.label; probe.children[1].textContent = it.detail; }
       probe.classList.toggle('on', !!it);
     }
+    // On the intro, with a mouse: the black hole and the landmarks open explore mode.
+    probe.children[2].textContent = key && !ex.active && activeScene === 0 && mode === 'mouse' && (info || shapeNow === 0) ? 'Click to explore the galaxy' : '';
     if (key) {
       const w = probe.offsetWidth, h = probe.offsetHeight;
       const x = px + 18 + w > innerWidth - 8 ? px - 18 - w : px + 18;
@@ -543,6 +585,359 @@ function start(shapes) {
       probe.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
     }
     U.uHi.value = info ? 0 : g;
+  }
+
+  // ---------- explore mode: the galaxy full screen, to turn, zoom and fly through ----------
+  // Enter with the "Explore the galaxy" button, or by clicking the black hole or a landmark (mouse).
+  // Leave with the close button, Esc, or the browser's back button (#galaxy is pushed to history).
+  const root = document.documentElement;
+  const T15e = Math.tan((15 * Math.PI) / 180);
+  const exBtn = document.querySelector('.explore-btn');
+  const touchUI = matchMedia('(hover: none)').matches;
+  const ex = { active: false, closing: false, cur: null, to: null, follow: null, opener: null };
+  const homeView = () => ({ tx: 0, ty: 0, tz: 0, dist: galaxy.homeDist(narrow), tilt: 0, spin: 0 });
+  const exEl = document.createElement('div');
+  exEl.className = 'explore';
+  exEl.hidden = true;
+  exEl.setAttribute('role', 'dialog');
+  exEl.setAttribute('aria-modal', 'true');
+  exEl.setAttribute('aria-label', 'Explore the Milky Way');
+  exEl.innerHTML = `
+    <button class="ex-close" type="button"><span aria-hidden="true">←</span> Back to the portfolio <kbd>Esc</kbd></button>
+    <div class="ex-head"><b>The Milky Way</b><span>${touchUI ? 'Drag to turn · Pinch to zoom · Tap a landmark' : 'Drag to turn · Scroll to zoom · Click a landmark'}</span></div>
+    <nav class="ex-list" aria-label="Landmarks"></nav>
+    <div class="ex-card" aria-live="polite" hidden><b></b><span></span></div>
+    <div class="ex-ctrls"><button type="button" data-z="0.7" aria-label="Zoom in">+</button><button type="button" data-z="1.4" aria-label="Zoom out">−</button><button type="button" class="ex-reset">Reset view</button></div>
+    <div class="ex-reticle" aria-hidden="true"></div>
+    <div class="ex-tags"></div>`;
+  page.appendChild(exEl);
+  const card = exEl.querySelector('.ex-card'), reticle = exEl.querySelector('.ex-reticle'), list = exEl.querySelector('.ex-list');
+  // On-screen name tags for the landmarks in view; nearby stars and planets appear as you fly closer to the Sun.
+  const tagsEl = exEl.querySelector('.ex-tags');
+  const tagOrder = { centre: 0, sun: 1, far: 2, near: 3, planet: 4 };
+  const tagMarks = galaxy.marks.filter((m) => m.cat in tagOrder).sort((a, b) => tagOrder[a.cat] - tagOrder[b.cat]);
+  for (const m of tagMarks) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'ex-tag';
+    b.tabIndex = -1; // the list holds the keyboard route to every landmark
+    b.textContent = m.cat === 'sun' ? 'The Sun' : m.label.replace(/ \(.*$/, '');
+    b.addEventListener('click', () => flyTo(m));
+    tagsEl.appendChild(b);
+    m.tag = b;
+  }
+  const centreMark = galaxy.marks.find((m) => m.cat === 'centre');
+  const GROUPS = [
+    ['Centre', (m) => m.cat === 'centre'],
+    ['Our neighbourhood', (m) => m.cat === 'sun' || (m.cat === 'planet' && m.label === 'Earth') || m.cat === 'near'],
+    ['Across the galaxy', (m) => m.cat === 'far'],
+  ];
+  for (const [name, f] of GROUPS) {
+    const g = document.createElement('div');
+    g.className = 'ex-group';
+    const h = document.createElement('p');
+    h.textContent = name;
+    g.appendChild(h);
+    for (const m of galaxy.marks.filter(f)) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = m.cat === 'sun' ? 'The Sun · you are here' : m.label;
+      b.addEventListener('click', () => flyTo(m));
+      m.btn = b;
+      g.appendChild(b);
+    }
+    list.appendChild(g);
+  }
+
+  function flyTo(m) {
+    ex.follow = m;
+    ex.to.dist = (m.cat === 'far' ? 1.25 : m.cat === 'centre' ? 1.9 : 0.75) * (narrow ? 1.6 : 1);
+    card.hidden = false;
+    card.children[0].textContent = m.label;
+    card.children[1].textContent = m.detail;
+    for (const x of galaxy.marks) if (x.btn) x.btn.setAttribute('aria-current', x === m ? 'true' : 'false');
+    if (m.btn) m.btn.scrollIntoView({ block: 'nearest', inline: 'center', behavior: reduce ? 'auto' : 'smooth' });
+  }
+  function resetView() {
+    ex.follow = null;
+    card.hidden = true;
+    for (const x of galaxy.marks) if (x.btn) x.btn.setAttribute('aria-current', 'false');
+    Object.assign(ex.to, homeView(), { dist: galaxy.homeDist(narrow) * 0.92, spin: ex.to.spin });
+  }
+  function enterExplore(m) {
+    if (ex.active || isPlain() || !ready) return;
+    ex.active = true;
+    ex.closing = false;
+    ex.opener = document.activeElement !== document.body ? document.activeElement : exBtn;
+    ex.cur = homeView();
+    ex.to = { ...homeView(), dist: galaxy.homeDist(narrow) * 0.92 };
+    page.dataset.explore = 'on';
+    root.classList.add('exploring');
+    exEl.hidden = false;
+    requestAnimationFrame(() => exEl.classList.add('on'));
+    if (!history.state || !history.state.galaxy) history.pushState({ galaxy: true }, '', '#galaxy');
+    exEl.querySelector('.ex-close').focus({ preventScroll: true });
+    if (m) flyTo(m);
+  }
+  function exitExplore() {
+    if (!ex.active || ex.closing) return;
+    ex.closing = true;
+    ex.follow = null;
+    card.hidden = true;
+    Object.assign(ex.to, homeView(), { spin: Math.round(ex.cur.spin / (2 * Math.PI)) * 2 * Math.PI });
+    exEl.classList.remove('on');
+    ex.closeAt = performance.now();
+    page.dataset.explore = 'leaving';
+    exEl.querySelector('.ex-close').blur();
+  }
+  function finishExit() {
+    ex.active = false;
+    ex.closing = false;
+    exEl.hidden = true;
+    delete page.dataset.explore;
+    root.classList.remove('exploring');
+    U.uTiltM.value = 0;
+    if (ex.opener && ex.opener.focus && document.contains(ex.opener)) ex.opener.focus({ preventScroll: true }); // focus returns where it was
+  }
+  const closeExplore = () => { if (history.state && history.state.galaxy) history.back(); else exitExplore(); };
+  addEventListener('popstate', () => {
+    if (ex.active && !(history.state && history.state.galaxy)) exitExplore();
+    else if (!ex.active && history.state && history.state.galaxy && activeScene === 0) enterExplore();
+  });
+  exEl.querySelector('.ex-close').addEventListener('click', closeExplore);
+  exEl.querySelector('.ex-reset').addEventListener('click', resetView);
+  for (const b of exEl.querySelectorAll('[data-z]')) b.addEventListener('click', () => zoomBy(+b.dataset.z));
+  if (exBtn) exBtn.addEventListener('click', () => enterExplore());
+
+  // Steering. Dragging moves the view directly; buttons, keys and fly-to ease there.
+  const turnBy = (dx, dy, direct) => {
+    const ds = dx * 0.006, dt2 = dy * 0.004;
+    ex.to.spin += ds;
+    ex.to.tilt = Math.max(-0.2, Math.min(1.05, ex.to.tilt + dt2));
+    if (direct) { ex.cur.spin += ds; ex.cur.tilt = ex.to.tilt; }
+  };
+  function zoomBy(f, cx, cy) {
+    const v = ex.to, nd = Math.min(14, Math.max(0.3, v.dist * f));
+    if (cx != null && !ex.follow) {
+      // keep the point under the pointer where it is
+      const nx = (cx / innerWidth) * 2 - 1, ny = -(cy / innerHeight) * 2 + 1, asp = innerWidth / innerHeight;
+      v.tx += nx * T15e * asp * (v.dist - nd);
+      v.ty += ny * T15e * (v.dist - nd);
+    }
+    v.dist = nd;
+  }
+  function panBy(dx, dy) {
+    ex.follow = null;
+    const k = (2 * T15e * ex.cur.dist) / innerHeight;
+    ex.to.tx -= dx * k; ex.cur.tx -= dx * k;
+    ex.to.ty += dy * k; ex.cur.ty += dy * k;
+  }
+  const markPx = () => {
+    const cx = ((U.uShift.value.x / halfW + 1) / 2) * innerWidth, cy = ((1 - U.uShift.value.y / halfH) / 2) * innerHeight;
+    return [cx, cy, ((1.12 * U.uScale.value) / halfH) * innerHeight * 0.5];
+  };
+  const nearMark = (x, y) => { const [cx, cy, r] = markPx(); return Math.hypot(x - cx, y - cy) < r * 0.75; };
+
+  const ptrs = new Map();
+  let downAt = null, moved = 0, lastSpan = 0, lastMid = null;
+  exEl.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('button, nav, .ex-card')) return;
+    exEl.setPointerCapture(e.pointerId);
+    ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+    if (ptrs.size === 1) { downAt = [e.clientX, e.clientY, performance.now()]; moved = 0; }
+    if (ptrs.size === 2) {
+      const [a, b] = [...ptrs.values()];
+      lastSpan = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      lastMid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    }
+    exEl.classList.add('dragging');
+  });
+  exEl.addEventListener('pointermove', (e) => {
+    if (!ptrs.has(e.pointerId)) return;
+    const prev = ptrs.get(e.pointerId), dx = e.clientX - prev[0], dy = e.clientY - prev[1];
+    ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+    if (ptrs.size === 1) {
+      moved += Math.abs(dx) + Math.abs(dy);
+      if (moved > 6) turnBy(dx, dy, true);
+    } else if (ptrs.size === 2) {
+      const [a, b] = [...ptrs.values()];
+      const span = Math.hypot(a[0] - b[0], a[1] - b[1]), mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      zoomBy(lastSpan / Math.max(span, 1), mid[0], mid[1]);
+      ex.cur.dist = ex.to.dist;
+      panBy(mid[0] - lastMid[0], mid[1] - lastMid[1]);
+      lastSpan = span; lastMid = mid; moved = 99;
+    }
+  });
+  const ptrUp = (e) => {
+    if (!ptrs.has(e.pointerId)) return;
+    ptrs.delete(e.pointerId);
+    if (ptrs.size) return;
+    exEl.classList.remove('dragging');
+    if (downAt && moved <= 6 && performance.now() - downAt[2] < 600) {
+      const m = galaxy.pick(e.clientX, e.clientY, touchUI ? 26 : 16);
+      if (m) flyTo(m);
+      else if (nearMark(e.clientX, e.clientY)) flyTo(centreMark);
+    }
+    downAt = null;
+  };
+  exEl.addEventListener('pointerup', ptrUp);
+  exEl.addEventListener('pointercancel', ptrUp);
+  exEl.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const unit = e.deltaMode === 1 ? 0.05 : e.ctrlKey ? 0.01 : 0.0015; // ctrl+wheel: a trackpad pinch
+    zoomBy(Math.exp(e.deltaY * unit), e.clientX, e.clientY);
+  }, { passive: false });
+  addEventListener('keydown', (e) => {
+    if (!ex.active || ex.closing) return;
+    if (e.key === 'Escape') { e.preventDefault(); closeExplore(); return; }
+    if (e.key === 'Tab') { // keep focus inside the dialog
+      const f = [...exEl.querySelectorAll('button')].filter((b) => b.offsetParent);
+      if (!f.length) return;
+      if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+      else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+      return;
+    }
+    if (e.target.closest && e.target.closest('button') && (e.key === 'Enter' || e.key === ' ')) return;
+    const keys = { ArrowLeft: () => turnBy(-40, 0), ArrowRight: () => turnBy(40, 0), ArrowUp: () => turnBy(0, -30), ArrowDown: () => turnBy(0, 30),
+      '+': () => zoomBy(0.75), '=': () => zoomBy(0.75), '-': () => zoomBy(1.33), '_': () => zoomBy(1.33), '0': resetView, Home: resetView };
+    if (keys[e.key]) { e.preventDefault(); keys[e.key](); }
+  });
+  // On the intro, a mouse click on the black hole or a landmark opens explore mode (taps keep showing labels).
+  addEventListener('click', (e) => {
+    if (ex.active || activeScene !== 0 || !ready || isPlain() || mode !== 'mouse' || galaxy.on < 0.5) return;
+    if (e.target.closest('a, button, summary, input, .topbar, .explore')) return;
+    const m = galaxy.pick(e.clientX, e.clientY, 14);
+    if (m || nearMark(e.clientX, e.clientY)) enterExplore(m);
+  });
+
+  const tmpV = new THREE.Vector3();
+  function stepExplore(dt) {
+    if (!ex.active) return;
+    if (ex.follow) { galaxy.worldOf(ex.follow, tmpV); ex.to.tx = tmpV.x; ex.to.ty = tmpV.y; ex.to.tz = tmpV.z; }
+    const k = reduce ? 1 : ease(dt, ex.closing ? 2.6 : 3);
+    for (const key in ex.cur) ex.cur[key] += (ex.to[key] - ex.cur[key]) * k;
+    if (ex.closing) {
+      const c = ex.cur, h = ex.to;
+      const settled = Math.abs(c.dist - h.dist) < 0.01 && Math.abs(c.tx) + Math.abs(c.ty) + Math.abs(c.tz) < 0.005 && Math.abs(c.tilt) < 0.003 && Math.abs(c.spin - h.spin) < 0.003;
+      if (settled || performance.now() - ex.closeAt > 1600) { Object.assign(c, h); finishExit(); } // never strand the page on a slow device
+    }
+  }
+  // While exploring, the black hole sits wherever the galaxy's centre is, sized by distance (gently, so it stays a mark).
+  function placeMarkInGalaxy() {
+    if (ex.active) {
+      tmpV.set(0, 0, 0).project(galaxy.camera);
+      U.uShift.value.set(tmpV.x * halfW, tmpV.y * halfH, 0);
+      U.uScale.value = layoutFor(0).s * Math.pow(galaxy.homeDist(narrow) / Math.max(galaxy.camera.position.length(), 0.05), 0.45);
+      U.uTiltM.value = ex.cur.tilt;
+    }
+    // Name tags: most important first, skipping any that would overlap one already placed or sit under the panels.
+    const showTags = ex.active && !ex.closing;
+    tagsEl.classList.toggle('on', showTags);
+    if (showTags) {
+      const zoom = galaxy.homeDist(narrow) / ex.cur.dist, placed = [];
+      const top = narrow ? 60 : 70, bottom = innerHeight - (narrow ? 130 : 70), left = narrow ? 8 : 250, right = innerWidth - (narrow ? 8 : ex.follow ? 310 : 20);
+      for (const m of tagMarks) {
+        let pos = null;
+        const want = m === ex.follow || m.cat === 'centre' || m.cat === 'sun' || m.cat === 'far' || (m.cat === 'near' && zoom > 1.8) || (m.cat === 'planet' && zoom > 3);
+        if (want) pos = galaxy.screenPos(m);
+        let ok = pos && pos[0] > left && pos[0] < right && pos[1] > top && pos[1] < bottom;
+        if (ok) {
+          const w = m.tag.offsetWidth || 80;
+          const x0 = pos[0] + 9, x1 = x0 + w, y0 = pos[1] - 8, y1 = pos[1] + 8;
+          ok = !placed.some((r) => x0 < r[2] + 6 && x1 > r[0] - 6 && y0 < r[3] + 3 && y1 > r[1] - 3);
+          if (ok) { placed.push([x0, y0, x1, y1]); m.tag.style.transform = `translate(${Math.round(pos[0] + 9)}px, ${Math.round(pos[1] - 8)}px)`; }
+        }
+        m.tag.classList.toggle('on', !!ok);
+        m.tag.classList.toggle('sel', m === ex.follow);
+      }
+    }
+    const sel = ex.active && !ex.closing && ex.follow ? galaxy.screenPos(ex.follow) : null;
+    reticle.classList.toggle('on', !!sel);
+    if (sel) reticle.style.transform = `translate(${Math.round(sel[0])}px, ${Math.round(sel[1])}px)`;
+  }
+
+  // ---------- figure callouts: each section's shape is labelled like a figure in a paper ----------
+  // A few parts carry a name tag with a leader line to the nearest point of that part, plus a caption below.
+  // They step back while the visitor points at the shape (the hover label takes over) and are off in Plain view.
+  const CALLOUTS = {
+    1: [['Electron', 'electron  e⁻', 30], ['Proton|Neutron', 'nucleus  p⁺ n⁰', 205], ['Electron orbit', 'orbit', 320]],
+    2: [['ring oxygen', 'ring oxygen', 150], ['anomeric', 'C1  anomeric carbon', 330], ['hydroxyl oxygen', 'OH  hydroxyl', 35]],
+    3: [['^Spin', 'backspin  ω', 140], ['Magnus force', 'Magnus lift', 90], ['Airflow over', 'faster air · lower pressure', 28], ['Airflow under', 'slower air · higher pressure', 330]],
+    4: [['Crossing number', 'crossing', 30], ['Trefoil knot', 'trefoil  3₁', 210]],
+    5: [['Photon ring', 'photon ring', 40], ['^Shadow', 'shadow', 215], ['Accretion disk', 'accretion disk', 330]],
+  };
+  const figEl = document.createElement('div');
+  figEl.className = 'figs';
+  figEl.setAttribute('aria-hidden', 'true');
+  figEl.innerHTML = '<svg></svg><div class="fig-tags"></div><p class="fig-cap"></p>';
+  page.appendChild(figEl);
+  const figSvg = figEl.querySelector('svg'), figTags = figEl.querySelector('.fig-tags'), figCap = figEl.querySelector('.fig-cap');
+  const caps = {};
+  for (const sec of document.querySelectorAll('section.scene[data-fig]')) caps[+sec.dataset.scene] = sec.dataset.fig;
+  let figScene = -1, figItems = [], figOn = 0, figBlocked = false;
+  function buildFigs(i) {
+    figScene = i;
+    figSvg.innerHTML = ''; figTags.innerHTML = '';
+    figItems = (CALLOUTS[i] || []).map(([re, text, ang]) => {
+      const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      dot.setAttribute('r', '2');
+      figSvg.append(line, dot);
+      const tag = document.createElement('span');
+      tag.textContent = text;
+      figTags.appendChild(tag);
+      return { re: new RegExp(re), ang: (ang * Math.PI) / 180, line, dot, tag };
+    });
+    figCap.textContent = caps[i] || '';
+  }
+  function stepFigs(dt) {
+    const want = ready && !ex.active && !isPlain() && U.uMorph.value >= 1 && figScene === activeScene && CALLOUTS[activeScene] && !shown && !figBlocked;
+    figOn += ((want ? 1 : 0) - figOn) * (reduce ? 1 : ease(dt, want ? 2.2 : 6));
+    if (activeScene !== figScene && figOn < 0.02) buildFigs(activeScene);
+    figEl.style.opacity = figOn.toFixed(3);
+    if ((figOn < 0.01 && !(figBlocked && figScene === activeScene && U.uMorph.value >= 1)) || !figItems.length) return; // while blocked, keep measuring so the tags come back
+    // the shape's centre and extent on screen
+    let cx = 0, cy = 0, n = 0;
+    const pts = [];
+    eachSample((g, G, x, y) => { cx += x; cy += y; n++; pts.push([g, G, x, y]); });
+    if (!n) return;
+    cx /= n; cy /= n;
+    let R = 0;
+    for (const p of pts) R = Math.max(R, Math.hypot(p[2] - cx, p[3] - cy));
+    // keep tags in the gap between the text columns
+    const panel = document.querySelector(`section.scene[data-scene="${activeScene}"] .panel`);
+    let L = 10, Rt = innerWidth - 10;
+    if (panel && !narrow) for (const el of panel.children) {
+      const b = el.getBoundingClientRect();
+      if (!b.width || b.bottom < 0 || b.top > innerHeight) continue;
+      if (b.left + b.width / 2 < cx) L = Math.max(L, b.right + 24); else Rt = Math.min(Rt, b.left - 24);
+    }
+    // on a phone the text scrolls up beneath the shape: step aside before it gets there
+    if (narrow && panel) { const f = panel.firstElementChild.getBoundingClientRect(); figBlocked = f.top < cy + R + 16; } else figBlocked = false;
+    for (const it of figItems) {
+      const r = R * 0.98 + (narrow ? 14 : 30);
+      let tx = cx + Math.cos(it.ang) * r, ty = cy - Math.sin(it.ang) * r;
+      const right = Math.cos(it.ang) >= 0;
+      const w = it.tag.offsetWidth;
+      tx = right ? Math.min(tx, Rt - w) : Math.max(tx, L + w);
+      ty = Math.max(70, Math.min(innerHeight - 40, ty));
+      // nearest point of the named part to the tag
+      let best = null, bd = 1e12;
+      for (const p of pts) if (it.re.test(p[1].label)) { const d = (p[2] - tx) ** 2 + (p[3] - ty) ** 2; if (d < bd) { bd = d; best = p; } }
+      const show = !!best;
+      it.tag.style.display = it.line.style.display = it.dot.style.display = show ? '' : 'none';
+      if (!show) continue;
+      const ex2 = tx + (right ? -4 : 4);
+      it.line.setAttribute('x1', ex2.toFixed(1)); it.line.setAttribute('y1', ty.toFixed(1));
+      it.line.setAttribute('x2', best[2].toFixed(1)); it.line.setAttribute('y2', best[3].toFixed(1));
+      it.dot.setAttribute('cx', best[2].toFixed(1)); it.dot.setAttribute('cy', best[3].toFixed(1));
+      it.tag.style.transform = `translate(${Math.round(right ? tx : tx - w)}px, ${Math.round(ty - 8)}px)`;
+    }
+    // caption under the shape, centred on it, wrapped to the gap
+    const cw = Math.max(180, Math.min(narrow ? innerWidth - 40 : 340, (Rt - L) - 20));
+    figCap.style.width = cw + 'px';
+    const capY = Math.min(innerHeight - figCap.offsetHeight - 16, cy + R + (narrow ? 12 : 28));
+    figCap.style.transform = `translate(${Math.round(Math.max(L, Math.min(Rt - cw, cx - cw / 2)))}px, ${Math.round(capY)}px)`;
   }
 
   // ---------- loop ----------
@@ -597,9 +992,10 @@ function start(shapes) {
       page.dataset.phase = 'ready';
       // Once faded, take the finished progress bar out of the accessibility tree.
       setTimeout(() => { document.querySelector('.loader').hidden = true; }, 900);
+      if (location.hash === '#galaxy') setTimeout(() => { history.replaceState({ galaxy: true }, ''); enterExplore(); }, 700);
     }
     if (!reduce) {
-      LU.uOn.value += (Math.min(1, 1.6 * assemble) - LU.uOn.value) * ease(dt, 4);
+      LU.uOn.value += ((ex.active ? 0 : Math.min(1, 1.6 * assemble)) - LU.uOn.value) * ease(dt, 4); // no light in explore mode: the cursor is back
       DU.uOn.value += (1 - DU.uOn.value) * ease(dt, 0.8);
     }
 
@@ -641,16 +1037,19 @@ function start(shapes) {
     if (hasPointer) {
       ray.set(ndc.x, ndc.y, 0.5).unproject(camera).sub(camera.position).normalize();
       lightTarget.copy(camera.position).addScaledVector(ray, (2.6 - camera.position.z) / ray.z);
-      hx = 0.5 * ndc.x; hy = 0.18 * ndc.y; hr = 4.5;
+      const calm = activeScene === 0 ? 0.3 : 1; // the intro's black hole turns gently, together with its galaxy
+      hx = 0.5 * ndc.x * calm; hy = 0.18 * ndc.y * calm; hr = 4.5;
       // The light stays right under the pointer (time constant ~45 ms); the head follows more slowly.
       const lk = reduce ? 1 : ease(dt, 22);
       U.uLight.value.lerp(lightTarget, lk);
     } else {
       const tt = reduce ? 0 : t;
       lightTarget.set(1.9 * Math.sin(0.45 * tt), 0.5 + 0.8 * Math.cos(0.33 * tt), 2.6);
-      hx = 0.35 * Math.sin(0.45 * tt); hy = 0.12 * Math.cos(0.33 * tt); hr = 1.5;
+      const calm = activeScene === 0 ? 0.3 : 1;
+      hx = 0.35 * Math.sin(0.45 * tt) * calm; hy = 0.12 * Math.cos(0.33 * tt) * calm; hr = 1.5;
       U.uLight.value.lerp(lightTarget, reduce ? 1 : ease(dt, 5));
     }
+    if (ex.active) { hx = 0; hy = 0; hr = 4; } // explore mode is steered by dragging instead
     if (!reduce) {
       head.x += (hx - head.x) * ease(dt, hr);
       head.y += (hy - head.y) * ease(dt, hr);
@@ -663,22 +1062,26 @@ function start(shapes) {
     if (probing && !hit && activeScene === 0 && galaxy.on > 0.5) land = galaxy.pick(px, py, narrow ? 22 : 14);
     showProbe(hit, land);
     // "You are here" follows the Sun round the galaxy.
-    const sunXY = ready && galaxy.on > 0.3 ? galaxy.sunAt() : null;
+    const sunXY = ready && galaxy.disk > 0.3 ? galaxy.sunAt() : null;
     let hereOn = !!sunXY;
     if (sunXY) {
       here.style.transform = `translate(${Math.round(sunXY[0])}px, ${Math.round(sunXY[1])}px)`;
       // above the Sun if that is clear of text, else below it, else hidden
       const clear = (y0, y1) => { const x0 = sunXY[0] + 10, x1 = x0 + 110; for (const el of textBoxes) { const r = el.getBoundingClientRect(); if (r.width && x0 < r.right && x1 > r.left && y0 < r.bottom && y1 > r.top) return false; } return true; };
-      const above = clear(sunXY[1] - 40, sunXY[1]), below = !above && clear(sunXY[1] + 8, sunXY[1] + 34);
+      const above = ex.active || clear(sunXY[1] - 40, sunXY[1]), below = !above && clear(sunXY[1] + 8, sunXY[1] + 34);
       here.classList.toggle('below', below);
       hereOn = above || below;
     }
-    here.style.opacity = hereOn ? Math.min(1, galaxy.on) * 0.85 : 0;
+    here.style.opacity = hereOn ? Math.min(1, galaxy.disk) * 0.85 : 0;
 
 
     // The galaxy's centre is the black hole mark.
-    galaxy.update(reduce ? 1 : ease(dt, 1.4), reduce ? 1 : ease(dt, 4), ndc, hasPointer, camera.aspect,
-      activeScene === 0, U.uShift.value.x / halfW, U.uShift.value.y / halfH, narrow, (1.12 * U.uScale.value) / halfH);
+    stepExplore(dt);
+    stepFigs(dt);
+    galaxy.update(reduce ? 1 : ease(dt, 1.4), reduce ? 1 : ease(dt, 4), ndc, hasPointer && !ex.active, camera.aspect,
+      activeScene === 0 || ex.active, U.uShift.value.x / halfW, U.uShift.value.y / halfH, narrow, (1.12 * U.uScale.value) / halfH,
+      ex.active ? ex.cur : null, ex.active ? U.uShift.value.x / halfW : undefined, ex.active ? U.uShift.value.y / halfH : undefined);
+    placeMarkInGalaxy();
     renderer.clear();
     if (galaxy.on > 0.003) renderer.render(galaxy.scene, galaxy.camera);
     renderer.render(scene, camera);
