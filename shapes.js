@@ -4,8 +4,8 @@
 // (ridge, thin, part, 0). Parts: 0 body, 2 accent (catches the glint), 3 bright frame or rim, 4 sage,
 // 6.x a dot that orbits at radius (part - 6) * 4 (the shader turns it; see main.js).
 
-// One dot for every line of checker-verified Lean in the 17 accepted proofs.
-export const N = 39715;
+// One dot for every line of checker-verified Lean in the 19 accepted proofs.
+export const N = 39739;
 const BUILD = 66000;
 
 export function mulberry32(a) {

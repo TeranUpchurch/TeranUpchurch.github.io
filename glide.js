@@ -2,7 +2,7 @@
 // the page is heading, and a critically damped spring carries it there. The spring keeps its speed
 // when the destination changes (another wheel notch, or gravity taking over), so there is never a
 // stop-start: wheel steps, the glide and the pull into a section are one continuous motion.
-// Touch screens keep their own native momentum; gravity then draws the reader into a nearby section. Keyboard, scrollbar and find-in-page work as usual.
+// Touch screens keep their own native scrolling, untouched: no gravity after the finger lifts. Keyboard, scrollbar and find-in-page work as usual.
 // Off in Plain view and for reduced motion.
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 const page = document.querySelector('.page');
@@ -11,6 +11,7 @@ const off = () => reduce.matches || page.dataset.mode === 'plain' || root.classL
 const maxY = () => root.scrollHeight - innerHeight;
 const clamp = (v) => Math.max(0, Math.min(maxY(), v));
 
+let touching = false; // the last input was a finger
 let target = scrollY, current = scrollY, vel = 0, omega = 9, raf = 0, last = 0, written = -1, dir = 1, idle = 0;
 
 // Gravity: when the reader eases off near the start of a section, the page draws them the rest of the
@@ -28,7 +29,7 @@ function wellFor(y) {
   return best === null ? null : y + best;
 }
 function pull() {
-  if (off()) return;
+  if (off() || touching) return;
   const y = raf ? target : scrollY;
   const w = wellFor(y);
   if (w !== null && Math.abs(w - y) > 2) go(w);
@@ -74,6 +75,7 @@ addEventListener('wheel', (e) => {
   if (off() || e.ctrlKey || e.defaultPrevented || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
   if (innerScroller(e.target, e.deltaY)) return;
   e.preventDefault();
+  touching = false;
   const unit = e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? innerHeight : 1;
   dir = e.deltaY > 0 ? 1 : -1;
   go((raf ? target : scrollY) + e.deltaY * unit);
@@ -92,11 +94,13 @@ addEventListener('scroll', () => {
   if (raf && Math.abs(scrollY - current) > 2) stop();
   else if (!raf) target = current = scrollY;
 }, { passive: true });
+addEventListener('touchstart', () => { touching = true; }, { passive: true });
+for (const ev of ['keydown', 'mousedown']) addEventListener(ev, () => { touching = false; }, { passive: true });
 for (const ev of ['touchstart', 'keydown', 'mousedown']) addEventListener(ev, () => { clearTimeout(idle); if (raf) stop(); }, { passive: true });
 let held = false; // a finger or the scrollbar is still holding the page
 addEventListener('pointerdown', () => { held = true; }, { passive: true });
 for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, () => { held = false; }, { passive: true });
-addEventListener('touchend', () => { held = false; clearTimeout(idle); idle = setTimeout(pull, 500); }, { passive: true });
+addEventListener('touchend', () => { held = false; }, { passive: true });
 
 // In-page links (the side index, the pill) flow to their section instead of jumping.
 document.addEventListener('click', (e) => {

@@ -1,5 +1,5 @@
-import { makeGalaxy } from './galaxy.js?v=6282d3e5';
-import { N, MARK_PA, buildMark, buildGlucose, buildMagnus, buildTrefoil, buildAtom, buildRain, buildGWaves } from './shapes.js?v=bc254d1c';
+import { makeGalaxy } from './galaxy.js?v=e76619fc';
+import { N, MARK_PA, buildMark, buildGlucose, buildMagnus, buildTrefoil, buildAtom, buildRain, buildGWaves } from './shapes.js?v=0fa5a56c';
 
 // three.js is loaded only when the dots are shown, so Plain view never downloads it.
 let THREE;
@@ -8,6 +8,16 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const page = document.querySelector('.page');
 const stage = document.querySelector('.stage');
 const loader = window.dotLoader;
+// Touch screens: the browser's address bar slides away as you scroll, which changes innerHeight mid-drag.
+// The canvas is as tall as the screen without the bar (100lvh), so nothing resizes or moves when it does.
+const touchFirst = matchMedia('(hover: none) and (pointer: coarse)').matches;
+const lvhEl = document.createElement('div');
+lvhEl.style.cssText = 'position:fixed;top:0;left:0;width:0;height:100lvh;visibility:hidden;pointer-events:none';
+page.appendChild(lvhEl);
+let VH = innerHeight;
+const measureVH = () => { VH = (touchFirst && lvhEl.offsetHeight) || innerHeight; };
+measureVH();
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const MARK_S = loader.mark; // { desk, mob }: how large the mark is drawn in the intro
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
@@ -313,15 +323,15 @@ const dotsVertex = /* glsl */ `
     float glint = step(1.5, part) * step(part, 4.5) * smoothstep(0.16, 0.0, abs(home.x - uGlint));
     b += glint * 0.6;
     float band = lp.y - lp.x * 0.5 - uShine;
-    float shine = exp(-band * band * 4.0);
-    b += shine * 0.55;
+    float shine = exp(-band * band * 7.0 / (uScale * uScale)); // a narrow sheen, in proportion to the shape
+    b *= 1.0 + shine * 0.55; // brightens each dot in proportion, so dense parts don't flash white
 
     vB = b * uDim;
     vA = mix(0.75, 1.0, e);
     vShine = max(max(shine * 0.45, rainHead * rF), hi * 0.55);
     vGlint = glint;
     vLens = max(max(isLens, rainTrail * rF * 0.8), arrowW * 0.8); // the spin arrow takes the blue tint too
-    gl_PointSize = uSize * (0.45 + r2 * r2 * 1.3) * (1.0 + shine * 0.25) / -mv.z;
+    gl_PointSize = uSize * (0.45 + r2 * r2 * 1.3) * (1.0 + shine * 0.08) / -mv.z;
   }
 `;
 
@@ -475,7 +485,7 @@ function start(shapes) {
   // Layout reads happen at the start of a frame, before any style is written, and only when something could
   // have moved (a scroll, a resize, or every 0.3 s for transitions); the rest of the frame uses these copies.
   const panelOf = SCENES.map((_, i) => document.querySelector(`section.scene[data-scene="${i}"] .panel`));
-  let boxRects = [], panelRects = [], rectsFor = -1, rectsAt = -1e9, rectsDirty = true, sizesDirty = 0, introBottom = 1e9;
+  let boxRects = [], panelRects = [], rectsFor = -1, rectsAt = -1e9, rectsDirty = true, sizesDirty = 0, introP = 0, introH = 1, galSeen = false; // introP: how far the intro has scrolled away, 0 to 1
   const introEl = sections.find((sc) => +sc.dataset.scene === 0);
   addEventListener('scroll', () => { rectsDirty = true; }, { passive: true });
   addEventListener('resize', () => { rectsDirty = true; sizesDirty++; probeW = 0; tagsMeasured = false; });
@@ -483,7 +493,7 @@ function start(shapes) {
     if (!rectsDirty && rectsFor === activeScene && now - rectsAt < 300) return;
     rectsDirty = false; rectsFor = activeScene; rectsAt = now;
     boxRects = textBoxes.map((el) => el.getBoundingClientRect());
-    introBottom = introEl ? introEl.getBoundingClientRect().bottom : 1e9;
+    if (introEl) { const r = introEl.getBoundingClientRect(); introH = r.height; introP = Math.min(1, Math.max(0, -r.top / introH)); }
     const pn = panelOf[activeScene];
     panelRects = pn ? [...pn.children].map((el) => el.getBoundingClientRect()) : [];
   }
@@ -502,8 +512,16 @@ function start(shapes) {
     if (sc.desk.x === 'side' && two) return { x: 0, y: sc.desk.y, s: sc.desk.s * 0.8 };
     return { x: sc.desk.x === 'side' ? halfW * 0.47 : sc.desk.x, y: sc.desk.y, s: sc.desk.s };
   };
+  let sizedW = 0, sizedH = 0;
   function resize() {
-    const w = innerWidth, h = innerHeight;
+    measureVH();
+    if (touchFirst && innerWidth === sizedW && VH === sizedH) return; // only the address bar moved
+    fit();
+  }
+  function fit() {
+    const w = innerWidth, h = VH;
+    sizedW = w; sizedH = h;
+    galaxy.viewHeight(h);
     renderer.setSize(w, h);
     camera.aspect = w / h;
     const dist = Math.max(2.35 / T15, 1.7 / (T15 * camera.aspect));
@@ -523,7 +541,7 @@ function start(shapes) {
   }
   resize();
   addEventListener('resize', resize);
-  if (document.fonts) document.fonts.ready.then(resize); // the text's final size moves the gap the mark sits in
+  if (document.fonts) document.fonts.ready.then(fit); // the text's final size moves the gap the mark sits in
   const lay = layoutFor(activeScene);
   U.uShift.value.set(lay.x, lay.y, 0);
   U.uScale.value = lay.s;
@@ -585,14 +603,31 @@ function start(shapes) {
   const ndc = new THREE.Vector2();
   let mode = 'none', touchAt = 0, px = 0, py = 0, overUI = false;
   const onPointer = (e) => {
-    ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+    ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / VH) * 2 + 1);
     px = e.clientX; py = e.clientY;
     overUI = !!(e.target && e.target.closest && e.target.closest('a, button, summary, input, .topbar, .probe'));
     if (e.pointerType === 'mouse') mode = 'mouse';
     else { mode = 'touch'; touchAt = performance.now(); }
   };
-  addEventListener('pointermove', onPointer, { passive: true });
-  addEventListener('pointerdown', onPointer, { passive: true });
+  // A mouse steers all the time. A finger does so only with a tap or a clearly sideways drag: a finger that is
+  // scrolling the page must not tilt the galaxy or open labels on its way.
+  let tap = null;
+  addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse') onPointer(e);
+    else tap = e.isPrimary ? { x: e.clientX, y: e.clientY, t: performance.now(), steer: false } : null;
+  }, { passive: true });
+  addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'mouse') { onPointer(e); return; }
+    if (!tap || !e.isPrimary) return;
+    const dx = Math.abs(e.clientX - tap.x), dy = Math.abs(e.clientY - tap.y);
+    if (dx > 16 && dx > 2.5 * dy) tap.steer = true;
+    if (tap.steer) onPointer(e);
+  }, { passive: true });
+  addEventListener('pointerup', (e) => {
+    if (tap && !tap.steer && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 10 && performance.now() - tap.t < 500) onPointer(e);
+    tap = null;
+  }, { passive: true });
+  addEventListener('pointercancel', () => { tap = null; }, { passive: true });
   document.documentElement.addEventListener('pointerleave', () => { if (mode === 'mouse') mode = 'none'; });
 
   // ---------- hover labels: name the part of the shape under the pointer ----------
@@ -631,7 +666,7 @@ function start(shapes) {
     for (let o = 0; o < 3; o++) { const u = U['uOrb' + o]; if (u) rotM(RO[o], u.value.x, u.value.y, u.value.z, tm * u.value.w); }
     const hx = U.uHead.value.x, hy = U.uHead.value.y, cX = Math.cos(hy), sX = Math.sin(hy), cY = Math.cos(hx), sY = Math.sin(hx);
     VP.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-    const e = VP.elements, W = innerWidth, H = innerHeight, scx = sc.x, scy = sc.y, scz = sc.z;
+    const e = VP.elements, W = innerWidth, H = VH, scx = sc.x, scy = sc.y, scz = sc.z;
     for (let k = 0; k < sampN; k++) {
       const G = gs[sampG[k]], P = G.pts, i = sampI[k], kind = G.kind;
       let x = P[i], y = P[i + 1], z = P[i + 2];
@@ -841,7 +876,7 @@ function start(shapes) {
     const v = ex.to, nd = Math.min(30, Math.max(0.3, v.dist * f)); // out to 30: far enough to see the Magellanic Clouds
     if (cx != null && !ex.follow) {
       // keep the point under the pointer where it is
-      const nx = (cx / innerWidth) * 2 - 1, ny = -(cy / innerHeight) * 2 + 1, asp = innerWidth / innerHeight;
+      const nx = (cx / innerWidth) * 2 - 1, ny = -(cy / VH) * 2 + 1, asp = innerWidth / VH;
       v.tx += nx * T15e * asp * (v.dist - nd);
       v.ty += ny * T15e * (v.dist - nd);
     }
@@ -849,14 +884,14 @@ function start(shapes) {
   }
   function panBy(dx, dy) {
     ex.follow = null;
-    const k = (2 * T15e * ex.to.dist) / innerHeight;
+    const k = (2 * T15e * ex.to.dist) / VH;
     ex.to.tx -= dx * k;
     ex.to.ty += dy * k;
     lastPinch = performance.now();
   }
   const markPx = () => {
-    const cx = ((U.uShift.value.x / halfW + 1) / 2) * innerWidth, cy = ((1 - U.uShift.value.y / halfH) / 2) * innerHeight;
-    return [cx, cy, ((1.12 * U.uScale.value) / halfH) * innerHeight * 0.5];
+    const cx = ((U.uShift.value.x / halfW + 1) / 2) * innerWidth, cy = ((1 - U.uShift.value.y / halfH) / 2) * VH;
+    return [cx, cy, ((1.12 * U.uScale.value) / halfH) * VH * 0.5];
   };
   const nearMark = (x, y) => { const [cx, cy, r] = markPx(); return Math.hypot(x - cx, y - cy) < r * 0.75; };
 
@@ -942,7 +977,7 @@ function start(shapes) {
     if (ex.follow) {
       galaxy.worldOf(ex.follow, tmpV); ex.to.tx = tmpV.x; ex.to.ty = tmpV.y; ex.to.tz = tmpV.z;
       // planets and nearby stars are drawn at a pixel offset from the Sun: centre on the one picked, not on the Sun
-      if (ex.follow.px) { const o = galaxy.pxOffset(ex.follow), k = (2 * T15e * ex.cur.dist) / innerHeight; ex.to.tx += o[0] * k; ex.to.ty -= o[1] * k; }
+      if (ex.follow.px) { const o = galaxy.pxOffset(ex.follow), k = (2 * T15e * ex.cur.dist) / VH; ex.to.tx += o[0] * k; ex.to.ty -= o[1] * k; }
     }
     const now = performance.now(), slow = reduce ? 1 : ease(dt, ex.closing ? 2.6 : 3), fast = reduce ? 1 : ease(dt, 18);
     const turning = !ex.closing && now - lastTurn < 450, pinching = !ex.closing && now - lastPinch < 450;
@@ -1135,7 +1170,7 @@ function start(shapes) {
       if (b.left + b.width / 2 < midX) cL = Math.max(cL, b.right + 24); else cR = Math.min(cR, b.left - 24);
     }
     pv.set(sh.x, sh.y + low.low * S, sh.z + low.far * S).project(camera); // nearest depth: the lowest it can look
-    const bottom = ((1 - pv.y) / 2) * innerHeight;
+    const bottom = ((1 - pv.y) / 2) * VH;
     const cw = Math.max(180, Math.min(narrow ? innerWidth - 40 : 340, (cR - cL) - 20));
     if (figCap.style.width !== cw + 'px') { figCap.style.width = cw + 'px'; capH = 0; }
     if (!capH) capH = figCap.offsetHeight; // measured when its width or text changes
@@ -1157,7 +1192,7 @@ function start(shapes) {
   // first drop to 1x pixel ratio, then draw 60% of the dots a little larger. The look holds.
   let level = 0, winStart = 0, winFrames = 0, winTime = 0;
   // On tall monitors the shapes are drawn larger, so their dots grow a little too and the shapes stay as solid.
-  const bigK = () => Math.pow(Math.max(1, innerHeight / 1100), 0.8);
+  const bigK = () => Math.pow(Math.max(1, VH / 1100), 0.8);
   const sizes = () => { U.uSize.value = 30 * pr * bigK() * (level >= 2 ? 1.22 : 1); LU.uSize.value = 240 * pr; DU.uSize.value = 22 * pr; galaxy.pixelRatio(pr); };
   let pr = dpr;
   sizes();
@@ -1170,7 +1205,7 @@ function start(shapes) {
     winStart = now; winFrames = 0; winTime = 0;
     if (avg < 1 / 36) return;
     level++;
-    if (level === 1 && pr > 1) { pr = 1; renderer.setPixelRatio(1); renderer.setSize(innerWidth, innerHeight); }
+    if (level === 1 && pr > 1) { pr = 1; renderer.setPixelRatio(1); renderer.setSize(innerWidth, VH); }
     else { level = 2; geo.setDrawRange(0, Math.round(N * 0.6)); }
     sizes();
   }
@@ -1182,7 +1217,8 @@ function start(shapes) {
     requestAnimationFrame((now) => { last = now; frame(now); });
   };
 
-  let hereTf = '', hereOp = '';
+  let hereTf = '', hereOp = '', hintOp = '';
+  const hintEl = document.querySelector('.hint');
   function frame(now) {
     if (isPlain()) { running = false; showProbe(0); return; } // stop drawing; resume() restarts
     if (t0 === null) { t0 = now; last = now; }
@@ -1216,12 +1252,21 @@ function start(shapes) {
       if (U.uMorph.value >= 1 && !reduce) shineStart = t;
     }
 
-    const L = layoutFor(activeScene);
-    const k = reduce ? 1 : ease(dt, 2.5);
+    // Phones: leaving the intro, the black hole scrolls up with the page itself, exactly under the finger, until
+    // it reaches the place where the first section's shape sits, and stays there. It dims while the work list
+    // passes over it. Everywhere else a shape eases to its section's place.
+    const scrub = narrow && !ex.active && introP > 0 && introP < 1 && activeScene <= 1;
+    let L = layoutFor(activeScene);
+    if (scrub) {
+      const a = layoutFor(0), b = layoutFor(1), q = smooth(0, 0.9, introP);
+      const up = introP * introH * ((2 * halfH) / VH), room = b.y - a.y;
+      L = { x: a.x + (b.x - a.x) * q, y: a.y + (room > 0 ? Math.min(up, room) : room * q), s: a.s + (b.s - a.s) * q };
+    }
+    const k = reduce ? 1 : ease(dt, scrub ? 30 : 2.5);
     U.uShift.value.x += (L.x - U.uShift.value.x) * k;
     U.uShift.value.y += (L.y - U.uShift.value.y) * k;
     U.uScale.value += (L.s - U.uScale.value) * k;
-    const sc = SCENES[activeScene], dim = (narrow ? sc.mob.dim : sc.desk.dim) ?? 1;
+    const sc = SCENES[activeScene], dim = scrub ? 1 - 0.75 * smooth(0.22, 0.42, introP) * (1 - smooth(0.72, 0.95, introP)) : (narrow ? sc.mob.dim : sc.desk.dim) ?? 1;
     U.uDim.value += (dim - U.uDim.value) * k;
 
     if (shineStart !== null) {
@@ -1284,6 +1329,9 @@ function start(shapes) {
       here.classList.toggle('below', below);
       hereOn = above || below;
     }
+    // Phones: the hint leaves as soon as the page starts to move.
+    const ho = narrow && introP > 0 ? (1 - smooth(0.02, 0.18, introP)).toFixed(2) : '';
+    if (ho !== hintOp) { hintEl.style.opacity = ho; hintOp = ho; }
     const hop = hereOn ? (Math.min(1, galaxy.disk) * 0.85).toFixed(3) : '0';
     if (hop !== hereOp) { here.style.opacity = hop; hereOp = hop; }
 
@@ -1291,10 +1339,12 @@ function start(shapes) {
     // The galaxy's centre is the black hole mark.
     stepExplore(dt);
     stepFigs(dt);
-    // The galaxy comes back as soon as a good part of the intro is on screen (scrolling up slowly),
-    // not only once the intro reaches the middle of the screen, and it comes in quicker than it leaves.
-    const galWant = activeScene === 0 || ex.active || introBottom > innerHeight * 0.3;
-    galaxy.update(reduce ? 1 : ease(dt, galWant && galaxy.on < 0.98 ? 3.2 : 1.4), reduce ? 1 : ease(dt, 4), ndc, hasPointer && !ex.active, camera.aspect,
+    // How much of the galaxy shows: on phones it fades with the scroll position itself; on wide screens it
+    // comes back once a good part of the intro is on screen, quicker than it leaves.
+    const galWant = ex.active ? 1 : narrow ? 1 - smooth(0.06, 0.6, introP) : activeScene === 0 || introP < 0.7 ? 1 : 0;
+    if (galaxy.on > 0.97) galSeen = true; // the first time, it fades in slowly
+    const galK = reduce ? 1 : ease(dt, narrow && galSeen && !ex.active ? 12 : galWant && galaxy.on < 0.98 ? 3.2 : 1.4);
+    galaxy.update(galK, reduce ? 1 : ease(dt, 4), ndc, hasPointer && !ex.active, camera.aspect,
       galWant, U.uShift.value.x / halfW, U.uShift.value.y / halfH, narrow, (1.12 * U.uScale.value) / halfH,
       ex.active ? ex.cur : null, ex.active ? U.uShift.value.x / halfW : undefined, ex.active ? U.uShift.value.y / halfH : undefined);
     placeMarkInGalaxy();

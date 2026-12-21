@@ -9,7 +9,7 @@
   <meta name="theme-color" content="#0f110d">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Teran Upchurch · Software Engineer">
-  <meta property="og:description" content="Software engineer, University of the Pacific Dec 2026. SLAC software intern (Spot Award), a 1st-place full-stack app, data pipelines and 17 machine-verified Lean proofs.">
+  <meta property="og:description" content="Software engineer, University of the Pacific Dec 2026. SLAC software intern (Spot Award), a 1st-place full-stack app, a daily baseball data pipeline and 19 machine-checked Lean proofs.">
   <meta property="og:url" content="https://teranupchurch.github.io/">
   <meta property="og:image" content="https://teranupchurch.github.io/og.jpg">
   <meta property="og:image:width" content="1200">
@@ -26,9 +26,9 @@
   <link rel="preload" href="https://fonts.gstatic.com/s/instrumentserif/v5/jizBRFtNs2ka5fXjeivQ4LroWlx-6zUTjg.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="https://fonts.gstatic.com/s/geist/v5/gyByhwUxId8gMEwcGFU.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="https://fonts.gstatic.com/s/geistmono/v6/or3nQ6H-1_WfwkMZI_qYFrcdmg.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="modulepreload" href="main.js?v=e0dcb9fb">
-  <link rel="modulepreload" href="shapes.js?v=bc254d1c">
-  <link rel="stylesheet" href="styles.css?v=d1458776">
+  <link rel="modulepreload" href="main.js?v=57075b4e">
+  <link rel="modulepreload" href="shapes.js?v=0fa5a56c">
+  <link rel="stylesheet" href="styles.css?v=66059006">
   <script type="importmap">
   {
     "imports": {
@@ -72,7 +72,7 @@
     <div class="loader" role="progressbar" aria-label="Loading the dots" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
       <svg class="loader-ring" viewBox="-110 -110 220 220" aria-hidden="true"></svg>
       <span class="loader-count">000</span>
-      <span class="loader-label">39,715 dots</span>
+      <span class="loader-label">39,739 dots</span>
     </div>
 
     <a class="skip" href="#slac">Skip to experience</a>
@@ -117,8 +117,8 @@
       <ul class="glance" aria-label="Featured work">
         <li><a href="#slac"><b>SLAC National Accelerator Lab</b><span>Work experience · Software intern</span></a></li>
         <li><a href="#nutrition"><b>Campus Nutrition Planner</b><span>1st place · live app</span></a></li>
-        <li><a href="#baseball"><b>Baseball Trends</b><span>Live · 5× better than chance</span></a></li>
-        <li><a href="#proofs"><b>Machine-checked math</b><span>17 Lean proofs · top 4%</span></a></li>
+        <li><a href="#baseball"><b>Baseball Trends</b><span>Live · 10,900 players, rebuilt daily</span></a></li>
+        <li><a href="#proofs"><b>Machine-checked math</b><span>19 Lean proofs · open source</span></a></li>
       </ul>
     </section>
 
@@ -131,9 +131,9 @@
           <h2>SLAC National Accelerator Laboratory</h2>
           <p class="role-line"><b>Software Intern</b><span>Jan–Jul 2026 · Menlo Park, CA</span></p>
           <dl class="psr">
-            <div><dt>Problem</dt><dd>Outages among the 800+ network devices behind the accelerators were reported by hand, and responders had no single place to see what was down.</dd></div>
-            <div><dt>Built</dt><dd>A Python service that checks every device on a schedule, keeps status history in SQLite and alerts responders, plus a PyDM desktop viewer.</dd></div>
-            <div><dt>Result</dt><dd>Outages are now caught automatically. I received a Spot Award for detecting an accelerator device outage and quickly alerting responders.</dd></div>
+            <div><dt>Problem</dt><dd>Failures in the network devices behind the accelerators were noticed and reported by hand, with no single place to see what was down.</dd></div>
+            <div><dt>Built</dt><dd>A Python service that checks every device, keeps history in SQLite and emails responders, plus the desktop viewer they use. I was its only developer.</dd></div>
+            <div><dt>Result</dt><dd>A failed device now shows up in the next 5-minute check. SLAC gave me a Spot Award for catching an accelerator device outage and quickly alerting responders.</dd></div>
           </dl>
           <p class="stack">Python · SQLite · PyDM / Qt · Linux · cron · concurrency</p>
           <div class="links">
@@ -141,13 +141,17 @@
           </div>
         </div>
         <div class="evidence">
-          <p class="ls-num"><b>800+</b><span>network devices watched across LCLS, LCLS-II and FACET</span></p>
+          <dl class="stats">
+            <div><dt>devices across LCLS, LCLS-II, FACET</dt><dd>800+</dd></div>
+            <div><dt>between checks of every device</dt><dd>5 min</dd></div>
+            <div><dt>device checks a day</dt><dd>230k</dd></div>
+          </dl>
           <div class="ba" role="table" aria-label="What changed after the service shipped">
             <div class="ba-head" role="row"><span role="columnheader">Before</span><span aria-hidden="true"></span><span role="columnheader">After</span></div>
-            <div class="ba-row" role="row"><p class="ba-k" role="rowheader">Finding outages</p><span role="cell" class="ba-was">Noticed and reported by hand</span><i aria-hidden="true">→</i><span role="cell" class="ba-now">Checked automatically every 5 minutes</span></div>
+            <div class="ba-row" role="row"><p class="ba-k" role="rowheader">Finding outages</p><span role="cell" class="ba-was">Noticed and reported by hand</span><i aria-hidden="true">→</i><span role="cell" class="ba-now">Found by the next scheduled check</span></div>
             <div class="ba-row" role="row"><p class="ba-k" role="rowheader">Seeing what's down</p><span role="cell" class="ba-was">No single place to look</span><i aria-hidden="true">→</i><span role="cell" class="ba-now">One live viewer with status and history</span></div>
-            <div class="ba-row" role="row"><p class="ba-k" role="rowheader">Alerting</p><span role="cell" class="ba-was">Whoever noticed passed it on</span><i aria-hidden="true">→</i><span role="cell" class="ba-now">Responders emailed, after a recheck rules out blips</span></div>
-            <div class="ba-row" role="row"><p class="ba-k" role="rowheader">Speed</p><span role="cell" class="ba-was">One slow device could stall a scan</span><i aria-hidden="true">→</i><span role="cell" class="ba-now">32 checks at once; a pass never waits on one</span></div>
+            <div class="ba-row" role="row"><p class="ba-k" role="rowheader">Alerting</p><span role="cell" class="ba-was">Whoever noticed passed it on</span><i aria-hidden="true">→</i><span role="cell" class="ba-now">Responders emailed, after a second ping rules out a dropped packet</span></div>
+            <div class="ba-row" role="row"><p class="ba-k" role="rowheader">Investigating</p><span role="cell" class="ba-was">Checks ran inside the viewer itself</span><i aria-hidden="true">→</i><span role="cell" class="ba-now">Opens on stored results: status, response times, ports</span></div>
           </div>
         </div>
       </div>
@@ -161,9 +165,9 @@
           <p class="award"><span aria-hidden="true">★</span> 1st place · Pacific Senior Projects</p>
           <h2>Campus Nutrition Planner</h2>
           <dl class="psr">
-            <div><dt>Problem</dt><dd>Students can't tell which dining-hall food fits their goals, and menus live on dozens of different school sites.</dd></div>
-            <div><dt>Built</dt><dd>A phone-first app that reads 27 universities' menus live, sets personal targets, logs a meal in one tap, and plans meals around class times.</dd></div>
-            <div><dt>Result</dt><dd>Won 1st place in Pacific's senior projects. Live, free and account-optional.</dd></div>
+            <div><dt>Problem</dt><dd>Every dining hall publishes its menu differently, often with nutrition a page deep, so students can't tell what fits their goals.</dd></div>
+            <div><dt>Built</dt><dd>A phone-first app that turns 27 universities' menus into one format, sets personal targets, logs a dish in one tap and plans meals around class times.</dd></div>
+            <div><dt>Result</dt><dd>1st place among Pacific's 2026 senior projects. Still growing: 74 merged pull requests, with browser tests in Chrome, Firefox and WebKit.</dd></div>
           </dl>
           <p class="stack">React 19 · Express 5 · MongoDB · Playwright · GitHub Actions</p>
           <div class="links">
@@ -173,17 +177,21 @@
           <details class="deep">
             <summary>How it's built</summary>
             <ul>
-              <li><b>Menu data:</b> server-side parsers for each school's public menu pages and feeds, with caching, labeled stale data, and graceful failure when a school's site is down.</li>
-              <li><b>Targets:</b> calories, macros and 29 micronutrients from Mifflin-St Jeor and US Dietary Reference Intakes, in shared modules used by both client and server.</li>
-              <li><b>Planner:</b> builds meals from real menus around the student's class schedule. It can use Claude, and falls back to a deterministic planner when AI is off.</li>
-              <li><b>Accounts:</b> optional. Logging is offline-first and syncs to MongoDB, with scrypt-hashed passwords and HttpOnly session cookies.</li>
-              <li><b>Quality:</b> CI runs unit and API tests, Playwright in Chrome, Firefox and WebKit, axe accessibility scans and secret scanning on every pull request.</li>
-              <li><b>AI-assisted, human-owned:</b> I build with Claude Code under written working rules, and I review and merge every change myself.</li>
+              <li><b>A sign-out that lost data:</b> a flaky test led me to it. Signing out within seconds of logging a meal could delete the entry before it synced. Sign-out now saves pending changes first (<a href="https://github.com/TeranUpchurch/campus-nutrition-planner/pull/64">#64</a>).</li>
+              <li><b>Recommendations that made sense:</b> ranking by protein per calorie put salad toppings and sausage on top. Checking against real menus from many schools gave the rules that fixed it (<a href="https://github.com/TeranUpchurch/campus-nutrition-planner/pull/54">#54</a>, <a href="https://github.com/TeranUpchurch/campus-nutrition-planner/pull/59">#59</a>).</li>
+              <li><b>Tap budgets:</b> a test plays a first-time student on a phone and fails the build if logging lunch takes more than one tap, or finding today's menu more than two.</li>
+              <li><b>Testing:</b> about 400 unit and API tests and 230 browser tests, plus accessibility and secret scans, on every pull request.</li>
+              <li><b>Security:</b> scrypt password hashing, HttpOnly session cookies, rate limits and an enforced Content Security Policy that every browser test runs under (<a href="https://github.com/TeranUpchurch/campus-nutrition-planner/pull/60">#60</a>).</li>
+              <li><b>How I work with AI:</b> I build with Claude Code under written rules. I decide what the app does and merge every change myself.</li>
             </ul>
           </details>
         </div>
         <div class="evidence">
-          <p class="ls-num"><b><a class="src" href="https://github.com/TeranUpchurch/campus-nutrition-planner/blob/main/shared/diningSchools.js" title="Source: the list of supported schools">27</a></b><span>universities' dining menus, read live every day</span></p>
+          <dl class="stats">
+            <div><dt>universities, menus read live</dt><dd><a class="src" href="https://github.com/TeranUpchurch/campus-nutrition-planner/blob/main/shared/diningSchools.js" title="Source: the list of supported schools">27</a></dd></div>
+            <div><dt>menu systems, one shared format</dt><dd><a class="src" href="https://github.com/TeranUpchurch/campus-nutrition-planner/blob/main/docs/DATA_SOURCES.md" title="Source: where each school's menu comes from">10</a></dd></div>
+            <div><dt>tap to log a dish, enforced by a test</dt><dd><a class="src" href="https://github.com/TeranUpchurch/campus-nutrition-planner/blob/main/e2e/usability.spec.js" title="Source: the usability test and its tap budgets">1</a></dd></div>
+          </dl>
           <figure class="tour">
             <div class="tour-shot">
               <img src="img/nutrition-menu.webp" width="308" height="440" loading="lazy" decoding="async" alt="Campus Nutrition Planner on a phone: Purdue's live dinner menu with meal-period filters, dietary labels and a Log button on each dish">
@@ -207,14 +215,14 @@
     <section class="scene" id="baseball" data-fig="Fig. 3 · The Magnus effect. Backspin speeds the air over the ball and slows it underneath; the air leaves turned downward, and the ball is pushed up." data-scene="3">
       <div class="panel">
         <div class="story">
-          <p class="kicker">03 · Data pipeline + applied ML · Live</p>
+          <p class="kicker">03 · Data pipeline + modeling · Live</p>
           <h2>Baseball Trends</h2>
           <dl class="psr">
-            <div><dt>Problem</dt><dd>Which players actually fit a club's style? Box scores don't say, and most published models are never checked against what teams really do.</dd></div>
-            <div><dt>Built</dt><dd>A site comparing player tendencies across all 30 MLB organizations: free-agent fit rankings, farm-system comparisons and a trade simulator, refreshed daily.</dd></div>
-            <div><dt>Result</dt><dd>Trained only on earlier winters, the best model picks a free agent's exact new team first 5× as often as chance. Models that miss the baseline stay private.</dd></div>
+            <div><dt>Problem</dt><dd>Which players fit how a club plays, and who will sign them? Public predictions are rarely scored against what teams really do.</dd></div>
+            <div><dt>Built</dt><dd>A Python pipeline that rebuilds 10,900 player profiles every morning and publishes free-agent rankings for all 30 clubs, farm-system comparisons and a trade simulator.</dd></div>
+            <div><dt>Result</dt><dd>The signing model beats chance on players who changed teams. The best of 19 trade models failed on the next winter, so I didn't ship it. A pitcher's report opens 5× faster on a slow connection.</dd></div>
           </dl>
-          <p class="stack">Python · JavaScript · Statistical modeling · Daily pipeline · Cloudflare Pages</p>
+          <p class="stack">Python · JavaScript · NumPy · SQLite · GitHub Actions · Cloudflare Pages</p>
           <p class="src-note">Numbers link to their sources.</p>
           <div class="links">
             <a class="btn solid" href="https://baseballtrends.pages.dev/">Try it live ↗</a>
@@ -223,27 +231,27 @@
           <details class="deep">
             <summary>How it's built</summary>
             <ul>
-              <li><b>Pipeline:</b> refreshes the data every morning, builds a static export and deploys it to Cloudflare Pages, with verification and rollback steps.</li>
-              <li><b>Fit scores:</b> percentile comparisons against each club's hitters and acquisitions. A score of 90 means a ten-point average percentile gap.</li>
-              <li><b>Evaluation:</b> 19 models compared on 205 offseason moves, an audit of 552 signings, and a forecast archive frozen daily and scored as real transactions arrive.</li>
-              <li><b>Honest results:</b> regularized regression cut error on international players by 5.3% but won only 9 of 20 comparisons, so the public site still shows descriptive comparisons. The write-up explains why.</li>
+              <li><b>Speed:</b> the first load shipped every player's full data. Splitting it by role and need cut that download from 3.7 to 1.6 MB, and the first list on a simulated slow phone from 5.4 to 3.3 seconds (<a href="https://github.com/TeranUpchurch/BaseballTrends/blob/main/docs/refinement.md">measurements</a>).</li>
+              <li><b>Pipeline:</b> runs at 7 AM, validates the data, builds a static site and deploys it, with checks on the live result and a way to roll back.</li>
+              <li><b>No hindsight:</b> each winter is predicted by a model trained only on earlier ones. Since December, forecasts are also frozen and checksummed daily, then scored as real moves happen.</li>
+              <li><b>Knowing when not to ship:</b> the best of 19 trade models won on past winters, then got zero first picks right in the next one, so the live ranking stayed as it was (<a href="https://github.com/TeranUpchurch/BaseballTrends/blob/main/docs/market-study.md">write-up</a>).</li>
+              <li><b>Testing:</b> over 200 Python tests plus browser checks in Chrome, Firefox and WebKit. Fast paths must give exactly the same scores as the full calculation.</li>
             </ul>
           </details>
         </div>
         <div class="evidence">
           <dl class="stats">
-            <div><dt>players analyzed</dt><dd><a class="src" href="https://github.com/TeranUpchurch/BaseballTrends/blob/main/docs/market-study.md" title="Source: the Dec 13 roster audit in the market study">7.5k</a></dd></div>
-            <div><dt>real signings scored</dt><dd><a class="src" href="https://github.com/TeranUpchurch/BaseballTrends/blob/main/docs/research-baseline.md" title="Source: the four-winter signing replay">552</a></dd></div>
-            <div><dt>models tested</dt><dd><a class="src" href="https://github.com/TeranUpchurch/BaseballTrends/blob/main/docs/market-study.md" title="Source: the market study write-up">19</a></dd></div>
+            <div><dt>player profiles, rebuilt daily</dt><dd><a class="src" href="https://github.com/TeranUpchurch/BaseballTrends/blob/main/docs/refinement.md" title="Source: the December 21 roster, 10,144 domestic and 765 international profiles">10.9k</a></dd></div>
+            <div><dt>slow-network report load, was 3.0 s</dt><dd><a class="src" href="https://github.com/TeranUpchurch/BaseballTrends/blob/main/docs/refinement.md" title="Source: median first completed starting pitcher report at a simulated 2 Mbps">0.6 s</a></dd></div>
+            <div><dt>real signings used to test the model</dt><dd><a class="src" href="https://github.com/TeranUpchurch/BaseballTrends/blob/main/docs/research-baseline.md" title="Source: the four-winter signing replay">552</a></dd></div>
           </dl>
           <figure class="scorecard">
-            <figcaption>Model scorecard · held-out winters 2021–25</figcaption>
+            <figcaption>Where will he sign? · 460 players who changed teams</figcaption>
             <ul>
-              <li style="--m:.165;--c:.033"><span class="sc-what">Exact new team, ranked 1st <em>91 of 552 signings</em></span><span class="sc-bar" aria-hidden="true"><i></i><s></s></span><span class="sc-num"><b>16.5%</b> vs 3.3% chance</span></li>
-              <li style="--m:.45;--c:.345"><span class="sc-what">New team in top 10 <em>460 players who left</em></span><span class="sc-bar" aria-hidden="true"><i></i><s></s></span><span class="sc-num"><b>45%</b> vs 34.5% chance</span></li>
-              <li style="--m:.25;--c:.172"><span class="sc-what">New team in top 5 <em>460 players who left</em></span><span class="sc-bar" aria-hidden="true"><i></i><s></s></span><span class="sc-num"><b>25%</b> vs 17.2% chance</span></li>
+              <li style="--m:.25;--c:.172"><span class="sc-what">New team in the model's top 5</span><span class="sc-bar" aria-hidden="true"><i></i><s></s></span><span class="sc-num"><b>25%</b> vs 17% chance</span></li>
+              <li style="--m:.45;--c:.345"><span class="sc-what">New team in the model's top 10</span><span class="sc-bar" aria-hidden="true"><i></i><s></s></span><span class="sc-num"><b>45%</b> vs 34% chance</span></li>
             </ul>
-            <p class="sc-note">Sage: model. Outline: random pick. Trained on earlier winters only. <a href="https://github.com/TeranUpchurch/BaseballTrends/blob/main/docs/research-baseline.md">Method and full table ↗</a></p>
+            <p class="sc-note">Sage: model. Outline: random pick among 29 clubs. Four winters, each predicted from earlier ones only. <a href="https://github.com/TeranUpchurch/BaseballTrends/blob/main/docs/research-baseline.md">Method and full table ↗</a></p>
           </figure>
           <figure class="shot">
             <img src="img/baseball-market.webp" width="704" height="440" loading="lazy" decoding="async" alt="Baseball Trends free-agent market: filters for team, market and role, a ranked list of free agents with fit scores, and a player card for Kyle Farmer with an 85.3 fit to the Atlanta Braves">
@@ -257,33 +265,35 @@
     <section class="scene" id="proofs" data-fig="Fig. 4 · The trefoil knot, 3₁. Three crossings, chiral, and impossible to untie without cutting." data-scene="4">
       <div class="panel">
         <div class="story">
-          <p class="kicker">04 · Formal verification · Left to Solve</p>
+          <p class="kicker">04 · Formal verification · Open source</p>
           <h2>Machine-checked math</h2>
           <dl class="psr">
-            <div><dt>Problem</dt><dd>Left to Solve lists tens of thousands of open and research-level math questions. A result only counts if the Lean&nbsp;4 proof checker accepts it.</dd></div>
-            <div><dt>Built</dt><dd>Lean proofs written with AI agents that I direct, review and repair, plus SAT searches and automation for the submission pipeline.</dd></div>
-            <div><dt>Result</dt><dd>17 proofs accepted since December 5: 39,715 lines of checker-verified Lean, ranking #233 of 6,876 contributors (top 4%).</dd></div>
+            <div><dt>Problem</dt><dd>AI can write a convincing proof that is wrong. Lean&nbsp;4 accepts one only if every step checks, so it is a hard test of whether AI-written work is correct.</dd></div>
+            <div><dt>Built</dt><dd>A workflow for directing several AI agents at once on research-level questions from Left to Solve: each in its own git worktree, checked by Lean, then reviewed and repaired by me.</dd></div>
+            <div><dt>Result</dt><dd>19 proofs accepted by the checker since December 5, 39,739 lines of Lean in all. That ranks #226 of 6,898 contributors, the top 4%.</dd></div>
           </dl>
-          <p class="stack">Lean 4 · Mathlib · SAT solvers · Python · AI agents</p>
+          <p class="stack">Lean 4 · Mathlib · SAT solvers · Python · Git worktrees · AI agents</p>
           <div class="links">
             <a class="btn solid" href="https://lefttosolve.com/a/TeranUpchurch">Public profile ↗</a>
+            <a class="btn" href="https://github.com/1337isnot1337/bsd-further/pulls?q=is%3Apr+author%3ATeranUpchurch+is%3Amerged">Merged pull requests ↗</a>
           </div>
         </div>
         <div class="evidence">  
           <dl class="stats">
-            <div><dt>proofs verified</dt><dd><a class="src" href="https://lefttosolve.com/a/TeranUpchurch" title="Source: The public Left to Solve profile, Dec 20, 2026">17</a></dd></div>
-            <div><dt>of 6,876 · top 4%</dt><dd><a class="src" href="https://lefttosolve.com/a/TeranUpchurch" title="Source: The public Left to Solve leaderboard position, Dec 20, 2026">#233</a></dd></div>
-            <div><dt>lines of verified Lean</dt><dd><a class="src" href="https://github.com/lefttosolve2/open-math-agents/tree/main/proofs" title="Source: the 17 accepted proof files in open-math-agents">39.7k</a></dd></div>
+            <div><dt>proofs accepted by Lean</dt><dd><a class="src" href="https://lefttosolve.com/a/TeranUpchurch" title="Source: the public Left to Solve profile, Dec 21, 2026">19</a></dd></div>
+            <div><dt>of 6,898 · top 4%</dt><dd><a class="src" href="https://lefttosolve.com/a/TeranUpchurch" title="Source: the public Left to Solve leaderboard position, Dec 21, 2026">#226</a></dd></div>
+            <div><dt>merged pull requests, bsd-further</dt><dd><a class="src" href="https://github.com/1337isnot1337/bsd-further/pulls?q=is%3Apr+author%3ATeranUpchurch+is%3Amerged" title="Source: merged pull requests on GitHub, Dec 21, 2026">27</a></dd></div>
           </dl>
           <div class="highlights">
             <p class="hl-title">Highlights</p>
             <ul>
-              <li><b>Erdős Problem 723</b> (projective plane of order 12): my reduction step was merged, and the checker accepted my 7,204-line Lean proof of one of its cases.</li>
-              <li><b>Erdős Problem 813:</b> SAT searches with symmetry breaking found new extremal graphs on 23–48 vertices, published as research notes.</li>
-              <li><b>The longest ones:</b> a 10,685-line proof for a system of exponentially many equations in quadratically many variables; a 5,262-line answer of “no” to whether every absolute retract has a convex structure; and the Nash equilibrium of an attack-defense game, built on the von Neumann minimax theorem.</li>
-              <li><b>How they were built:</b> AI agents running in parallel, each in its own git worktree, whose proofs I reviewed and repaired. I cut slow finite checks from over 20 minutes to seconds with Lean's kernel decision procedures.</li>
+              <li><b>Projective planes of order 12</b> (Erdős Problem 723): my step toward the open question was merged, and Lean accepted my 7,204-line proof of one of its cases.</li>
+              <li><b>A large shared codebase:</b> bsd-further is a public effort to simplify OpenAI's 2-million-line Lean proof about elliptic curves. My 27 merged pull requests removed more than 4,500 lines, net.</li>
+              <li><b>20 minutes to seconds:</b> I sped up slow finite checks by handing them to Lean's kernel and packing lookup tables into single numbers.</li>
+              <li><b>New extremal graphs</b> on 23 to 48 vertices for Erdős Problem 813, found with SAT solvers and symmetry breaking, and published as research notes.</li>
             </ul>
           </div>
+          <p class="sc-note">Lean checks the proofs. Left to Solve is still reviewing whether 18 of the 19 problem statements match their sources.</p>
         </div>
       </div>
     </section>
@@ -292,8 +302,8 @@
     <section class="scene" id="contact" data-fig="Fig. 5 · Two neutron stars in orbit. Each dips the sheet of spacetime, and their motion sends gravitational waves outward at the speed of light." data-scene="5">
       <div class="panel split">
         <p class="kicker">05 · Contact</p>
-        <h2>Let's build something.</h2>
-        <p class="desc">I'm looking for software engineering roles. I work across the stack, from React interfaces to Express APIs, data pipelines and test suites.</p>
+        <h2>Let's talk</h2>
+        <p class="desc">I graduate in December 2026 and I'm looking for a full-time software engineering role. The code for three of these projects is public, and I'm happy to walk you through the design of the fourth.</p>
         <div class="facts" aria-label="At a glance">
           <dl class="facts-list">
             <div><dt>Degree</dt><dd>B.S. Computer Science, GPA 3.55<br>University of the Pacific, Dec 2026</dd></div>
@@ -322,7 +332,7 @@
         <p class="kicker">Colophon</p>
         <h2>How this page was made</h2>
         <p class="desc">Prefer a plain page? Use <b>Plain view</b> at the top. It stops all motion, skips the 3D library entirely and is remembered on this device. It also prints cleanly.</p>
-        <p class="desc">Every shape is 39,715 dots, one for each line of checker-verified Lean in my 17 accepted proofs. Your browser computes all of them when the page loads (the loader counts that work), and three.js draws them with custom shaders. As you scroll, each dot flies to its place in the next shape, and every shape moves by its physics. The black hole’s disk turns faster near the middle, as Kepler’s law says, and gas coming toward you glows brighter. Gravity bends the disk’s far side into view, and hot spots flow across it with the gas. The electrons orbit inside a slowly turning atom, and the glucose molecule tumbles. Each puff of air around the baseball moves at the speed computed for that point, and the ball spins at the rate that makes that flow. Two neutron stars at the end send spiral gravitational waves across a sheet of spacetime. Point at any part to see what it is.</p>
+        <p class="desc">Every shape is 39,739 dots, one for each line of checker-verified Lean in my 19 accepted proofs. Your browser computes all of them when the page loads (the loader counts that work), and three.js draws them with custom shaders. As you scroll, each dot flies to its place in the next shape, and every shape moves by its physics. The black hole’s disk turns faster near the middle, as Kepler’s law says, and gas coming toward you glows brighter. Gravity bends the disk’s far side into view, and hot spots flow across it with the gas. The electrons orbit inside a slowly turning atom, and the glucose molecule tumbles. Each puff of air around the baseball moves at the speed computed for that point, and the ball spins at the rate that makes that flow. Two neutron stars at the end send spiral gravitational waves across a sheet of spacetime. Point at any part to see what it is.</p>
         <p class="desc">The intro’s Milky Way is about 150,000 more dots, with inner stars orbiting faster than outer ones. It has a dust lane, real landmarks placed by their distance and direction from the Sun, and the black hole at its centre, where Sagittarius A* sits in ours. “Explore the galaxy” opens it full screen to turn, zoom and fly to any landmark. Your cursor is the light: each dot’s brightness comes from its angle and distance to it. If your device struggles, the page lowers its resolution and dot count. Everything is hand-written HTML, CSS and JavaScript, with no framework, no build step and no tracking. It also respects reduced-motion settings.</p>
       </div>
     </section>
@@ -355,12 +365,12 @@
         if (w <= 900 && w > h && h <= 520) { x = w * 0.71; y = h * 0.53; R = Math.min(R, h * 0.3); }
         else if (w > 900 && h <= 520) { // a big phone on its side: above the featured-work row
           var gl = document.querySelector('.glance');
-          if (gl) { var t0 = 66, b0 = gl.getBoundingClientRect().top - 12; if (b0 - t0 > 80) { y = (t0 + b0) / 2; R = Math.min(R, (b0 - t0) / 2 - 4); } }
+          if (gl) { var t0 = 66, b0 = gl.getBoundingClientRect().top + scrollY - 12; if (b0 - t0 > 80) { y = (t0 + b0) / 2; R = Math.min(R, (b0 - t0) / 2 - 4); } }
         }
         else if (w <= 900) {
           var t = document.querySelector('.intro .tagline'), g = document.querySelector('.glance');
           if (t && g) {
-            var top = t.getBoundingClientRect().bottom + 14, bot = g.getBoundingClientRect().top - 14;
+            var top = t.getBoundingClientRect().bottom + scrollY + 14, bot = g.getBoundingClientRect().top + scrollY - 14; // page positions: this can run mid-scroll
             if (bot - top > 80) { y = (top + bot) / 2; R = Math.min(R, (bot - top) / 2 - 6); }
           }
         }
@@ -387,7 +397,9 @@
         }
       }
       placeRing();
-      addEventListener('resize', placeRing);
+      // On touch screens a height-only resize is the address bar sliding away, not a new layout.
+      var ringW = innerWidth, touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
+      addEventListener('resize', function () { if (touch && innerWidth === ringW) return; ringW = innerWidth; placeRing(); });
       window.dotLoader = {
         mark: MARK,
         ringPx: ringPx,
@@ -443,7 +455,7 @@
       addEventListener('afterprint', function () { closed.forEach(function (d) { d.open = false; }); });
     })();
   </script>
-  <script type="module" src="main.js?v=e0dcb9fb"></script>
-  <script type="module" src="glide.js?v=f06ac72d"></script>
+  <script type="module" src="main.js?v=57075b4e"></script>
+  <script type="module" src="glide.js?v=20f8c84e"></script>
 </body>
 </html>

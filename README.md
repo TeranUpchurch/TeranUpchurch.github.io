@@ -1,6 +1,6 @@
 # Teran Upchurch · Portfolio
 
-A single page drawn in 39,715 glowing dots (three.js), one for every line of checker-verified Lean in the 17 accepted proofs. The dots form the mark: a black hole
+A single page drawn in 39,739 glowing dots (three.js), one for every line of checker-verified Lean in the 19 accepted proofs. The dots form the mark: a black hole
 with an accretion disk that turns by Kepler's law and Doppler beaming on the side moving toward
 the viewer, at the centre of a turning Milky Way of about 150,000 more dots (galaxy.js), with the
 Sun, its inner planets, nearby stars and nebulae marked and labeled. As visitors scroll, the dots re-form into an atom for the SLAC
@@ -54,7 +54,7 @@ and the site goes live at https://teranupchurch.github.io/.
 
 ## Keeping it current
 
-The numbers are written into `index.html`: 17 proofs (39,715 lines of Lean), rank #233 of 6,876, 800+ SLAC devices, 27 universities, 7,500 players and the Baseball Trends scorecard (16.5% vs 3.3% chance on 552 signings, from docs/research-baseline.md), as of 2026-12-17.
+The numbers are written into `index.html`: 19 proofs (39,739 lines of Lean), rank #226 of 6,898, 27 merged bsd-further pull requests, 800+ SLAC devices, 27 universities, 10,900 player profiles and the Baseball Trends scorecard (460 players who changed teams, from docs/research-baseline.md), as of 2026-12-21.
 Update them there.
 
 ## Case study and logo options
@@ -64,3 +64,5 @@ Update them there.
 - Stat numbers link to their sources (CI, merged PRs, write-ups, the Left to Solve profile).
 
 On the intro, **Explore the galaxy** (or clicking the black hole) opens a full-screen view: drag to turn, scroll or pinch to zoom, and pick a landmark to fly to it. Esc or the back button returns to the page.
+
+The scorecard counts only players who changed teams. Across all 552 signings the model's first pick is right 16.5% of the time, but always guessing the old team scores 16.7%, so that figure is not a result to quote.

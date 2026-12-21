@@ -26,9 +26,9 @@
 /* architecture diagram */
 .arch { margin: 8px 0 0; }
 .arch svg { width: 100%; height: auto; display: block; }
-.arch text { font: 11.5px var(--font-mono); fill: var(--color-dots); text-anchor: middle; }
+.arch text { font: 10.5px var(--font-mono); fill: var(--color-dots); text-anchor: middle; }
 .arch text.h { font: 400 19px var(--font-serif); fill: var(--color-paper); }
-.arch text.s { font-size: 10px; fill: var(--color-muted); }
+.arch text.s { font-size: 9px; fill: var(--color-muted); }
 .a-box rect, .a-view rect { fill: color-mix(in srgb, var(--color-paper) 5%, transparent); stroke: color-mix(in srgb, var(--color-paper) 22%, transparent); }
 .a-core rect { fill: color-mix(in srgb, var(--color-tech) 10%, transparent); stroke: color-mix(in srgb, var(--color-tech) 55%, transparent); }
 .a-view rect { stroke: color-mix(in srgb, var(--color-tech) 55%, transparent); }

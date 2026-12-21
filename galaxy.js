@@ -172,6 +172,7 @@ const GALAXIES = [
 ];
 
 export function makeGalaxy(THREE, dpr, U) {
+  let viewH = innerHeight;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
   const GU = {
@@ -368,7 +369,7 @@ export function makeGalaxy(THREE, dpr, U) {
   };
   const screenOf = (m, out) => {
     worldOf(m, v).project(camera);
-    let sx = ((v.x + GU.uHole.value.x + 1) / 2) * innerWidth, sy = ((1 - v.y - GU.uHole.value.y) / 2) * innerHeight;
+    let sx = ((v.x + GU.uHole.value.x + 1) / 2) * innerWidth, sy = ((1 - v.y - GU.uHole.value.y) / 2) * viewH;
     if (m.px) { pxOffset(m); sx += off[0]; sy += off[1]; }
     out[0] = sx; out[1] = sy;
     return v.z < 1;
@@ -381,7 +382,9 @@ export function makeGalaxy(THREE, dpr, U) {
     get on() { return Math.max(GU.uOn.value, GU.uSky.value); },
     get disk() { return GU.uOn.value; },
     sky: 0.55,
-    // k, kp: easing factors this frame (fade, pointer). hole: the mark's centre in screen coordinates.
+    // The canvas height in CSS px (taller than innerHeight on phones while the address bar shows).
+    viewHeight(h) { viewH = h; },
+    // k, kp: easing factors this frame (fade, pointer). visible: 0 to 1. hole: the mark's centre in screen coordinates.
     // view: null for the intro (camera fixed, centred on the mark), or explore mode's camera { tx, ty, tz, dist, tilt, spin }.
     update(k, kp, ndc, hasPointer, aspect, visible, holeX, holeY, narrow, markR, view, fadeX, fadeY) {
       GU.uMarkR.value = markR; GU.uGain.value = narrow ? 0.62 : 1;
@@ -395,9 +398,9 @@ export function makeGalaxy(THREE, dpr, U) {
       GU.uFade.value.set(fadeX ?? holeX, fadeY ?? holeY);
       GU.uAspect.value = aspect; GU.uDist.value = this.homeDist(narrow);
       GU.uZoom.value = Math.max(1, this.homeDist(narrow) / dist);
-      GU.uRes.value.set(innerWidth * devicePixelRatio, innerHeight * devicePixelRatio);
-      GU.uOn.value += ((visible ? 1 : 0) - GU.uOn.value) * k;
-      GU.uSky.value += ((visible ? 0 : this.sky) - GU.uSky.value) * k;
+      GU.uRes.value.set(innerWidth * devicePixelRatio, viewH * devicePixelRatio);
+      GU.uOn.value += (visible - GU.uOn.value) * k;
+      GU.uSky.value += ((1 - visible) * this.sky - GU.uSky.value) * k;
       const only = GU.uOn.value < 2e-4;
       if (only !== skyOnly) { skyOnly = only; if (only) geo.setDrawRange(FIELD0, NFIELD); else geo.setDrawRange(0, Infinity); }
       GU.uHole.value.set(holeX, holeY);

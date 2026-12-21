@@ -68,6 +68,7 @@ body::after {
 .page a, .page button, .page summary { cursor: pointer; }
 
 .stage { position: fixed; inset: 0; z-index: 0; }
+@media (hover: none) and (pointer: coarse) { .stage { bottom: auto; height: 100lvh; } } /* the address bar can slide away without resizing it */
 .stage canvas { width: 100%; height: 100%; display: block; }
 
 /* ---------- loader ---------- */
@@ -1208,4 +1209,23 @@ html.exploring, html.exploring body { overflow: hidden; overscroll-behavior: non
    so no hard edge slides across the next section's shape while scrolling. */
 @media (max-width: 900px) and (orientation: portrait), (max-width: 900px) and (min-height: 521px) {
   .panel, .colophon .panel { background: linear-gradient(to bottom, rgb(15 17 13 / 0), rgb(15 17 13 / 0.94) 72px, rgb(15 17 13 / 0.94) calc(100% - 110px), rgb(15 17 13 / 0)); }
+}
+
+/* Wide screens: a section's first line starts below the top fade, so its numbers are at full strength. */
+@media (min-width: 1180px) {
+  .page:not([data-mode="plain"]) .scene:not(.intro):not(.colophon) .panel { padding-top: max(var(--pad), 76px); padding-bottom: min(var(--pad), 48px); }
+}
+
+/* Printing: paper is narrower than 900px, so the phone rules above would otherwise apply. Plain ink on white,
+   every part visible, no shape-sized gaps. */
+@media print {
+  .scene, .scene:not(.intro), .intro { min-height: 0 !important; padding: 14px 0 !important; display: block !important; }
+  .panel, .colophon .panel, .page:not([data-mode="plain"]) .panel { width: 100% !important; padding: 0 !important; background: none !important; }
+  .panel, .panel *, .intro > * { animation: none !important; opacity: 1 !important; translate: none !important; text-shadow: none !important; }
+  .intro .intro-id, .intro .tagline { position: static !important; }
+  .glance, .hint, .pill, .try-qr, #colophon, .glance::before { display: none !important; }
+  .award { color: #333 !important; background: none !important; border-color: #999 !important; }
+  .role-line span, .kicker, .stats dt, .facts dt, .sc-num, .sc-note, .sc-note a, .hl-title, .tour figcaption, .shot figcaption, .scorecard figcaption, .ba-head span { color: #555 !important; }
+  .facts-skills dd span { background: none !important; border-color: #bbb !important; }
+  .ba-row i, .highlights li::before { color: #555 !important; }
 }
