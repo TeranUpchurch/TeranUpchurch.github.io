@@ -1229,3 +1229,7 @@ html.exploring, html.exploring body { overflow: hidden; overscroll-behavior: non
   .facts-skills dd span { background: none !important; border-color: #bbb !important; }
   .ba-row i, .highlights li::before { color: #555 !important; }
 }
+
+/* Paragraphs don't end on a stranded word, and the intro line keeps the page margin on phones. */
+.panel p, .panel dd, .panel li { text-wrap: pretty; }
+@media (max-width: 900px) { .intro .intro-id { max-width: calc(100vw - 40px); } }
