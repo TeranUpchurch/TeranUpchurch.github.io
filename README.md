@@ -1,6 +1,6 @@
 # Teran Upchurch · Portfolio
 
-A single page drawn in 39,605 glowing dots (three.js), one for every line of checker-verified Lean in the 15 accepted proofs. The dots form the mark: a black hole
+A single page drawn in 39,715 glowing dots (three.js), one for every line of checker-verified Lean in the 17 accepted proofs. The dots form the mark: a black hole
 with an accretion disk that turns by Kepler's law and Doppler beaming on the side moving toward
 the viewer, at the centre of a turning Milky Way of about 150,000 more dots (galaxy.js), with the
 Sun, its inner planets, nearby stars and nebulae marked and labeled. As visitors scroll, the dots re-form into an atom for the SLAC
@@ -54,7 +54,7 @@ and the site goes live at https://teranupchurch.github.io/.
 
 ## Keeping it current
 
-The numbers are written into `index.html`: 15 proofs (39,605 lines of Lean), rank #249 of 6,800, 800+ SLAC devices, 27 universities, 7,500 players and the Baseball Trends scorecard (16.5% vs 3.3% chance on 552 signings, from docs/research-baseline.md), as of 2026-12-17.
+The numbers are written into `index.html`: 17 proofs (39,715 lines of Lean), rank #233 of 6,876, 800+ SLAC devices, 27 universities, 7,500 players and the Baseball Trends scorecard (16.5% vs 3.3% chance on 552 signings, from docs/research-baseline.md), as of 2026-12-17.
 Update them there.
 
 ## Case study and logo options

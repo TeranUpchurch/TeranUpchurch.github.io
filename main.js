@@ -1,5 +1,5 @@
 import { makeGalaxy } from './galaxy.js?v=6282d3e5';
-import { N, MARK_PA, buildMark, buildGlucose, buildMagnus, buildTrefoil, buildAtom, buildRain, buildGWaves } from './shapes.js?v=f4b331b5';
+import { N, MARK_PA, buildMark, buildGlucose, buildMagnus, buildTrefoil, buildAtom, buildRain, buildGWaves } from './shapes.js?v=bc254d1c';
 
 // three.js is loaded only when the dots are shown, so Plain view never downloads it.
 let THREE;
@@ -475,13 +475,15 @@ function start(shapes) {
   // Layout reads happen at the start of a frame, before any style is written, and only when something could
   // have moved (a scroll, a resize, or every 0.3 s for transitions); the rest of the frame uses these copies.
   const panelOf = SCENES.map((_, i) => document.querySelector(`section.scene[data-scene="${i}"] .panel`));
-  let boxRects = [], panelRects = [], rectsFor = -1, rectsAt = -1e9, rectsDirty = true, sizesDirty = 0;
+  let boxRects = [], panelRects = [], rectsFor = -1, rectsAt = -1e9, rectsDirty = true, sizesDirty = 0, introBottom = 1e9;
+  const introEl = sections.find((sc) => +sc.dataset.scene === 0);
   addEventListener('scroll', () => { rectsDirty = true; }, { passive: true });
   addEventListener('resize', () => { rectsDirty = true; sizesDirty++; probeW = 0; tagsMeasured = false; });
   function readRects(now) {
     if (!rectsDirty && rectsFor === activeScene && now - rectsAt < 300) return;
     rectsDirty = false; rectsFor = activeScene; rectsAt = now;
     boxRects = textBoxes.map((el) => el.getBoundingClientRect());
+    introBottom = introEl ? introEl.getBoundingClientRect().bottom : 1e9;
     const pn = panelOf[activeScene];
     panelRects = pn ? [...pn.children].map((el) => el.getBoundingClientRect()) : [];
   }
@@ -1289,8 +1291,11 @@ function start(shapes) {
     // The galaxy's centre is the black hole mark.
     stepExplore(dt);
     stepFigs(dt);
-    galaxy.update(reduce ? 1 : ease(dt, 1.4), reduce ? 1 : ease(dt, 4), ndc, hasPointer && !ex.active, camera.aspect,
-      activeScene === 0 || ex.active, U.uShift.value.x / halfW, U.uShift.value.y / halfH, narrow, (1.12 * U.uScale.value) / halfH,
+    // The galaxy comes back as soon as a good part of the intro is on screen (scrolling up slowly),
+    // not only once the intro reaches the middle of the screen, and it comes in quicker than it leaves.
+    const galWant = activeScene === 0 || ex.active || introBottom > innerHeight * 0.3;
+    galaxy.update(reduce ? 1 : ease(dt, galWant && galaxy.on < 0.98 ? 3.2 : 1.4), reduce ? 1 : ease(dt, 4), ndc, hasPointer && !ex.active, camera.aspect,
+      galWant, U.uShift.value.x / halfW, U.uShift.value.y / halfH, narrow, (1.12 * U.uScale.value) / halfH,
       ex.active ? ex.cur : null, ex.active ? U.uShift.value.x / halfW : undefined, ex.active ? U.uShift.value.y / halfH : undefined);
     placeMarkInGalaxy();
     renderer.clear();

@@ -1176,7 +1176,7 @@ html.exploring, html.exploring body { overflow: hidden; overscroll-behavior: non
 /* Phones in portrait: a soft shade under the work list keeps it readable over the galaxy. */
 @media (max-width: 900px) and (orientation: portrait) {
   .glance { isolation: isolate; }
-  .glance::before { content: ""; position: absolute; z-index: -1; inset: -36px calc(-1 * var(--edge)) -200px; pointer-events: none; background: linear-gradient(to top, rgb(15 17 13 / 0.88) 70%, rgb(15 17 13 / 0)); }
+  .glance::before { content: ""; position: absolute; z-index: -1; inset: -40px calc(-1 * var(--edge)) -36px; pointer-events: none; background: linear-gradient(to bottom, rgb(15 17 13 / 0), rgb(15 17 13 / 0.86) 32%, rgb(15 17 13 / 0.86) 72%, rgb(15 17 13 / 0)); }
 }
 /* The smallest phones (320–359px): a tighter top bar and bottom buttons so nothing touches. */
 @media (max-width: 359px) {
@@ -1203,3 +1203,9 @@ html.exploring, html.exploring body { overflow: hidden; overscroll-behavior: non
 }
 .nobr { white-space: nowrap; }
 .intro .tagline { text-wrap: balance; }
+
+/* Phones: the dark backdrop behind a section's text fades out at its bottom as well as its top,
+   so no hard edge slides across the next section's shape while scrolling. */
+@media (max-width: 900px) and (orientation: portrait), (max-width: 900px) and (min-height: 521px) {
+  .panel, .colophon .panel { background: linear-gradient(to bottom, rgb(15 17 13 / 0), rgb(15 17 13 / 0.94) 72px, rgb(15 17 13 / 0.94) calc(100% - 110px), rgb(15 17 13 / 0)); }
+}
