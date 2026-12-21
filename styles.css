@@ -1233,3 +1233,21 @@ html.exploring, html.exploring body { overflow: hidden; overscroll-behavior: non
 /* Paragraphs don't end on a stranded word, and the intro line keeps the page margin on phones. */
 .panel p, .panel dd, .panel li { text-wrap: pretty; }
 @media (max-width: 900px) { .intro .intro-id { max-width: calc(100vw - 40px); } }
+
+/* Baseball Trends: one bar per year, the model against picking at random. */
+.scorecard ul.yrs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+.scorecard ul.yrs li { display: flex; flex-direction: column; align-items: stretch; gap: 4px; text-align: center; }
+.yr-n b { font: 400 17px/1 var(--font-sans); letter-spacing: -0.01em; color: var(--color-tech); }
+.yr-bar { position: relative; height: 74px; border-bottom: 1px solid color-mix(in srgb, var(--color-paper) 22%, transparent); }
+.yr-bar i, .yr-bar s { position: absolute; bottom: 0; width: 34%; max-width: 22px; border-radius: 3px 3px 0 0; }
+.yr-bar i { right: 51%; height: calc(var(--m) * 100%); background: linear-gradient(0deg, color-mix(in srgb, var(--color-tech) 55%, transparent), var(--color-tech)); transform-origin: bottom; transition: transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.yr-bar s { left: 51%; height: calc(var(--c) * 100%); border: 1px solid color-mix(in srgb, var(--color-paper) 50%, transparent); border-bottom: 0; }
+.scorecard:not(.in) .yr-bar i { transform: scaleY(0); }
+.yr-y { font: 10px var(--font-mono); letter-spacing: 0.06em; color: var(--color-muted); }
+.yr-y .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.yr-key { display: flex; gap: 16px; margin: 9px 0 0; font-size: 12px; color: var(--color-muted); }
+.yr-key span::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 2px; border: 1px solid color-mix(in srgb, var(--color-paper) 50%, transparent); }
+.yr-key .k-m::before { background: var(--color-tech); border-color: var(--color-tech); }
+.sc-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 11px 0 0; padding-top: 10px; border-top: 1px solid color-mix(in srgb, var(--color-paper) 10%, transparent); font-size: 14px; line-height: 1.35; color: var(--color-paper); }
+@media (prefers-reduced-motion: reduce) { .yr-bar i { transition: none; } .scorecard:not(.in) .yr-bar i { transform: none; } }
+@media print { .yr-bar i { background: #555 !important; transform: none !important; } .yr-bar s { border-color: #999; } .yr-n b, .sc-row { color: #111 !important; } .yr-y, .yr-key { color: #555 !important; } .yr-key .k-m::before { background: #555 !important; border-color: #555; } }

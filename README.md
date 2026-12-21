@@ -54,7 +54,7 @@ and the site goes live at https://teranupchurch.github.io/.
 
 ## Keeping it current
 
-The numbers are written into `index.html`: 19 proofs (39,739 lines of Lean), rank #226 of 6,898, 27 merged bsd-further pull requests, 800+ SLAC devices, 27 universities, 10,900 player profiles and the Baseball Trends scorecard (460 players who changed teams, from docs/research-baseline.md), as of 2026-12-21.
+The numbers are written into `index.html`: 19 proofs (39,739 lines of Lean), rank #226 of 6,898, 27 merged bsd-further pull requests, 800+ SLAC devices, 27 universities, 10,900 player profiles and the Baseball Trends results. Those are for the two models on the live site, each year predicted from earlier years only. Trades: `research/deadline.py` over 2022-26 found 93 of 449 traded players in its yearly top 100 lists (17, 20, 18, 18, 20), against 33.9 for random picks and 36 for the player-only version. Signings: the Combined model had the new club in its top 5 for 24.78% of 460 players who changed teams, against 17.24% at random (`docs/research-baseline.md`). Don't quote the 16.5% first-pick rate on all 552 signings: always guessing the old team scores 16.7%. All as of 2026-12-21.
 Update them there.
 
 ## Case study and logo options
@@ -65,4 +65,4 @@ Update them there.
 
 On the intro, **Explore the galaxy** (or clicking the black hole) opens a full-screen view: drag to turn, scroll or pinch to zoom, and pick a landmark to fly to it. Esc or the back button returns to the page.
 
-The scorecard counts only players who changed teams. Across all 552 signings the model's first pick is right 16.5% of the time, but always guessing the old team scores 16.7%, so that figure is not a result to quote.
+The scorecard counts only players who changed teams. Across all 552 signings the model's first pick is right 16.5% of the time, but always guessing the old team scores 16.7%. All as of 2026-12-21. so that figure is not a result to quote.

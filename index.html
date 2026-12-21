@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Teran Upchurch · Software Engineer</title>
-  <meta name="description" content="Teran Upchurch, software engineer (University of the Pacific, Dec 2026): network monitoring at SLAC (Spot Award), a 1st-place full-stack app, data pipelines and machine-checked proofs.">
+  <meta name="description" content="Teran Upchurch, software engineer (University of the Pacific, Dec 2026): network monitoring at SLAC (Spot Award), a 1st-place full-stack app, forecasting models and machine-checked proofs.">
   <meta name="author" content="Teran Upchurch">
   <meta name="theme-color" content="#0f110d">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Teran Upchurch · Software Engineer">
-  <meta property="og:description" content="Software engineer, University of the Pacific Dec 2026. SLAC software intern (Spot Award), a 1st-place full-stack app, a daily baseball data pipeline and 19 machine-checked Lean proofs.">
+  <meta property="og:description" content="Software engineer, University of the Pacific Dec 2026. SLAC software intern (Spot Award), a 1st-place full-stack app, baseball forecasting models and 19 machine-checked Lean proofs.">
   <meta property="og:url" content="https://teranupchurch.github.io/">
   <meta property="og:image" content="https://teranupchurch.github.io/og.jpg?v=2">
   <meta property="og:image:width" content="1200">
@@ -26,9 +26,9 @@
   <link rel="preload" href="https://fonts.gstatic.com/s/instrumentserif/v5/jizBRFtNs2ka5fXjeivQ4LroWlx-6zUTjg.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="https://fonts.gstatic.com/s/geist/v5/gyByhwUxId8gMEwcGFU.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="https://fonts.gstatic.com/s/geistmono/v6/or3nQ6H-1_WfwkMZI_qYFrcdmg.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="modulepreload" href="main.js?v=c0df5650">
+  <link rel="modulepreload" href="main.js?v=45ed7c75">
   <link rel="modulepreload" href="shapes.js?v=0fa5a56c">
-  <link rel="stylesheet" href="styles.css?v=a0af7e8d">
+  <link rel="stylesheet" href="styles.css?v=58951f0f">
   <script type="importmap">
   {
     "imports": {
@@ -117,7 +117,7 @@
       <ul class="glance" aria-label="Featured work">
         <li><a href="#slac"><b>SLAC National Accelerator Lab</b><span>Work experience · Software intern</span></a></li>
         <li><a href="#nutrition"><b>Campus Nutrition Planner</b><span>1st place · live app</span></a></li>
-        <li><a href="#baseball"><b>Baseball Trends</b><span>Live · 10,900 players, rebuilt daily</span></a></li>
+        <li><a href="#baseball"><b>Baseball Trends</b><span>Live · forecasts MLB trades</span></a></li>
         <li><a href="#proofs"><b>Machine-checked math</b><span>19 Lean proofs · open source</span></a></li>
       </ul>
     </section>
@@ -215,15 +215,14 @@
     <section class="scene" id="baseball" data-fig="Fig. 3 · The Magnus effect. Backspin speeds the air over the ball and slows it underneath; the air leaves turned downward, and the ball is pushed up." data-scene="3">
       <div class="panel">
         <div class="story">
-          <p class="kicker">03 · Data pipeline + modeling · Live</p>
+          <p class="kicker">03 · Forecasting models · Live</p>
           <h2>Baseball Trends</h2>
           <dl class="psr">
-            <div><dt>Problem</dt><dd>Which players fit how a club plays, and who will sign them? Public predictions are rarely scored against what teams really do.</dd></div>
-            <div><dt>Built</dt><dd>A Python pipeline that rebuilds 10,900 player profiles every morning and publishes free-agent rankings for all 30 clubs, farm-system comparisons and a trade simulator.</dd></div>
-            <div><dt>Result</dt><dd>The signing model beats chance on players who changed teams. The best of 19 trade models failed on the next winter, so I didn't ship it. A pitcher's report opens 5× faster on a slow connection.</dd></div>
+            <div><dt>Problem</dt><dd>Every July and every winter, players change teams. Can public data show who will move, and where they'll go?</dd></div>
+            <div><dt>Built</dt><dd>Two forecasting models, one for deadline trades and one for free-agent signings, on a site covering all 30 clubs. A daily pipeline rebuilds 10,900 player profiles.</dd></div>
+            <div><dt>Result</dt><dd>Over five summers, the trade model's top 100 lists caught 93 traded players. Chance would catch 34. The breakthrough was adding each club's record and playoff odds. Player data alone caught 36.</dd></div>
           </dl>
           <p class="stack">Python · JavaScript · NumPy · SQLite · GitHub Actions · Cloudflare Pages</p>
-          <p class="src-note">Numbers link to their sources.</p>
           <div class="links">
             <a class="btn solid" href="https://baseballtrends.pages.dev/">Try it live ↗</a>
             <a class="btn" href="https://github.com/TeranUpchurch/BaseballTrends">Source</a>
@@ -231,27 +230,32 @@
           <details class="deep">
             <summary>How it's built</summary>
             <ul>
-              <li><b>Speed:</b> the first load shipped every player's full data. Splitting it by role and need cut that download from 3.7 to 1.6 MB, and the first list on a simulated slow phone from 5.4 to 3.3 seconds (<a href="https://github.com/TeranUpchurch/BaseballTrends/blob/main/docs/refinement.md">measurements</a>).</li>
-              <li><b>Pipeline:</b> runs at 7 AM, validates the data, builds a static site and deploys it, with checks on the live result and a way to roll back.</li>
-              <li><b>No hindsight:</b> each winter is predicted by a model trained only on earlier ones. Since December, forecasts are also frozen and checksummed daily, then scored as real moves happen.</li>
-              <li><b>Knowing when not to ship:</b> the best of 19 trade models won on past winters, then got zero first picks right in the next one, so the live ranking stayed as it was (<a href="https://github.com/TeranUpchurch/BaseballTrends/blob/main/docs/market-study.md">write-up</a>).</li>
-              <li><b>Testing:</b> over 200 Python tests plus browser checks in Chrome, Firefox and WebKit. Fast paths must give exactly the same scores as the full calculation.</li>
+              <li><b>No hindsight:</b> every year is predicted by a model trained only on earlier years. Since December, forecasts are also frozen each day, then scored as real moves happen (<a href="https://github.com/TeranUpchurch/BaseballTrends/blob/main/docs/prospective.md">how</a>).</li>
+              <li><b>Trade model:</b> logistic regression on July 1 rosters. It simulates the rest of each season 5,000 times to estimate playoff odds, then weighs them against a player's role, workload and performance (<a href="https://github.com/TeranUpchurch/BaseballTrends/blob/main/docs/lab.md">write-up</a>).</li>
+              <li><b>Signing model:</b> ranks all 30 clubs for each free agent from 25 inputs, including roster need, payroll and past signings (<a href="https://github.com/TeranUpchurch/BaseballTrends/blob/main/docs/winter.md">write-up</a>).</li>
+              <li><b>What I didn't ship:</b> the best of 19 models for where a traded player lands got zero first picks right the next winter, so the live ranking stayed as it was (<a href="https://github.com/TeranUpchurch/BaseballTrends/blob/main/docs/market-study.md">write-up</a>).</li>
+              <li><b>Engineering:</b> the site rebuilds, validates and deploys itself at 7 AM, with rollback. Over 200 Python tests. A pitcher's report on a slow connection went from 3.0 to 0.6 seconds (<a href="https://github.com/TeranUpchurch/BaseballTrends/blob/main/docs/refinement.md">measurements</a>).</li>
             </ul>
           </details>
         </div>
         <div class="evidence">
           <dl class="stats">
+            <div><dt>vs random picks, deadline trades</dt><dd><a class="src" href="https://github.com/TeranUpchurch/BaseballTrends/blob/main/docs/lab.md" title="Source: 93 of 500 picks were traded, against 34 expected from picking at random, 2022 to 2026">2.7×</a></dd></div>
+            <div><dt>vs random picks, free-agent signings</dt><dd><a class="src" href="https://github.com/TeranUpchurch/BaseballTrends/blob/main/docs/research-baseline.md" title="Source: new club in the model's top 5 for 24.8% of 460 players who changed teams, against 17.2% at random">1.4×</a></dd></div>
             <div><dt>player profiles, rebuilt daily</dt><dd><a class="src" href="https://github.com/TeranUpchurch/BaseballTrends/blob/main/docs/refinement.md" title="Source: the December 21 roster, 10,144 domestic and 765 international profiles">10.9k</a></dd></div>
-            <div><dt>slow-network report load, was 3.0 s</dt><dd><a class="src" href="https://github.com/TeranUpchurch/BaseballTrends/blob/main/docs/refinement.md" title="Source: median first completed starting pitcher report at a simulated 2 Mbps">0.6 s</a></dd></div>
-            <div><dt>real signings used to test the model</dt><dd><a class="src" href="https://github.com/TeranUpchurch/BaseballTrends/blob/main/docs/research-baseline.md" title="Source: the four-winter signing replay">552</a></dd></div>
           </dl>
           <figure class="scorecard">
-            <figcaption>Where will he sign? · 460 players who changed teams</figcaption>
-            <ul>
-              <li style="--m:.25;--c:.172"><span class="sc-what">New team in the model's top 5</span><span class="sc-bar" aria-hidden="true"><i></i><s></s></span><span class="sc-num"><b>25%</b> vs 17% chance</span></li>
-              <li style="--m:.45;--c:.345"><span class="sc-what">New team in the model's top 10</span><span class="sc-bar" aria-hidden="true"><i></i><s></s></span><span class="sc-num"><b>45%</b> vs 34% chance</span></li>
+            <figcaption>Who gets traded? · Real trades in the model's top 100</figcaption>
+            <ul class="yrs">
+              <li style="--m:0.773;--c:0.291"><span class="yr-n"><b>17</b></span><span class="yr-bar" aria-hidden="true"><i></i><s></s></span><span class="yr-y">2022<span class="sr"> · chance 6</span></span></li>
+              <li style="--m:0.909;--c:0.259"><span class="yr-n"><b>20</b></span><span class="yr-bar" aria-hidden="true"><i></i><s></s></span><span class="yr-y">2023<span class="sr"> · chance 6</span></span></li>
+              <li style="--m:0.818;--c:0.309"><span class="yr-n"><b>18</b></span><span class="yr-bar" aria-hidden="true"><i></i><s></s></span><span class="yr-y">2024<span class="sr"> · chance 7</span></span></li>
+              <li style="--m:0.818;--c:0.332"><span class="yr-n"><b>18</b></span><span class="yr-bar" aria-hidden="true"><i></i><s></s></span><span class="yr-y">2025<span class="sr"> · chance 7</span></span></li>
+              <li style="--m:0.909;--c:0.355"><span class="yr-n"><b>20</b></span><span class="yr-bar" aria-hidden="true"><i></i><s></s></span><span class="yr-y">2026<span class="sr"> · chance 8</span></span></li>
             </ul>
-            <p class="sc-note">Sage: model. Outline: random pick among 29 clubs. Four winters, each predicted from earlier ones only. <a href="https://github.com/TeranUpchurch/BaseballTrends/blob/main/docs/research-baseline.md">Method and full table ↗</a></p>
+            <p class="yr-key"><span class="k-m">Model</span><span class="k-c">Picking at random</span></p>
+            <p class="sc-row"><span>Where will he sign? New club in model's top 5</span><span class="sc-num"><b>25%</b> vs 17% chance</span></p>
+            <p class="sc-note">Tested on 449 trades and 460 signings, each year predicted from earlier years only. <a href="https://github.com/TeranUpchurch/BaseballTrends/blob/main/docs/lab.md">Method ↗</a></p>
           </figure>
           <figure class="shot">
             <img src="img/baseball-market.webp" width="704" height="440" loading="lazy" decoding="async" alt="Baseball Trends free-agent market: filters for team, market and role, a ranked list of free agents with fit scores, and a player card for Kyle Farmer with an 85.3 fit to the Atlanta Braves">
@@ -455,7 +459,7 @@
       addEventListener('afterprint', function () { closed.forEach(function (d) { d.open = false; }); });
     })();
   </script>
-  <script type="module" src="main.js?v=c0df5650"></script>
+  <script type="module" src="main.js?v=45ed7c75"></script>
   <script type="module" src="glide.js?v=20f8c84e"></script>
 </body>
 </html>

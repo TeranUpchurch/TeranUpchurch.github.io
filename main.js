@@ -321,7 +321,7 @@ const dotsVertex = /* glsl */ `
     }
 
     float glint = step(1.5, part) * step(part, 4.5) * smoothstep(0.16, 0.0, abs(home.x - uGlint));
-    b += glint * 0.6;
+    b += glint * 0.6 * mix(1.0, b, flowW); // on the airflow it follows the fade, so the faded ends stay dark
     float band = lp.y - lp.x * 0.5 - uShine;
     float shine = exp(-band * band * 7.0 / (uScale * uScale)); // a narrow sheen, in proportion to the shape
     b *= 1.0 + shine * 0.55; // brightens each dot in proportion, so dense parts don't flash white
