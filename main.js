@@ -1,5 +1,5 @@
-import { makeGalaxy } from './galaxy.js';
-import { N, MARK_PA, buildMark, buildGlucose, buildMagnus, buildTrefoil, buildAtom, buildRain, buildGWaves } from './shapes.js';
+import { makeGalaxy } from './galaxy.js?v=6282d3e5';
+import { N, MARK_PA, buildMark, buildGlucose, buildMagnus, buildTrefoil, buildAtom, buildRain, buildGWaves } from './shapes.js?v=f4b331b5';
 
 // three.js is loaded only when the dots are shown, so Plain view never downloads it.
 let THREE;
@@ -1154,8 +1154,12 @@ function start(shapes) {
   // Adaptive quality: if a device can't keep up (average frame over ~2 s slower than 36 fps),
   // first drop to 1x pixel ratio, then draw 60% of the dots a little larger. The look holds.
   let level = 0, winStart = 0, winFrames = 0, winTime = 0;
-  const sizes = () => { U.uSize.value = 30 * pr * (level >= 2 ? 1.22 : 1); LU.uSize.value = 240 * pr; DU.uSize.value = 22 * pr; galaxy.pixelRatio(pr); };
+  // On tall monitors the shapes are drawn larger, so their dots grow a little too and the shapes stay as solid.
+  const bigK = () => Math.pow(Math.max(1, innerHeight / 1100), 0.8);
+  const sizes = () => { U.uSize.value = 30 * pr * bigK() * (level >= 2 ? 1.22 : 1); LU.uSize.value = 240 * pr; DU.uSize.value = 22 * pr; galaxy.pixelRatio(pr); };
   let pr = dpr;
+  sizes();
+  addEventListener('resize', sizes);
   function adapt(raw, now) {
     if (level >= 2 || raw > 0.25 || U.uAssemble.value < 1) { winStart = now; winFrames = 0; winTime = 0; return; }
     winFrames++; winTime += raw;
