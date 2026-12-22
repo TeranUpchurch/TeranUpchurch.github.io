@@ -19,8 +19,6 @@ Each section is reached in its own way (`travel` in the dots' vertex shader): ev
 comes out as an atom; loose atoms join into glucose; a gust carries the dots off and the ball flies in; the dots are wound
 into one thread that ties itself into the knot; two spiral arms spread into gravitational waves; the sheet falls as code.
 
-`_tools/fig5-candidates.js` holds fifteen drafts that could replace the neutron stars; the site does not load it.
-
 The pitch names use 2026 average movement for eight pitch types from Baseball Savant's pitch movement leaderboard, weighted
 by pitches thrown (`PITCHES` in `main.js`), and compare movement only, not speed.
 
