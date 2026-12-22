@@ -1,6 +1,6 @@
 import { makeGalaxy } from './galaxy.js?v=e76619fc';
-import { makeJourney } from './journey.js?v=aef226c8';
-import { N, MARK_PA, buildMark, buildGlucose, buildMagnus, buildTrefoil, buildAtom, buildRain, buildGWaves } from './shapes.js?v=0fa5a56c';
+import { makeJourney } from './journey.js?v=10a1e46a';
+import { N, MARK_PA, buildMark, buildGlucose, buildMagnus, buildTrefoil, buildAtom, buildRain, buildGWaves } from './shapes.js?v=d9712e5c';
 
 // three.js is loaded only when the dots are shown, so Plain view never downloads it.
 let THREE;
@@ -125,6 +125,13 @@ const dotsVertex = /* glsl */ `
   uniform vec3 uMaj;  // explore mode tilts the black hole about its disk's long axis, with the galaxy
   attribute vec3 aFromN, aTo, aToN, aFromM, aToM;
   attribute vec4 aFromI, aToI;
+  // Play (see the tricks below): how far each dot is toward its other place, a plucked atom, the visitor's own turn,
+  // the pointer (xy, strength) and a ripple (xy, radius, strength).
+  uniform float uAltK, uGwA, uNoSpin;
+  uniform vec3 uPlC, uPl, uPtr;
+  uniform vec4 uRip;
+  uniform mat3 uGrab;
+  attribute vec3 aAlt;
   attribute float aRand, aOrder;
   varying float vB, vA, vShine, vGlint, vLens;
   ${EASE}
@@ -147,6 +154,7 @@ const dotsVertex = /* glsl */ `
     float phi = atan(dot(q, e2), dot(q, e1));
     float env = smoothstep(0.2, 0.55, r) * sqrt(0.55 / max(r, 0.55)) * (1.0 - smoothstep(0.95, uGwR, r));
     float h = cos(2.0 * phi + 2.0 * 4.9 * r) * env;      // crest where phi = -4.9 r: trailing arms
+    h *= uGwA;
     return vec2(well + 0.055 * h, h);
   }
   vec3 moveP(vec3 p, vec3 m, vec4 sp, vec3 sc) {
@@ -178,7 +186,10 @@ const dotsVertex = /* glsl */ `
     float w = clamp((uMorph - order * 0.52) / 0.48, 0.0, 1.0);
     float em = smoothstep(0.42, 0.96, w);
     float onRib = smoothstep(0.0, 0.34, w) * (1.0 - smoothstep(0.66, 1.0, w));
-    vec3 pF = moveP(position, aFromM, uSpinF, uSpinFC), pT = moveP(aTo, aToM, uSpinT, uSpinTC);
+    vec3 pF = moveP(position, aFromM, uSpinF, uSpinFC), toP = mix(aTo, aAlt, uAltK);
+    vec3 pd = toP - uPlC;
+    toP += uPl * exp(-dot(pd, pd) / 0.055);
+    vec3 pT = moveP(toP, aToM, uSpinT, uSpinTC);
     vec3 n = normalize(mix(moveN(aFromN, aFromM, uSpinF), moveN(aToN, aToM, uSpinT), em) + vec3(0.0, 0.0, 1e-4));
     vec3 local = mix(pF, pT, smoothstep(0.3, 0.7, w));
     if (onRib > 0.0) {
@@ -208,7 +219,7 @@ const dotsVertex = /* glsl */ `
     }
 
     // Turn toward the light, breathe along the normal, then move into place.
-    mat3 R = rotY(uHead.x) * rotX(uHead.y);
+    mat3 R = uGrab * rotY(uHead.x) * rotX(uHead.y);
     vec3 lp = R * (local * uScale);
     n = normalize(R * n);
     // Explore mode: the disk tilts with the galaxy. The lensed images (kinds 5, 6) always face us, as images do.
@@ -216,6 +227,10 @@ const dotsVertex = /* glsl */ `
     if (uTiltM != 0.0 && !lensDot) { lp = rotA(lp, uMaj, uTiltM); n = rotA(n, uMaj, uTiltM); }
     lp += n * sin(uTime * 1.4 + aRand * 60.0) * 0.006;
     vec3 home = lp + uShift;
+    // Dots part a little around the pointer, like water, and a click sends one ring outward.
+    float ripple = 0.0;
+    if (uPtr.z > 0.001) { vec2 d = home.xy - uPtr.xy; float r = length(d) + 1e-4; home.xy += d / r * uPtr.z * 0.05 * smoothstep(0.0, 0.1, r) * exp(-r * r / 0.05); }
+    if (uRip.w > 0.001) { vec2 d = home.xy - uRip.xy; float r = length(d) + 1e-4, q = (r - uRip.z) / 0.13; ripple = uRip.w * exp(-q * q); home.xy += d / r * ripple * 0.06; }
 
     // Entrance: leave the loader ring in the order it filled, arc forward, land.
     float e = easeIO(clamp((uAssemble - aRand * 0.45) / 0.55, 0.0, 1.0));
@@ -268,6 +283,8 @@ const dotsVertex = /* glsl */ `
       float g = fract((mot.y - uAnim * uFlow) / 0.55);
       b *= mix(1.0, 1.05 + 1.9 * pow(g, 6.0), arrowW);
     }
+    // With no spin there is no arrow and no lift (the ball's trick).
+    if (uNoSpin > 0.0 && (arrowW > 0.5 || (isLens > 0.5 && mot.x < 0.5))) b *= 1.0 - uNoSpin;
     // Spacetime sheet: wave crests catch the light, the sheet dissolves softly at its edge, and dips glow faintly.
     float gwW = (aFromM.x > 6.5 && aFromM.x < 7.5 ? 1.0 - em : 0.0) + (aToM.x > 6.5 && aToM.x < 7.5 ? em : 0.0);
     if (gwW > 0.0) {
@@ -326,7 +343,7 @@ const dotsVertex = /* glsl */ `
 
     // The part under the cursor lights up.
     float hi = uHi > 0.5 && abs(mot.z - uHi) < 0.5 && em > 0.99 ? 1.0 : 0.0;
-    b *= 1.0 + hi * 1.3;
+    b *= 1.0 + hi * 1.3 + ripple * 1.1;
 
     // Code rain (part 7.x): each column's light falls at its own speed; glyphs glow as it passes.
     float rF = (aFromI.z > 6.9 ? 1.0 - em : 0.0) + (aToI.z > 6.9 ? em : 0.0);
@@ -439,7 +456,7 @@ function start(shapes) {
   // One set of GPU buffers per shape. Changing shapes only points the geometry at another set.
   const sets = shapes.map((sh) => ({
     P: new THREE.BufferAttribute(sh.pos, 3), N: new THREE.BufferAttribute(sh.nrm, 3),
-    I: new THREE.BufferAttribute(sh.info, 4), M: new THREE.BufferAttribute(sh.mot, 3),
+    I: new THREE.BufferAttribute(sh.info, 4), M: new THREE.BufferAttribute(sh.mot, 3), X: new THREE.BufferAttribute(sh.alt, 3),
   }));
   // The order the dots leave a shape in: from its top left, evenly spaced, so the stream has no clumps.
   for (const set of sets) {
@@ -452,13 +469,14 @@ function start(shapes) {
   const usePair = (f, t) => {
     const F = sets[f], T = sets[t];
     geo.setAttribute('position', F.P); geo.setAttribute('aFromN', F.N); geo.setAttribute('aFromI', F.I); geo.setAttribute('aFromM', F.M); geo.setAttribute('aOrder', F.O);
-    geo.setAttribute('aTo', T.P); geo.setAttribute('aToN', T.N); geo.setAttribute('aToI', T.I); geo.setAttribute('aToM', T.M);
+    geo.setAttribute('aTo', T.P); geo.setAttribute('aToN', T.N); geo.setAttribute('aToI', T.I); geo.setAttribute('aToM', T.M); geo.setAttribute('aAlt', T.X);
   };
   usePair(SCENES[activeScene].shape, SCENES[activeScene].shape);
   geo.setAttribute('aRand', new THREE.BufferAttribute(rand, 1));
 
   const U = {
-    uAnim: { value: 0 }, uTime: { value: 0 }, uAssemble: { value: reduce ? 1 : 0 }, uMorph: { value: 1 },
+    uAnim: { value: 0 }, uTime: { value: 0 }, uAssemble: { value: reduce ? 1 : 0 }, uMorph: { value: 1 }, uAltK: { value: 0 }, uGwA: { value: 1 }, uNoSpin: { value: 0 }, uPlC: { value: new THREE.Vector3() }, uPl: { value: new THREE.Vector3() },
+    uPtr: { value: new THREE.Vector3() }, uRip: { value: new THREE.Vector4() }, uGrab: { value: new THREE.Matrix3() },
     uSize: { value: 30 * dpr }, uGlint: { value: -9 }, uShine: { value: 99 },
     uHead: { value: new THREE.Vector2() }, uLight: { value: new THREE.Vector3(-1.4, 1.2, 1.6) },
     uShift: { value: new THREE.Vector3() }, uScale: { value: 1 }, uDim: { value: 1 },
@@ -675,6 +693,7 @@ function start(shapes) {
     rotM(RS, sp.x, sp.y, sp.z, tm * sp.w);
     for (let o = 0; o < 3; o++) { const u = U['uOrb' + o]; if (u) rotM(RO[o], u.value.x, u.value.y, u.value.z, tm * u.value.w); }
     const hx = U.uHead.value.x, hy = U.uHead.value.y, cX = Math.cos(hy), sX = Math.sin(hy), cY = Math.cos(hx), sY = Math.sin(hx);
+    const GR = U.uGrab.value.elements; // column-major
     VP.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     const e = VP.elements, W = innerWidth, H = VH, scx = sc.x, scy = sc.y, scz = sc.z;
     for (let k = 0; k < sampN; k++) {
@@ -686,7 +705,7 @@ function start(shapes) {
       x *= S; y *= S; z *= S;
       const y1 = cX * y - sX * z, z1 = sX * y + cX * z;
       const x2 = cY * x + sY * z1, z2 = -sY * x + cY * z1;
-      const wx = x2 + sh.x, wy = y1 + sh.y, wz = z2 + sh.z;
+      const wx = GR[0] * x2 + GR[3] * y1 + GR[6] * z2 + sh.x, wy = GR[1] * x2 + GR[4] * y1 + GR[7] * z2 + sh.y, wz = GR[2] * x2 + GR[5] * y1 + GR[8] * z2 + sh.z;
       const iw = 1 / (e[3] * wx + e[7] * wy + e[11] * wz + e[15]);
       sampXYZ[k * 3] = (((e[0] * wx + e[4] * wy + e[8] * wz + e[12]) * iw + 1) / 2) * W;
       sampXYZ[k * 3 + 1] = ((1 - (e[1] * wx + e[5] * wy + e[9] * wz + e[13]) * iw) / 2) * H;
@@ -1091,6 +1110,11 @@ function start(shapes) {
     capLow.set(activeScene, r);
     return r;
   }
+  function buildCap(i) {
+    figCap.textContent = caps[i] || '';
+    if (TRY[i] && !used.has(i) && !reduce) { const b = document.createElement('b'); b.textContent = TRY[i]; figCap.appendChild(b); }
+    capH = 0;
+  }
   function buildFigs(i) {
     figScene = i;
     figSvg.innerHTML = ''; figTags.innerHTML = '';
@@ -1104,7 +1128,7 @@ function start(shapes) {
       figTags.appendChild(tag);
       return { re: new RegExp(re), ang: (ang * Math.PI) / 180, line, dot, tag, ex: null, ey: null, w: 0 };
     });
-    figCap.textContent = caps[i] || '';
+    buildCap(i);
     capH = 0;
   }
   function stepFigs(dt) {
@@ -1189,6 +1213,159 @@ function start(shapes) {
     if (figCap.style.transform !== capTf) figCap.style.transform = capTf;
   }
 
+  // ---------- play: turn a shape, ripple its dots, and one trick each ----------
+  // Every trick shows something true about the shape. They run only when asked, on a finished shape.
+  const RPM = 2300; // about what a big-league four-seam fastball spins at
+  const TRY = touchFirst
+    ? { 1: 'Swipe it sideways to turn · tap to excite an electron', 2: 'Swipe it sideways to turn · tap an atom to pluck it', 3: 'Swipe it sideways to change the spin', 4: 'Swipe it sideways to turn · hold to pull it tight', 5: 'Swipe it sideways to turn · tap to merge the stars' }
+    : { 1: 'Drag to turn it · click to excite an electron', 2: 'Drag to turn it · click an atom to pluck it', 3: 'Drag sideways to change the spin', 4: 'Drag to turn it · hold to pull it tight', 5: 'Drag to turn it · click to merge the stars' };
+  const used = new Set();
+  const play = {
+    down: null, turn: new THREE.Quaternion(), vx: 0, vy: 0, last: -1e9, // the visitor's own turn, and its coasting speed
+    k: 0, goal: 0, until: 0, spin: 1, spinGoal: 1, merge: -1, burst: 0, jump: -1,
+    pl: 0, plV: 0, plDir: new THREE.Vector3(), rip: -1, ptr: 0, note: '', noteUntil: 0,
+  };
+  const phase = shapes.map(() => 0); // how far each shape has turned, so its speed can change without a jump
+  const say = (text, ms = 3600) => { play.note = text; play.noteUntil = performance.now() + ms; };
+  const markUsed = () => { if (!used.has(activeScene)) { used.add(activeScene); buildCap(activeScene); } };
+  const playable = () => ready && !reduce && !isPlain() && !ex.active && trip.whole && activeScene >= 1 && activeScene <= 5;
+  const world = (x, y) => [((x / innerWidth) * 2 - 1) * halfW, -((y / VH) * 2 - 1) * halfH];
+  const onShape = (e) => {
+    if (!playable() || !e.target.matches || !e.target.matches('.panel, .scene, .page, .stage, canvas, body, html')) return false;
+    const [x, y] = world(e.clientX, e.clientY);
+    return Math.hypot(x - U.uShift.value.x, y - U.uShift.value.y) < 1.45 * U.uScale.value;
+  };
+  const ripple = (x, y, amp = 1) => { const w = world(x, y); U.uRip.value.set(w[0], w[1], 0, amp); play.rip = 0; };
+  const qd = new THREE.Quaternion(), qe = new THREE.Euler(), qm = new THREE.Matrix4(), q1 = new THREE.Quaternion();
+  const turnShape = (dx, dy) => { qe.set(dy, dx, 0); play.turn.premultiply(qd.setFromEuler(qe)); };
+  function trick(x, y) {
+    ripple(x, y);
+    markUsed();
+    const now = performance.now();
+    if (activeScene === 1 && play.jump < 0) { play.jump = 0; say('The electron takes in energy and jumps to a higher orbit'); }
+    if (activeScene === 2) {
+      // the nearest part of the molecule under the click, in the shape's own resting coordinates
+      let best = null, bd = 60 ** 2;
+      px = x; py = y; sampAt = -1;
+      eachSample((g, G, sx, sy, z, pts, i) => { const d = (sx - x) ** 2 + (sy - y) ** 2; if (d < bd) { bd = d; best = [G.pts[i], G.pts[i + 1], G.pts[i + 2]]; } });
+      if (best) {
+        U.uPlC.value.fromArray(best);
+        play.plDir.fromArray(best).setLength(1);
+        play.plV = 3.4; say('Chemical bonds act like springs: stretched, they pull back');
+      }
+    }
+    if (activeScene === 3) { play.spinGoal = play.spinGoal > 0.1 ? 0 : 1; play.last = now; }
+    if (activeScene === 4) { play.goal = 1; play.until = now + 1100; say('Pulled tight, it still will not come undone'); }
+    if (activeScene === 5 && play.merge < 0) { play.merge = 0; say('They spiral in, faster and faster'); }
+  }
+  addEventListener('pointerdown', (e) => {
+    if (!e.isPrimary || e.button > 0 || !onShape(e)) return;
+    play.down = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), moved: false, touch: e.pointerType !== 'mouse', id: e.pointerId };
+    if (e.pointerType === 'mouse') document.documentElement.classList.add('grabbing');
+  }, { passive: true });
+  addEventListener('pointermove', (e) => {
+    const d = play.down;
+    if (!d || e.pointerId !== d.id) { if (e.pointerType === 'mouse' && !d) document.documentElement.classList.toggle('can-grab', onShape(e)); return; }
+    const dx = e.clientX - d.x, dy = e.clientY - d.y;
+    if (!d.moved) {
+      const ax = Math.abs(e.clientX - d.x0), ay = Math.abs(e.clientY - d.y0);
+      if (d.touch ? !(ax > 12 && ax > 1.6 * ay) : ax + ay < 5) return; // a finger must go clearly sideways
+      d.moved = true; markUsed();
+    }
+    d.x = e.clientX; d.y = e.clientY; play.last = performance.now();
+    if (activeScene === 3) play.spinGoal = Math.min(1.3, Math.max(0, play.spinGoal + dx / 240));
+    else { const g = 0.0075; turnShape(dx * g, d.touch ? 0 : dy * g); play.vx = dx * g * 60; play.vy = d.touch ? 0 : dy * g * 60; }
+  }, { passive: true });
+  const letGo = (e) => {
+    const d = play.down;
+    if (!d || (e && e.pointerId !== d.id)) return;
+    play.down = null;
+    document.documentElement.classList.remove('grabbing');
+    if (performance.now() - play.last > 90) play.vx = play.vy = 0;
+    if (e && e.type === 'pointerup' && !d.moved && performance.now() - d.t < 400) trick(e.clientX, e.clientY);
+  };
+  addEventListener('pointerup', letGo, { passive: true });
+  addEventListener('pointercancel', letGo, { passive: true });
+  // The evidence beside a shape can light a part of it (play.js).
+  let lit = 0;
+  addEventListener('shapelight', (e) => {
+    const { re, n = 0 } = e.detail || {};
+    lit = 0;
+    if (!re || !playable()) return;
+    const ids = target.groups.map((g, i) => (g && new RegExp(re).test(g.label) ? i : 0)).filter(Boolean);
+    lit = ids[n % ids.length] || 0;
+  });
+  function stepPlay(dt, now) {
+    const d = play.down, whole = trip.whole && !ex.active;
+    if (!whole && d) letGo();
+    // turn: follows the hand, coasts, then eases back to its best angle
+    if (!d) {
+      if (Math.abs(play.vx) + Math.abs(play.vy) > 0.002) { turnShape(play.vx * dt, play.vy * dt); const f = Math.exp(-dt * 2.4); play.vx *= f; play.vy *= f; }
+      const wait = whole ? 1400 : 0;
+      if (now - play.last > wait) { play.turn.slerp(q1, ease(dt, whole ? 1.5 : 7)); if (!whole) play.vx = play.vy = 0; }
+    }
+    U.uGrab.value.setFromMatrix4(qm.makeRotationFromQuaternion(play.turn));
+    // knot: held
+    if (d && !d.moved && activeScene === 4 && now - d.t > 180) { play.goal = 1; play.until = now + 250; markUsed(); say('Pulled tight, it still will not come undone', 2600); }
+    let k = 0, rate = 1;
+    if (activeScene === 4) { if (now > play.until) play.goal = 0; k = play.goal; }
+    // atom: up, a pause, then down with a flash of light
+    if (play.jump >= 0) {
+      play.jump += dt;
+      if (play.jump < 1.7) k = 1;
+      else { if (play.jump - dt < 1.7) { const c = U.uShift.value; U.uRip.value.set(c.x, c.y, 0, 1.5); play.rip = 0; say('It drops back and gives the energy off as light'); } if (play.jump > 2.6) play.jump = -1; }
+    }
+    // neutron stars: spiral in, merge, one strong burst of waves, then start over
+    play.burst *= Math.exp(-dt * 0.9);
+    if (play.merge >= 0) {
+      const m0 = play.merge; play.merge += dt;
+      const m = play.merge;
+      if (m < 3) { k = (m / 3) ** 3; rate = 1 + 9 * k; }
+      else if (m < 5.4) { k = 1; rate = 5; if (m0 < 3) { play.burst = 2.6; const c = U.uShift.value; U.uRip.value.set(c.x, c.y, 0, 1.8); play.rip = 0; say('Merged, with a final burst of gravitational waves'); } }
+      else if (m < 6.8) { k = 1 - smooth(5.4, 6.8, m); rate = 1 + 3 * k; }
+      else play.merge = -1;
+    }
+    // baseball: the spin decides how the air bends
+    if (activeScene === 3) {
+      if (!d && now - play.last > 4200) play.spinGoal = 1;
+      play.spin += (play.spinGoal - play.spin) * ease(dt, 6);
+      if (Math.abs(play.spin - 1) > 0.03 || Math.abs(play.spinGoal - 1) > 0.03) {
+        const v = play.spin;
+        say(v < 0.06 ? 'No spin: the air splits evenly, so there is no lift' : `Backspin ${(Math.round((v * RPM) / 50) * 50).toLocaleString('en-US')} rpm · ${v < 0.93 ? 'less lift' : v > 1.07 ? 'more lift' : 'a typical fastball'}`, 900);
+      }
+    } else { play.spin += (1 - play.spin) * ease(dt, 6); play.spinGoal = 1; }
+    if (!whole) { k = 0; play.jump = play.merge = -1; play.goal = 0; play.burst *= 0.9; play.noteUntil = Math.min(play.noteUntil, now); }
+    const direct = activeScene === 5 && play.merge >= 0;
+    play.k = direct ? k : play.k + (k - play.k) * ease(dt, whole ? 7 : 12);
+    U.uAltK.value = shapeNow === SCENES[3].shape ? 1 - play.spin : play.k;
+    U.uNoSpin.value = shapeNow === SCENES[3].shape ? smooth(0.25, 0.9, 1 - play.spin) : 0;
+    if (Math.abs(U.uAltK.value) > 0.05 || play.merge >= 0) armsHideUntil = now + 500; // the labels wait until the shape is back
+    if (gwShape) { const g = gwShape.gw.star, f = shapeNow === SCENES[5].shape ? 1 - 0.86 * play.k : 1; U.uGwS.value.set(g[0] * f, g[1] * f, g[2] * f); U.uGwA.value = 1 + play.burst; }
+    // a plucked bond: a damped spring
+    if (play.pl || play.plV) {
+      const h = dt / 4;
+      for (let i = 0; i < 4; i++) { play.plV += (-190 * play.pl - 5 * play.plV) * h; play.pl += play.plV * h; }
+      if (Math.abs(play.pl) < 0.0008 && Math.abs(play.plV) < 0.01) play.pl = play.plV = 0;
+      U.uPl.value.copy(play.plDir).multiplyScalar(whole ? play.pl : 0);
+    }
+    if (play.rip >= 0) { play.rip += dt; const R = U.uRip.value; R.z = play.rip * 1.9; R.w *= Math.exp(-dt * 1.9); if (R.w < 0.02) { R.w = 0; play.rip = -1; } }
+    // the pointer parts the dots
+    const [wx, wy] = world(px, py), on = whole && activeScene > 0 && mode === 'mouse' && !overUI && !d ? 1 : 0;
+    play.ptr += (on - play.ptr) * ease(dt, 5);
+    const f = ease(dt, 14), P = U.uPtr.value;
+    P.x += (wx - P.x) * f; P.y += (wy - P.y) * f; P.z = play.ptr;
+    // each shape turns at its own (possibly changing) speed
+    if (!reduce) {
+      const an = Math.max(U.uAnim.value, 1e-3), ds = dt * ANIM_SPEED;
+      for (const i of new Set([trip.at.a, trip.at.b])) {
+        const s = SCENES[i].shape, sh = shapes[s];
+        if (sh.spin) phase[s] += sh.spin.omega * ds * (i === 5 ? rate : i === 3 ? play.spin : 1);
+      }
+      const wOf = (i) => { const sh = shapes[SCENES[i].shape]; return sh.spin ? (phase[SCENES[i].shape] || sh.spin.omega * 1e-3) / an : 0; };
+      U.uSpinF.value.w = wOf(trip.at.a); U.uSpinT.value.w = wOf(trip.at.b);
+    }
+  }
+
   // ---------- how big things are, and how far along the page is ----------
   // Metres across, and how that is said once the shape is whole. Between shapes the number runs from one to the next.
   const SIZES = [
@@ -1209,12 +1386,15 @@ function start(shapes) {
   function stepScale() {
     const { a, b, p } = trip.at, A = SIZES[a], B = SIZES[b];
     let text = '', op = 0;
+    const note = performance.now() < play.noteUntil;
     if (trip.whole) { text = (A && A.say) || ''; op = text && figOn > 0.02 ? Math.min(1, figOn * 1.5) : 0; }
     else if (A && B && !narrow) {
       const q = smooth(0.12, 0.88, p), near = p < 0.5 ? A : B;
       text = A.m && B.m ? sayMetres(Math.exp(Math.log(A.m) + (Math.log(B.m) - Math.log(A.m)) * q)) : near.m ? sayMetres(near.m) : near.say;
       op = smooth(0.05, 0.2, p) * (A.m && B.m ? 1 : Math.min(1, Math.abs(p - 0.5) * 6)) * (1 - 0.45 * smooth(0.9, 1, p));
     }
+    if (note && trip.whole) { text = play.note; op = 1; }
+    scaleEl.classList.toggle('note', note && trip.whole);
     if (ex.active) op = 0;
     if (text !== scText) { scText = text; if (text) scaleEl.textContent = text; }
     const o = op.toFixed(2);
@@ -1328,7 +1508,12 @@ function start(shapes) {
       const up = introP * introH * ((2 * halfH) / VH), room = b.y - a.y;
       L = { x: a.x + (b.x - a.x) * q, y: a.y + (room > 0 ? Math.min(up, room) : room * q), s: a.s + (b.s - a.s) * q };
     }
-    const k = reduce ? 1 : ease(dt, scrub ? 30 : trip.whole ? 2.5 : 9);
+    // Phones: the thread runs through the gap between two sections, and rides up with the next one.
+    if (narrow && !land && !trip.whole && !ex.active && sceneBoxes[trip.at.b]) {
+      const top = Math.min(0.62, Math.max(0, sceneBoxes[trip.at.b].top / VH));
+      L.y -= top * 2 * halfH * smooth(0, 0.35, trip.at.p);
+    }
+    const k = reduce ? 1 : ease(dt, scrub ? 30 : trip.whole ? (narrow ? 12 : 2.5) : narrow ? 24 : 9);
     U.uShift.value.x += (L.x - U.uShift.value.x) * k;
     U.uShift.value.y += (L.y - U.uShift.value.y) * k;
     U.uScale.value += (L.s - U.uScale.value) * k;
@@ -1378,12 +1563,14 @@ function start(shapes) {
       head.y += (hy - head.y) * ease(dt, hr);
     }
     U.uHead.value.set(head.x, -head.y);
+    stepPlay(dt, now);
 
     // Hover label: a mouse over the shape, or a recent tap; only once the shape has fully formed.
-    const probing = ready && trip.whole && !overUI && SCENES[activeScene].shape !== 5 && (mode === 'mouse' || (mode === 'touch' && now - touchAt < 2600));
-    let hit = probing ? pick() : 0, land = null;
-    if (probing && !hit && activeScene === 0 && galaxy.on > 0.5) land = galaxy.pick(px, py, narrow ? 22 : 14);
-    showProbe(hit, land);
+    const probing = ready && !play.down && Math.abs(U.uAltK.value) < 0.05 && play.merge < 0 && trip.whole && !overUI && SCENES[activeScene].shape !== 5 && (mode === 'mouse' || (mode === 'touch' && now - touchAt < 2600));
+    let hit = probing ? pick() : 0, sight = null;
+    if (probing && !hit && activeScene === 0 && galaxy.on > 0.5) sight = galaxy.pick(px, py, narrow ? 22 : 14);
+    showProbe(hit, sight);
+    if (!hit && lit && trip.whole) U.uHi.value = lit;
     // "You are here" follows the Sun round the galaxy.
     const sunXY = ready && galaxy.disk > 0.3 ? galaxy.sunAt() : null;
     let hereOn = !!sunXY;

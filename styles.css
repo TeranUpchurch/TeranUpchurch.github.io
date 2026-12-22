@@ -1256,8 +1256,8 @@ html.exploring, html.exploring body { overflow: hidden; overscroll-behavior: non
 @media (prefers-reduced-motion: no-preference) {
   .js .page:not([data-mode="plain"]) .scene:not(.intro) { margin-top: 34vh; margin-top: 34svh; }
 }
-@media (max-width: 900px) and (prefers-reduced-motion: no-preference) {
-  .js .page:not([data-mode="plain"]) .scene:not(.intro) { margin-top: 14vh; margin-top: 14svh; }
+@media (max-width: 900px) {
+  .js .page:not([data-mode="plain"]) .scene:not(.intro) { margin-top: 0; } /* phones already leave this room above each section */
 }
 @media print { .js .page .scene:not(.intro) { margin-top: 0 !important; } }
 
@@ -1316,3 +1316,24 @@ html.exploring, html.exploring body { overflow: hidden; overscroll-behavior: non
 @keyframes title-sweep { from { --sweep: 0%; } to { --sweep: 130%; } }
 @keyframes after-title { from { transform: translateY(calc((var(--big) - 1) * var(--title-h, 0px))); } to { transform: none; } }
 @media print { .panel h2 { animation: none !important; mask-image: none !important; -webkit-mask-image: none !important; } .panel h2 ~ * { animation: none !important; transform: none !important; } }
+
+/* Playing with the shapes */
+.can-grab, .can-grab .scene, .can-grab .panel { cursor: grab; }
+.grabbing, .grabbing * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
+@media (hover: none) { .js .page:not([data-mode="plain"]) .scene:not(.intro) { touch-action: pan-y pinch-zoom; } }
+.scale.note { color: var(--color-paper); }
+@media (max-width: 420px) { .scale { font-size: 10px; letter-spacing: 0; } }
+.fig-cap b { display: block; margin-top: 7px; font-weight: 400; color: var(--color-tech); }
+/* Evidence that answers when pointed at */
+.play-row { cursor: default; border-radius: 6px; transition: background-color 0.25s, box-shadow 0.25s; }
+.play-row:hover, .play-row:focus-visible, .play-row.on { background-color: color-mix(in srgb, var(--color-tech) 11%, transparent); box-shadow: 0 0 0 5px color-mix(in srgb, var(--color-tech) 11%, transparent); }
+.play-row:focus-visible { outline: 1px solid var(--color-tech); outline-offset: 5px; }
+.pin { transition: scale 0.3s var(--ease-out), background-color 0.3s; }
+.pin.on { scale: 1.45; background-color: var(--color-paper); }
+.yrs li { transition: opacity 0.25s; }
+.yrs:has(li:hover) li:not(:hover), .yrs:has(li:focus-visible) li:not(:focus-visible) { opacity: 0.45; }
+.yr-key { position: relative; }
+.yr-key .say { position: absolute; inset: 0; opacity: 0; color: var(--color-paper); transition: opacity 0.2s; white-space: nowrap; }
+.yr-key .say::before { display: none; }
+.yr-key.saying > :not(.say) { opacity: 0; }
+.yr-key.saying .say { opacity: 1; }

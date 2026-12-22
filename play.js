@@ -46,3 +46,35 @@ if (!reduce && 'IntersectionObserver' in window) {
   addEventListener('resize', measure);
   if (document.fonts) document.fonts.ready.then(measure);
 }
+
+// ---------- evidence that answers when pointed at (mouse, tap or keyboard) ----------
+{
+  const light = (detail) => dispatchEvent(new CustomEvent('shapelight', { detail }));
+  const wire = (el, on, off) => {
+    el.tabIndex = 0;
+    el.addEventListener('pointerenter', on); el.addEventListener('focus', on);
+    el.addEventListener('pointerleave', off); el.addEventListener('blur', off);
+  };
+  // SLAC: each before/after row lights an electron.
+  document.querySelectorAll('#slac .ba-row').forEach((row, i) => { row.classList.add('play-row'); wire(row, () => light({ re: i < 3 ? '^Electron$' : '^Proton', n: i }), () => light({})); });
+  // Math: each highlight lights part of the knot.
+  document.querySelectorAll('#proofs .highlights li').forEach((li, i) => { li.classList.add('play-row'); wire(li, () => light({ re: ['^Crossing', '^Trefoil', '^A chiral', '^Crossing'][i] }), () => light({})); });
+  // Nutrition: a step and its pin on the screenshot light together.
+  const pins = document.querySelectorAll('#nutrition .pin');
+  document.querySelectorAll('#nutrition .tour-list li').forEach((li, i) => {
+    li.classList.add('play-row');
+    wire(li, () => pins[i] && pins[i].classList.add('on'), () => pins[i] && pins[i].classList.remove('on'));
+    if (pins[i]) { pins[i].addEventListener('pointerenter', () => { li.classList.add('on'); pins[i].classList.add('on'); }); pins[i].addEventListener('pointerleave', () => { li.classList.remove('on'); pins[i].classList.remove('on'); }); }
+  });
+  // Baseball: a year says what happened, in the chart key's place.
+  const key = document.querySelector('#baseball .yr-key');
+  if (key) {
+    const say = document.createElement('span');
+    say.className = 'say';
+    key.appendChild(say);
+    document.querySelectorAll('#baseball .yrs li').forEach((li) => {
+      const year = li.querySelector('.yr-y').firstChild.data.trim(), chance = li.querySelector('.sr').textContent.replace(/\D/g, ''), n = li.querySelector('.yr-n').textContent.trim();
+      wire(li, () => { say.textContent = `${year}: ${n} of 100 picks traded, ${chance} by chance`; key.classList.add('saying'); }, () => key.classList.remove('saying'));
+    });
+  }
+}

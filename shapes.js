@@ -49,6 +49,7 @@ class Cloud {
     this.n = 0;
     this.pos = new Float32Array(n * 3);
     this.nrm = new Float32Array(n * 3);
+    this.alt = new Float32Array(n * 3); // where each dot goes when the visitor plays with the shape (its trick)
     this.info = new Float32Array(n * 4);
     // Per dot: motion kind, motion parameter, hover group (see main.js).
     // Kinds: 0 still, 1 spins with the shape, 2 electron k = param, 3 airflow (param = travel time), 4 spins + light along param.
@@ -69,6 +70,7 @@ class Cloud {
     this.pos[i * 3] = x;
     this.pos[i * 3 + 1] = y;
     this.pos[i * 3 + 2] = z;
+    this.alt[i * 3] = x; this.alt[i * 3 + 1] = y; this.alt[i * 3 + 2] = z;
     this.nrm[i * 3] = nx / l;
     this.nrm[i * 3 + 1] = ny / l;
     this.nrm[i * 3 + 2] = nz / l;
@@ -77,9 +79,18 @@ class Cloud {
     this.info[i * 4 + 2] = part;
     this.mot[i * 3] = this.mk; this.mot[i * 3 + 1] = this.mp; this.mot[i * 3 + 2] = this.mg;
   }
+  // The dot just added moves by this much in the shape's trick.
+  shift(dx, dy, dz) {
+    const i = (this.n - 1) * 3;
+    this.alt[i] = this.pos[i] + dx; this.alt[i + 1] = this.pos[i + 1] + dy; this.alt[i + 2] = this.pos[i + 2] + dz;
+  }
+  // Every dot from index `from` on moves by a function of its place.
+  shiftFrom(from, f) {
+    for (let i = from; i < this.n; i++) { const d = f(this.pos[i * 3], this.pos[i * 3 + 1], this.pos[i * 3 + 2]); for (let c = 0; c < 3; c++) this.alt[i * 3 + c] = this.pos[i * 3 + c] + d[c]; }
+  }
   transform(m) {
     this.groups.forEach((g) => { if (g && g.extra) g.extra = g.extra.map((p) => applyM(m, p)); });
-    for (const arr of [this.pos, this.nrm]) {
+    for (const arr of [this.pos, this.nrm, this.alt]) {
       for (let i = 0; i < this.n; i++) {
         const x = arr[i * 3], y = arr[i * 3 + 1], z = arr[i * 3 + 2];
         arr[i * 3] = m[0] * x + m[1] * y + m[2] * z;
@@ -90,13 +101,14 @@ class Cloud {
   }
   finish(rand) {
     if (this.n !== this.cap) throw new Error(`Shape has ${this.n} of ${this.cap} dots`);
-    let { pos, nrm, info, mot } = this;
+    let { pos, nrm, info, mot, alt } = this;
     // Shuffle, so dot i of one shape flies to a random place in the next one, then keep the first N.
     for (let i = this.cap - 1; i > 0; i--) {
       const j = Math.floor(rand() * (i + 1));
       for (let c = 0; c < 3; c++) {
         let t = pos[i * 3 + c]; pos[i * 3 + c] = pos[j * 3 + c]; pos[j * 3 + c] = t;
         t = nrm[i * 3 + c]; nrm[i * 3 + c] = nrm[j * 3 + c]; nrm[j * 3 + c] = t;
+        t = alt[i * 3 + c]; alt[i * 3 + c] = alt[j * 3 + c]; alt[j * 3 + c] = t;
       }
       for (let c = 0; c < 4; c++) {
         const t = info[i * 4 + c]; info[i * 4 + c] = info[j * 4 + c]; info[j * 4 + c] = t;
@@ -105,7 +117,7 @@ class Cloud {
         const t = mot[i * 3 + c]; mot[i * 3 + c] = mot[j * 3 + c]; mot[j * 3 + c] = t;
       }
     }
-    pos = pos.slice(0, N * 3); nrm = nrm.slice(0, N * 3); info = info.slice(0, N * 4); mot = mot.slice(0, N * 3);
+    pos = pos.slice(0, N * 3); nrm = nrm.slice(0, N * 3); info = info.slice(0, N * 4); mot = mot.slice(0, N * 3); alt = alt.slice(0, N * 3);
     // Local density (dots per 0.04 x 0.04 cell, seen from the front, in 66k-dot units so the shader's
     // thresholds hold). The shader dims crowded areas so nothing burns out under additive blending.
     const CELL = 0.04, K = BUILD / N;
@@ -133,7 +145,7 @@ class Cloud {
       seen[g]++;
       groups[g].pts.push(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]);
     }
-    return { pos, nrm, info, mot, groups, accentMin, accentMax };
+    return { alt, pos, nrm, info, mot, groups, accentMin, accentMax };
   }
 }
 
@@ -216,7 +228,9 @@ export function buildAtom(seed = 43) {
   [0.08, 0.42, 0.74].forEach((u, k) => {
     c.group('Electron', "Charge −1 · SLAC's linear accelerator drives electrons to nearly the speed of light");
     c.motion(2, k);
-    sphere(c, rand, orbit(k, u), 0.085, 3400, 2, 0.95);
+    const from = c.n, o = orbit(k, u);
+    sphere(c, rand, o, 0.085, 3400, 2, 0.95);
+    if (k === 0) c.shiftFrom(from, () => scale(o, 0.22)); // the trick: this electron jumps to a higher orbit
   });
   c.motion(1);
   // orbits
@@ -227,6 +241,7 @@ export function buildAtom(seed = 43) {
     for (let i = 0; i < n; i++) {
       const u = rand(), p = orbit(k, u), q = orbit(k, u + 0.001);
       tubeDot(c, p, norm(sub(q, p)), tube * (0.6 + 0.4 * Math.sqrt(rand())), rand, 0.35, 0.3, 0, 0.6);
+      if (k === 0) c.shift(p[0] * 0.22, p[1] * 0.22, p[2] * 0.22);
     }
   }
   c.transform(M);
@@ -493,16 +508,19 @@ export function buildMagnus(seed = 83) {
   const ss = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
   const down = (x, y0) => (x <= 0 ? 0 : 0.24 * ss(x / 1.5) * Math.exp(-(y0 * y0) / 0.6));
   // Each streamline keeps its travel time, so the shader's glows move at the local flow speed.
+  const vel0 = (x, y) => { const r4 = (x * x + y * y) ** 2; return [U * (1 - (a * a * (x * x - y * y)) / r4), (-U * 2 * a * a * x * y) / r4]; }; // the same air with no spin
   const lines = [];
   for (const y0 of [-1.06, -0.9, -0.74, -0.59, -0.45, -0.32, -0.2, 0.25, 0.38, 0.52, 0.67, 0.83, 0.99]) { // a clear lane over the ball for the spin arrow
     let x = -1.7, y = y0, tau = 0, hit = false; const pts = [[x, y, 0, 0]];
     for (let s = 0; s < 7000 && x < 1.7; s++) { const [u, v] = vel(x, y), m = Math.hypot(u, v) || 1; x += (u / m) * 0.004; y += (v / m) * 0.004; tau += 0.004 / m; if (Math.hypot(x, y) < a * 1.06) { hit = true; break; } if (s % 5 === 0) pts.push([x, y - down(x, y0), 0, tau]); }
-    if (!hit && pts.length > 4) lines.push([pts, y0]);
+    const still = []; // the same line with no spin: symmetric air, no downward bend
+    for (let s = 0, X = -1.7, Y = y0; s < 7000 && X < 1.7; s++) { if (s % 5 === 0) still.push([X, Y]); const [u, v] = vel0(X, Y), m = Math.hypot(u, v) || 1; X += (u / m) * 0.004; Y += (v / m) * 0.004; }
+    if (!hit && pts.length > 4) lines.push([pts, y0, still]);
   }
   // spin arrow: a long clockwise arc just outside the ball, in front of it, with a bold head. Its dots carry the
   // angle travelled so the shader can send pulses along it at the ball's turning rate (kind 8).
   c.group('Spin', 'Backspin: the top of the ball moves the same way as the air flowing past it');
-  const AR = 0.63, T0 = 2.7, SPAN = 2.75, AZ = 0.3;
+  const arrowFrom = c.n, AR = 0.63, T0 = 2.7, SPAN = 2.75, AZ = 0.3;
   const at = (t) => [AR * Math.cos(t), AR * Math.sin(t), AZ];
   for (let k = 0; k < 3200; k++) {
     const u = rand(), t = T0 - u * SPAN;
@@ -516,15 +534,17 @@ export function buildMagnus(seed = 83) {
     const u = Math.sqrt(rand()), w = (rand() * 2 - 1) * u;
     tubeDot(c, add(add(e, scale(sub(back, e), u)), scale(side, w * 0.09)), d, 0.011, rand, 0.6, 0.3, 2, 0.6);
   }
+  c.shiftFrom(arrowFrom, (x, y, z) => [x * -0.3, y * -0.3, z * -0.6]); // with no spin the arrow sinks into the ball
   c.motion(0);
   // lift arrow: a bold shaft and a filled head, straight up from the ball, in front of the airflow
   c.group('Magnus force', 'Faster air above, slower air below: the pressure difference pushes the ball up');
-  const LZ = 0.32;
+  const LZ = 0.32, liftFrom = c.n;
   seg(c, rand, [0, 0.6, LZ], [0, 1.2, LZ], 2600, 0.022, 4, 0.7, 0.3);
   for (let k = 0; k < 1300; k++) {
     const u = Math.sqrt(rand()), w = (rand() * 2 - 1) * u; // u = 0 at the tip
     tubeDot(c, [w * 0.11, 1.36 - u * 0.2, LZ], [0, 1, 0], 0.012, rand, 0.7, 0.3, 4, 0.6);
   }
+  c.shiftFrom(liftFrom, (x, y) => [0, 0.05 + 0.45 * ((y - 0.6) / 0.76) - y, -0.25]); // no spin, no lift: it shrinks into the ball
   // The airflow fades out in a soft oval around the ball (main.js applies the same fade to brightness), so the
   // streamlines dissolve into the background instead of ending at a box. Dots go mostly where the air is visible.
   const flowFade = (x, y) => { const r = Math.hypot(x, y * 1.25), t = Math.min(1, Math.max(0, (r - 0.7) / 0.92)); return 1 - t * t * (3 - 2 * t); };
@@ -536,9 +556,10 @@ export function buildMagnus(seed = 83) {
     if (Math.hypot(x, y) < a * 1.08) { k--; continue; }
     c.motion(3, x / 0.42 + rand() * 0.18); // drifts at under half the free-stream speed, in soft puffs
     tubeDot(c, [x, y, (rand() - 0.5) * 0.1], [1, 0, 0], 0.005 + 0.003 * rand(), rand, -0.9, 0, 0, 2.5); // faint: a haze, not a spray
+    c.shift(0, 0.1 + 1.35 * down(x, -0.1), 0);
   }
   const per = Math.floor(c.left / lines.length);
-  lines.forEach(([pts, y0], li) => {
+  lines.forEach(([pts, y0, still], li) => {
     if (y0 > 0) c.group('Airflow over the ball', 'Moving faster here, so the pressure is lower (Bernoulli)');
     else c.group('Airflow under the ball', 'Slowed by the spin, so the pressure is higher');
     const n = li === lines.length - 1 ? c.left : per;
@@ -557,6 +578,8 @@ export function buildMagnus(seed = 83) {
       const p = [A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f, 0];
       // normals turned toward the viewer, so a line is lit evenly along its length instead of sparkling
       tubeDot(c, p, norm([B[0] - A[0], B[1] - A[1], 0]), 0.007 * (0.7 + 0.3 * Math.sqrt(rand())), rand, 0, 0.3, 3, 2.5);
+      const q = still[Math.min(still.length - 1, Math.round(((i + f) / L.length) * (still.length - 1)))];
+      c.shift(q[0] - p[0], q[1] - p[1], 0);
     }
   });
   c.motion(0);
@@ -592,6 +615,7 @@ export function buildTrefoil(seed = 139) {
     const arcIdx = passes.filter((q) => q < t).length % 2; // the six strands between crossings alternate labels
     c.mg = near(t) ? gCross : arcIdx ? gChiral : gKnot; c.motion(4, u);
     tubeDot(c, p, d, 0.13, rand, rand() < 0.12 ? 0.8 : -0.1, 0, rand() < 0.08 ? 3 : 0, 0);
+    c.shift(p[0] * -0.25, p[1] * -0.25, p[2] * -0.2); // the trick: pulled tight (the rope keeps its thickness)
   }
   c.transform(M);
   const res = c.finish(rand);
@@ -613,18 +637,20 @@ export function buildGWaves(seed = 97) {
   c.motion(1);
   for (const sgn of [1, -1]) {
     c.group('Neutron star', 'About 1.4 times the Sun’s mass, packed into a ball roughly 20 km across');
-    const p = [sgn * rb, depth + 0.085, 0];
+    const p = [sgn * rb, depth + 0.085, 0], from = c.n;
     sphere(c, rand, p, 0.085, 3600, 2, 0.8);
     for (let k = 0; k < 900; k++) { // a faint glow
       const u = rand() * 2 - 1, ph = rand() * Math.PI * 2, w = Math.sqrt(1 - u * u), r = 0.1 + rand() * 0.06;
       c.add(p[0] + w * Math.cos(ph) * r, p[1] + u * r, p[2] + w * Math.sin(ph) * r, w * Math.cos(ph), u, w * Math.sin(ph), -0.5, 0.9, 2);
     }
+    c.shiftFrom(from, () => [-0.86 * p[0], -0.03, 0]); // the trick: they spiral together and merge
   }
   c.group('Orbit', 'Gravitational waves carry energy away, so the pair slowly spirals inward');
   for (let k = 0; k < 1600; k++) {
     const a = rand() * Math.PI * 2;
     if (Math.floor((a / (Math.PI * 2)) * 90) % 2) continue;
     c.add(rb * Math.cos(a), depth + 0.085, rb * Math.sin(a), 0, 1, 0, -0.3, 0.8, 4);
+    c.shift(-0.86 * rb * Math.cos(a), -0.03, -0.86 * rb * Math.sin(a));
   }
   // the sheet: a square grid clipped to a circle, built flat in x-z (normal +y)
   c.motion(7);

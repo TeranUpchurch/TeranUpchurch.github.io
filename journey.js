@@ -22,7 +22,7 @@ export function makeJourney(count) {
       const b = boxes[i], prev = boxes[i - 1];
       if (!b || !prev) continue;
       const top = b.top / vh, gap = (b.top - prev.top - prev.height) / vh;
-      const from = narrow ? Math.min(1, 0.86 + gap) : 0.96 + gap, to = narrow ? 0.1 : 0.07;
+      const from = narrow ? 0.7 : 0.96 + gap, to = 0.07; // on phones the text covers the shape until then
       if (top >= from) continue;
       const p = (from - top) / (from - to);
       if (p >= 1) { want.a = want.b = i; want.p = 1; } else { want.a = i - 1; want.b = i; want.p = p; }
