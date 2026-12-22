@@ -63,9 +63,9 @@ function pull() {
 }
 
 function frame(now) {
-  const dt = Math.min(0.05, (now - (last || now)) / 1000 || 1 / 60);
+  const dt = Math.min(0.15, (now - (last || now)) / 1000 || 1 / 60);
   last = now;
-  // Critically damped spring, in small steps so it stays smooth at any frame rate.
+  // Critically damped spring, in small steps so it takes the same time at any frame rate, slow computers included.
   const n = Math.max(1, Math.ceil(dt / 0.004)), h = dt / n;
   for (let i = 0; i < n; i++) {
     vel += (omega * omega * (target - current) - 2 * omega * vel) * h;
@@ -111,14 +111,14 @@ addEventListener('wheel', (e) => {
 }, { passive: false });
 
 // Anything else that moves the page (keys, scrollbar, touch, find) takes over cleanly.
-let lastNative = scrollY;
+let lastNative = scrollY, tabUntil = 0;
 addEventListener('scroll', () => {
   if (Math.abs(scrollY - written) <= 1) return; // our own motion
   if (Math.abs(scrollY - lastNative) > 1) dir = scrollY > lastNative ? 1 : -1;
   lastNative = scrollY;
   // Touch, keys and the scrollbar: pull once their own motion has come to rest.
   if (!raf) { clearTimeout(idle); idle = setTimeout(pull, 'onscrollend' in window ? 450 : 200); }
-  if (raf && Math.abs(scrollY - current) > 2) stop();
+  if (raf && Math.abs(scrollY - current) > 2) { if (performance.now() > tabUntil) stop(); } // (after Tab, the next frame puts it right)
   else if (!raf) target = current = scrollY;
 }, { passive: true });
 addEventListener('touchstart', () => { touching = true; clearTimeout(idle); if (raf) stop(); }, { passive: true });
@@ -178,8 +178,13 @@ document.addEventListener('focusin', (e) => {
   const el = e.target, sec = el.closest('section.scene'), from = tabFrom;
   tabFrom = -1;
   if (!sec || el.closest('.index, .topbar, .logo')) return;
-  setTimeout(() => {
-    if (off() || document.activeElement !== el) return;
+  tabUntil = performance.now() + 150;
+  let settled = false;
+  const settle = () => {
+    removeEventListener('scroll', settle);
+    if (settled || off() || document.activeElement !== el) return;
+    settled = true;
+    clearTimeout(idle);
     const b = el.getBoundingClientRect(), y = b.top + scrollY, t = sec.getBoundingClientRect().top + scrollY, vh = innerHeight;
     const fits = y - t > 0 && y + b.height - t < vh - 16;
     const to = clamp(fits ? t : y - vh * 0.5);
@@ -187,8 +192,20 @@ document.addEventListener('focusin', (e) => {
     scrollTo({ top: now, behavior: 'instant' }); // before the browser's own jump is ever drawn
     written = scrollY;
     if (Math.abs(to - now) > 2) { dir = to > now ? 1 : -1; go(to, 6.4); } else if (raf) target = to;
-  }, 0);
+  };
+  addEventListener('scroll', settle, { passive: true }); // the browser's jump: undo it in the same frame
+  setTimeout(settle, 0);
 });
+
+// A reload can bring the page back halfway between two sections: rest on the nearer one, behind the loading screen.
+addEventListener('load', () => requestAnimationFrame(() => {
+  if (off() || touching || raf || page.dataset.phase === 'ready') return;
+  const vh = innerHeight, y = scrollY;
+  for (let i = 1; i < scenes.length; i++) {
+    const p = scenes[i - 1].getBoundingClientRect(), hi = scenes[i].getBoundingClientRect().top + y, lo = p.top + y + Math.max(0, p.height - vh);
+    if (y > lo + 0.1 * vh && y < hi - 2) { scrollTo({ top: y - lo < hi - y ? lo : hi, behavior: 'instant' }); written = target = current = scrollY; return; }
+  }
+}));
 
 // ---------- a resized window stays on the section it was showing ----------
 let spot = null, spotTimer = 0, wide = innerWidth;

@@ -26,10 +26,7 @@
   <link rel="preload" href="https://fonts.gstatic.com/s/instrumentserif/v5/jizBRFtNs2ka5fXjeivQ4LroWlx-6zUTjg.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="https://fonts.gstatic.com/s/geist/v5/gyByhwUxId8gMEwcGFU.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="https://fonts.gstatic.com/s/geistmono/v6/or3nQ6H-1_WfwkMZI_qYFrcdmg.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="modulepreload" href="main.js?v=8411addd">
-  <link rel="modulepreload" href="shapes.js?v=43ecaaa2">
-  <link rel="stylesheet" href="styles.css?v=40765e37">
-  <script>for (const n of ['pointermove', 'pointerover']) addEventListener(n, (e) => { if (!window.pointerReady && e.pointerType === 'mouse') window.firstPointer = e; }, { capture: true, passive: true });</script>
+  <!-- Must come before any module preload, or Firefox ignores it and the dots never load. -->
   <script type="importmap">
   {
     "imports": {
@@ -37,6 +34,10 @@
     }
   }
   </script>
+  <link rel="modulepreload" href="main.js?v=51623e39">
+  <link rel="modulepreload" href="shapes.js?v=43ecaaa2">
+  <link rel="stylesheet" href="styles.css?v=8818bbfe">
+  <script>for (const n of ['pointermove', 'pointerover']) addEventListener(n, (e) => { if (!window.pointerReady && e.pointerType === 'mouse') window.firstPointer = e; }, { capture: true, passive: true });</script>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -485,8 +486,8 @@
       addEventListener('afterprint', function () { closed.forEach(function (d) { d.open = false; }); });
     })();
   </script>
-  <script type="module" src="main.js?v=8411addd"></script>
-  <script type="module" src="glide.js?v=90740c03"></script>
-  <script type="module" src="play.js?v=ec94c2d4"></script>
+  <script type="module" src="main.js?v=51623e39"></script>
+  <script type="module" src="glide.js?v=b61e76a2"></script>
+  <script type="module" src="play.js?v=0b19a80b"></script>
 </body>
 </html>

@@ -48,6 +48,7 @@ Then commit and push.
 - Each project reads as Problem / Built / Result, followed by numbers, with technical depth under "How it's built".
 - **Plain view** (top bar) turns off WebGL and shows a plain document; it's remembered per device and used
   automatically when a browser has no WebGL.
+- Browsers: tested in Chrome, Firefox and WebKit (Safari's engine). The import map must stay above every `modulepreload`, or Firefox can't load three.js.
 - Keyboard: a skip link, focus outlines, and native buttons and `<details>`. Space, Page Up/Down, Home, End and the arrow keys glide like the wheel does and never stop between two sections; Tab flows to each link.
 - `og.jpg` is the link preview card for LinkedIn, Slack and iMessage.
 - Real screenshots of both live apps sit beside their write-ups.

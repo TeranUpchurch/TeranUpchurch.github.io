@@ -1,5 +1,5 @@
 import { makeGalaxy } from './galaxy.js?v=a0d9b30d';
-import { makeJourney } from './journey.js?v=9a195026';
+import { makeJourney } from './journey.js?v=0103d4af';
 import { N, MARK_PA, buildMark, buildGlucose, buildMagnus, buildTrefoil, buildAtom, buildRain, buildSpace } from './shapes.js?v=43ecaaa2';
 
 // three.js is loaded only when the dots are shown, so Plain view never downloads it.
