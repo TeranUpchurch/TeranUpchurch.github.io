@@ -28,11 +28,27 @@ function wellFor(y) {
   }
   return best === null ? null : y + best;
 }
+// At rest between two sections, the dots are halfway between shapes. Carry on to the section ahead, slowly
+// (or step back if the reader had barely left).
+function betweenFor(y) {
+  const vh = innerHeight;
+  for (let i = 1; i < scenes.length; i++) {
+    const p = scenes[i - 1].getBoundingClientRect(), hi = scenes[i].getBoundingClientRect().top + scrollY;
+    const lo = p.top + scrollY + Math.max(0, p.height - vh);
+    if (y <= lo + 2 || y >= hi - 2) continue;
+    const f = (y - lo) / (hi - lo);
+    return dir > 0 ? (f > 0.08 ? hi : lo) : (f < 0.92 ? lo : hi);
+  }
+  return null;
+}
 function pull() {
   if (off() || touching) return;
   const y = raf ? target : scrollY;
   const w = wellFor(y);
-  if (w !== null && Math.abs(w - y) > 2) go(w);
+  if (w !== null && Math.abs(w - y) > 2) return go(w);
+  // Farther out, wait a moment first: someone may be playing with the scroll.
+  clearTimeout(idle);
+  idle = setTimeout(() => { if (off() || touching || held) return; const b = betweenFor(raf ? target : scrollY); if (b !== null && Math.abs(b - scrollY) > 2) go(b, 4.2); }, 420);
 }
 
 function frame(now) {
@@ -111,5 +127,7 @@ document.addEventListener('click', (e) => {
   e.preventDefault();
   history.replaceState(null, '', a.getAttribute('href'));
   const d = Math.abs(el.getBoundingClientRect().top);
-  go(scrollY + el.getBoundingClientRect().top, d > innerHeight * 1.5 ? 5 : 7);
+  const to = clamp(scrollY + el.getBoundingClientRect().top);
+  if (el.dataset.scene) dispatchEvent(new CustomEvent('sectionjump', { detail: { scene: +el.dataset.scene, y: to } }));
+  go(to, d > innerHeight * 1.5 ? 5 : 7);
 });

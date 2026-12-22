@@ -1251,3 +1251,12 @@ html.exploring, html.exploring body { overflow: hidden; overscroll-behavior: non
 .sc-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 11px 0 0; padding-top: 10px; border-top: 1px solid color-mix(in srgb, var(--color-paper) 10%, transparent); font-size: 14px; line-height: 1.35; color: var(--color-paper); }
 @media (prefers-reduced-motion: reduce) { .yr-bar i { transition: none; } .scorecard:not(.in) .yr-bar i { transform: none; } }
 @media print { .yr-bar i { background: #555 !important; transform: none !important; } .yr-bar s { border-color: #999; } .yr-n b, .sc-row { color: #111 !important; } .yr-y, .yr-key { color: #555 !important; } .yr-key .k-m::before { background: #555 !important; border-color: #555; } }
+
+/* Room between sections for the dots to travel from one shape to the next (dot view only). */
+@media (prefers-reduced-motion: no-preference) {
+  .js .page:not([data-mode="plain"]) .scene:not(.intro) { margin-top: 34vh; margin-top: 34svh; }
+}
+@media (max-width: 900px) and (prefers-reduced-motion: no-preference) {
+  .js .page:not([data-mode="plain"]) .scene:not(.intro) { margin-top: 14vh; margin-top: 14svh; }
+}
+@media print { .js .page .scene:not(.intro) { margin-top: 0 !important; } }

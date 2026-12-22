@@ -1,4 +1,5 @@
 import { makeGalaxy } from './galaxy.js?v=e76619fc';
+import { makeJourney } from './journey.js?v=aef226c8';
 import { N, MARK_PA, buildMark, buildGlucose, buildMagnus, buildTrefoil, buildAtom, buildRain, buildGWaves } from './shapes.js?v=0fa5a56c';
 
 // three.js is loaded only when the dots are shown, so Plain view never downloads it.
@@ -42,6 +43,13 @@ const SCENES = [
 // ---------- sections: reveal text and pick the active shape ----------
 let activeScene = 0;
 let onScene = () => {};
+let journeyOn = false; // once the dots are drawn, the scroll position decides (journey.js)
+function setScene(i) {
+  if (i === activeScene) return;
+  activeScene = i;
+  page.dataset.scene = String(i);
+  onScene(i);
+}
 const sections = [...document.querySelectorAll('section[data-scene]')];
 const io = new IntersectionObserver(
   (entries) => {
@@ -49,11 +57,7 @@ const io = new IntersectionObserver(
       if (!en.isIntersecting) continue;
       const i = +en.target.dataset.scene;
       sections.forEach((s) => s.classList.toggle('is-active', s === en.target));
-      if (i !== activeScene) {
-        activeScene = i;
-        page.dataset.scene = String(i);
-        onScene(i);
-      }
+      if (!journeyOn) setScene(i);
     }
   },
   { rootMargin: '-50% 0px -50% 0px' },
@@ -104,7 +108,7 @@ const EASE = /* glsl */ `
 const dotsVertex = /* glsl */ `
   // uAnim: the shapes' own clock (orbits, airflow, spin, disk, code rain), slower than the dots' fly-in.
   uniform float uAnim;
-  uniform float uTime, uAssemble, uMorph, uSize, uGlint, uShine, uScale, uRingRadius, uDim;
+  uniform float uTime, uAssemble, uMorph, uSize, uGlint, uShine, uPath, uScale, uRingRadius, uDim;
   uniform vec2 uHead;
   uniform vec3 uLight, uShift, uRingCenter;
   // Orbits: part 6.x dots turn about uFxA through uFxC at radius (part - 6) * 4, Kepler-fast near the middle.
@@ -121,7 +125,7 @@ const dotsVertex = /* glsl */ `
   uniform vec3 uMaj;  // explore mode tilts the black hole about its disk's long axis, with the galaxy
   attribute vec3 aFromN, aTo, aToN, aFromM, aToM;
   attribute vec4 aFromI, aToI;
-  attribute float aRand;
+  attribute float aRand, aOrder;
   varying float vB, vA, vShine, vGlint, vLens;
   ${EASE}
   mat3 rotY(float a) { float c = cos(a), s = sin(a); return mat3(c, 0., -s, 0., 1., 0., s, 0., c); }
@@ -157,18 +161,46 @@ const dotsVertex = /* glsl */ `
     return n;
   }
 
+  // The ribbon the dots travel along between shapes: u runs 0 to 1 from one shape to the next, off is the
+  // dot's place across it.
+  vec3 ribbon(float u, vec2 off) {
+    float env = sin(clamp(u, 0.0, 1.0) * PI);
+    float sway = sin(uTime * 0.35 + u * 5.0) * 0.04;
+    if (uPath < 0.5) {        // thread: a fine figure of eight
+      float a = 2.0 * PI * u;
+      return vec3(1.7 * sin(a), 0.7 * sin(2.0 * a) + sway, 0.4 * cos(a)) + vec3(off.x, off.y, off.x * off.y) * (0.02 + 0.05 * abs(off.x));
+    } else if (uPath < 1.5) { // river: a soft, twisting band in a long S
+      float a = 2.0 * PI * u, tw = u * 5.0 + uTime * 0.12;
+      vec3 c = vec3(mix(-2.1, 2.1, u), 0.55 * sin(a) + sway, 0.5 * cos(a));
+      vec3 side = normalize(vec3(-0.3 * cos(a), cos(tw) * 0.9 + 0.35, sin(tw)));
+      return c + side * off.x * (0.34 + 0.12 * sin(a * 1.5)) + vec3(0.0, 0.0, off.y * 0.02);
+    }                         // swirl: a loose, tilted spiral
+    float a = 2.0 * PI * u * 1.35 + 0.6, R = 0.35 + 1.25 * u;
+    vec3 q = vec3(R * cos(a), off.y * 0.05 + (u - 0.5) * 0.5, R * sin(a)) + vec3(cos(a), 0.0, sin(a)) * off.x * 0.17;
+    return vec3(q.x, q.y * 0.9 + q.z * 0.42 + sway, q.z * 0.9 - q.y * 0.42);
+  }
+
   void main() {
     float r2 = fract(sin(aRand * 91.7) * 43758.5453);
 
-    // Morph from the previous shape (position) to the next (aTo), each dot on its own delay.
-    float em = easeIO(clamp((uMorph - aRand * 0.35) / 0.65, 0.0, 1.0));
-    vec3 local = mix(moveP(position, aFromM, uSpinF, uSpinFC), moveP(aTo, aToM, uSpinT, uSpinTC), em);
+    // Between two shapes the dots leave the first from its top, stream along a ribbon, and wind into the second.
+    // Every dot's place depends only on uMorph (the scroll position), so scrolling back plays it in reverse.
+    float order = aOrder * 0.86 + r2 * 0.14;
+    float w = clamp((uMorph - order * 0.52) / 0.48, 0.0, 1.0);
+    float em = smoothstep(0.42, 0.96, w);
+    float onRib = smoothstep(0.0, 0.34, w) * (1.0 - smoothstep(0.66, 1.0, w));
+    vec3 pF = moveP(position, aFromM, uSpinF, uSpinFC), pT = moveP(aTo, aToM, uSpinT, uSpinTC);
     vec3 n = normalize(mix(moveN(aFromN, aFromM, uSpinF), moveN(aToN, aToM, uSpinT), em) + vec3(0.0, 0.0, 1e-4));
+    vec3 local = mix(pF, pT, smoothstep(0.3, 0.7, w));
+    if (onRib > 0.0) {
+      vec2 off = vec2(aRand * 2.0 - 1.0, r2 * 2.0 - 1.0);
+      vec3 rib = ribbon(w + (aRand - 0.5) * 0.05, off);
+      local = mix(local, rib, onRib);
+    }
     vec3 mot = em < 0.5 ? aFromM : aToM;
     vec4 info = mix(aFromI, aToI, em);
     float part = em < 0.5 ? aFromI.z : aToI.z;
     float ridge = info.x, thin = info.y;
-    local += vec3(sin(aRand * 40.0 + uTime * 0.3), cos(aRand * 31.0), 0.9 + r2 * 1.4) * sin(em * PI) * 0.3;
 
     // Orbiting dots, with Doppler beaming: gas moving toward the viewer glows brighter.
     float beam = 0.0;
@@ -297,6 +329,12 @@ const dotsVertex = /* glsl */ `
       b *= mix(1.0, lb, lensW);
     }
 
+    // On the ribbon: an even, soft tone with slow light moving down it.
+    if (onRib > 0.0) {
+      float g = fract(w * 2.0 - uTime * 0.08);
+      b = mix(b, (uPath < 0.5 ? 0.6 : 1.0) * (0.06 + 0.16 * pow(g, 3.0) + lit * 0.05) * (0.4 + r2 * 1.2), onRib);
+    }
+
     // The part under the cursor lights up.
     float hi = uHi > 0.5 && abs(mot.z - uHi) < 0.5 && em > 0.99 ? 1.0 : 0.0;
     b *= 1.0 + hi * 1.3;
@@ -408,25 +446,30 @@ function start(shapes) {
   // The dots. "position" holds the shape we are morphing from; aTo the one we are morphing to.
   const rand = new Float32Array(N);
   for (let i = 0; i < N; i++) rand[i] = Math.random();
-  const first = shapes[SCENES[activeScene].shape];
   const geo = new THREE.BufferGeometry();
-  const attr = (arr, size) => new THREE.BufferAttribute(new Float32Array(arr), size);
-  const A = {
-    fromP: attr(first.pos, 3), fromN: attr(first.nrm, 3), fromI: attr(first.info, 4), fromM: attr(first.mot, 3),
-    toP: attr(first.pos, 3), toN: attr(first.nrm, 3), toI: attr(first.info, 4), toM: attr(first.mot, 3),
+  // One set of GPU buffers per shape. Changing shapes only points the geometry at another set.
+  const sets = shapes.map((sh) => ({
+    P: new THREE.BufferAttribute(sh.pos, 3), N: new THREE.BufferAttribute(sh.nrm, 3),
+    I: new THREE.BufferAttribute(sh.info, 4), M: new THREE.BufferAttribute(sh.mot, 3),
+  }));
+  // The order the dots leave a shape in: from its top left, evenly spaced, so the stream has no clumps.
+  for (const set of sets) {
+    const p = set.P.array, key = new Float32Array(N), idx = new Uint32Array(N), rank = new Float32Array(N);
+    for (let i = 0; i < N; i++) { idx[i] = i; key[i] = p[i * 3] * 0.35 - p[i * 3 + 1] * 0.9; }
+    idx.sort((a, b) => key[a] - key[b]);
+    for (let i = 0; i < N; i++) rank[idx[i]] = i / N;
+    set.O = new THREE.BufferAttribute(rank, 1);
+  }
+  const usePair = (f, t) => {
+    const F = sets[f], T = sets[t];
+    geo.setAttribute('position', F.P); geo.setAttribute('aFromN', F.N); geo.setAttribute('aFromI', F.I); geo.setAttribute('aFromM', F.M); geo.setAttribute('aOrder', F.O);
+    geo.setAttribute('aTo', T.P); geo.setAttribute('aToN', T.N); geo.setAttribute('aToI', T.I); geo.setAttribute('aToM', T.M);
   };
-  geo.setAttribute('position', A.fromP);
-  geo.setAttribute('aFromN', A.fromN);
-  geo.setAttribute('aFromI', A.fromI);
-  geo.setAttribute('aTo', A.toP);
-  geo.setAttribute('aToN', A.toN);
-  geo.setAttribute('aToI', A.toI);
-  geo.setAttribute('aFromM', A.fromM);
-  geo.setAttribute('aToM', A.toM);
+  usePair(SCENES[activeScene].shape, SCENES[activeScene].shape);
   geo.setAttribute('aRand', new THREE.BufferAttribute(rand, 1));
 
   const U = {
-    uAnim: { value: 0 }, uTime: { value: 0 }, uAssemble: { value: reduce ? 1 : 0 }, uMorph: { value: 1 },
+    uAnim: { value: 0 }, uTime: { value: 0 }, uAssemble: { value: reduce ? 1 : 0 }, uMorph: { value: 1 }, uPath: { value: +(new URLSearchParams(location.search).get('path') || 1) },
     uSize: { value: 30 * dpr }, uGlint: { value: -9 }, uShine: { value: 99 },
     uHead: { value: new THREE.Vector2() }, uLight: { value: new THREE.Vector3(-1.4, 1.2, 1.6) },
     uShift: { value: new THREE.Vector3() }, uScale: { value: 1 }, uDim: { value: 1 },
@@ -485,7 +528,7 @@ function start(shapes) {
   // Layout reads happen at the start of a frame, before any style is written, and only when something could
   // have moved (a scroll, a resize, or every 0.3 s for transitions); the rest of the frame uses these copies.
   const panelOf = SCENES.map((_, i) => document.querySelector(`section.scene[data-scene="${i}"] .panel`));
-  let boxRects = [], panelRects = [], rectsFor = -1, rectsAt = -1e9, rectsDirty = true, sizesDirty = 0, introP = 0, introH = 1, galSeen = false; // introP: how far the intro has scrolled away, 0 to 1
+  let boxRects = [], panelRects = [], rectsFor = -1, rectsAt = -1e9, rectsDirty = true, sizesDirty = 0, sceneBoxes = [], introP = 0, introH = 1, galSeen = false; // introP: how far the intro has scrolled away, 0 to 1
   const introEl = sections.find((sc) => +sc.dataset.scene === 0);
   addEventListener('scroll', () => { rectsDirty = true; }, { passive: true });
   addEventListener('resize', () => { rectsDirty = true; sizesDirty++; probeW = 0; tagsMeasured = false; });
@@ -493,6 +536,7 @@ function start(shapes) {
     if (!rectsDirty && rectsFor === activeScene && now - rectsAt < 300) return;
     rectsDirty = false; rectsFor = activeScene; rectsAt = now;
     boxRects = textBoxes.map((el) => el.getBoundingClientRect());
+    sceneBoxes = sections.map((el) => { const r = el.getBoundingClientRect(); return { top: r.top, height: r.height }; });
     if (introEl) { const r = introEl.getBoundingClientRect(); introH = r.height; introP = Math.min(1, Math.max(0, -r.top / introH)); }
     const pn = panelOf[activeScene];
     panelRects = pn ? [...pn.children].map((el) => el.getBoundingClientRect()) : [];
@@ -558,46 +602,23 @@ function start(shapes) {
     U.uFxO.value = t.fx.omega; U.uFxR.value = t.fx.r0;
     U.uFxC.value.fromArray(t.fx.center); U.uFxA.value.fromArray(t.fx.axis);
   }
-  applyFx(target);
-  const easeIO = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-  function morphTo(k) {
-    if (k === shapeNow) return;
-    // Bake wherever each dot is right now into "from", so an interrupted morph doesn't jump.
-    const m = U.uMorph.value;
-    const fp = A.fromP.array, fn = A.fromN.array, fi = A.fromI.array;
-    const tp = A.toP.array, tn = A.toN.array, ti = A.toI.array;
-    const fm = A.fromM.array, tm = A.toM.array;
-    for (let i = 0; i < N; i++) {
-      const e = m >= 1 ? 1 : easeIO(Math.min(1, Math.max(0, (m - rand[i] * 0.35) / 0.65)));
-      for (let c = 0; c < 3; c++) {
-        fp[i * 3 + c] += (tp[i * 3 + c] - fp[i * 3 + c]) * e;
-        fn[i * 3 + c] += (tn[i * 3 + c] - fn[i * 3 + c]) * e;
-      }
-      fi[i * 4] += (ti[i * 4] - fi[i * 4]) * e;
-      fi[i * 4 + 1] += (ti[i * 4 + 1] - fi[i * 4 + 1]) * e;
-      fi[i * 4 + 3] += (ti[i * 4 + 3] - fi[i * 4 + 3]) * e;
-      if (e >= 0.5) { fi[i * 4 + 2] = ti[i * 4 + 2]; fm[i * 3] = tm[i * 3]; fm[i * 3 + 1] = tm[i * 3 + 1]; fm[i * 3 + 2] = tm[i * 3 + 2]; }
+  applyFx(shapes.find((sh) => sh.fx) || {}); // only the black hole has orbits; its values are always ready
+  // The pair of shapes on screen, chosen by the scroll position.
+  const trip = makeJourney(SCENES.length);
+  journeyOn = true;
+  let pairA = activeScene, pairB = activeScene;
+  function showPair(a, b, near) {
+    if (a !== pairA || b !== pairB) {
+      pairA = a; pairB = b;
+      usePair(SCENES[a].shape, SCENES[b].shape);
+      setSpin(U.uSpinF.value, U.uSpinFC.value, shapes[SCENES[a].shape]);
+      setSpin(U.uSpinT.value, U.uSpinTC.value, shapes[SCENES[b].shape]);
     }
-    // the shape we leave keeps turning the way it was
-    U.uSpinF.value.copy(U.uSpinT.value); U.uSpinFC.value.copy(U.uSpinTC.value);
-    shapeNow = k;
-    target = shapes[k];
-    applyFx(target);
-    setSpin(U.uSpinT.value, U.uSpinTC.value, target);
-    tm.set(target.mot);
-    tp.set(target.pos);
-    tn.set(target.nrm);
-    ti.set(target.info);
-    if (reduce) {
-      fp.set(target.pos);
-      fn.set(target.nrm);
-      fi.set(target.info);
-      fm.set(target.mot);
-    }
-    for (const a of Object.values(A)) a.needsUpdate = true;
-    U.uMorph.value = reduce ? 1 : 0;
+    shapeNow = SCENES[near].shape; target = shapes[shapeNow];
   }
-  onScene = (i) => morphTo(SCENES[i].shape);  onScene(activeScene);
+  // A section link goes straight to its shape.
+  addEventListener('sectionjump', (e) => { trip.jumpTo(e.detail.scene, scrollY, e.detail.y); });
+  for (const ev of ['wheel', 'touchstart', 'keydown']) addEventListener(ev, () => trip.cancelJump(), { passive: true });
 
   // ---------- pointer ----------
   const ndc = new THREE.Vector2();
@@ -1098,7 +1119,7 @@ function start(shapes) {
     capH = 0;
   }
   function stepFigs(dt) {
-    const want = ready && !ex.active && !isPlain() && U.uMorph.value >= 1 && figScene === activeScene && CALLOUTS[activeScene] && !figBlocked;
+    const want = ready && !ex.active && !isPlain() && trip.whole && figScene === activeScene && CALLOUTS[activeScene] && !figBlocked;
     figOn += ((want ? 1 : 0) - figOn) * (reduce ? 1 : ease(dt, want ? 2.2 : 6));
     if (activeScene !== figScene && figOn < 0.02) buildFigs(activeScene);
     const op = figOn.toFixed(3);
@@ -1110,7 +1131,7 @@ function start(shapes) {
     const aop = armsOn.toFixed(3);
     if (aop !== armsOp) { figSvg.style.opacity = aop; figTags.style.opacity = aop; armsOp = aop; }
     if (figSizes !== sizesDirty) { figSizes = sizesDirty; capH = 0; for (const it of figItems) it.w = 0; }
-    if ((figOn < 0.01 && !(figBlocked && figScene === activeScene && U.uMorph.value >= 1)) || !figItems.length) return; // while blocked, keep measuring so the tags come back
+    if ((figOn < 0.01 && !(figBlocked && figScene === activeScene && trip.whole)) || !figItems.length) return; // while blocked, keep measuring so the tags come back
     // the shape's centre and extent on screen
     let cx = 0, cy = 0, n = 0;
     const pts = [];
@@ -1246,27 +1267,40 @@ function start(shapes) {
       DU.uOn.value += (1 - DU.uOn.value) * ease(dt, 0.8);
     }
 
-    // Morph, then let a soft shine pass over the new shape.
-    if (U.uMorph.value < 1) {
-      U.uMorph.value = Math.min(1, U.uMorph.value + dt / 1.8);
-      if (U.uMorph.value >= 1 && !reduce) shineStart = t;
+    // The scroll position carries the dots between shapes; a soft shine passes over a shape once it is whole.
+    if (!ex.active) {
+      trip.read(sceneBoxes, VH, narrow, scrollY);
+      const was = trip.whole ? trip.scene : -1;
+      if (reduce) { const i = trip.want.p >= 0.5 ? trip.want.b : trip.want.a; trip.at.a = trip.at.b = i; trip.at.p = 1; }
+      else trip.step(ease(dt, narrow ? 24 : 12), dt);
+      const { a, b, p } = trip.at;
+      showPair(a, b, trip.scene);
+      setScene(trip.scene);
+      U.uMorph.value = p;
+      if (trip.whole && was !== trip.scene && !reduce) shineStart = t;
     }
 
     // Phones: leaving the intro, the black hole scrolls up with the page itself, exactly under the finger, until
     // it reaches the place where the first section's shape sits, and stays there. It dims while the work list
     // passes over it. Everywhere else a shape eases to its section's place.
-    const scrub = narrow && !ex.active && introP > 0 && introP < 1 && activeScene <= 1;
+    const scrub = narrow && !ex.active && introP > 0 && introP < 1 && activeScene <= 1 && trip.at.b <= 1;
+    const mixP = smooth(0.15, 0.85, trip.at.p); // between two sections, the place and size change with the scroll too
     let L = layoutFor(activeScene);
+    if (!trip.whole && !ex.active) {
+      const a = layoutFor(trip.at.a), b = layoutFor(trip.at.b);
+      L = { x: a.x + (b.x - a.x) * mixP, y: a.y + (b.y - a.y) * mixP, s: a.s + (b.s - a.s) * mixP };
+    }
     if (scrub) {
       const a = layoutFor(0), b = layoutFor(1), q = smooth(0, 0.9, introP);
       const up = introP * introH * ((2 * halfH) / VH), room = b.y - a.y;
       L = { x: a.x + (b.x - a.x) * q, y: a.y + (room > 0 ? Math.min(up, room) : room * q), s: a.s + (b.s - a.s) * q };
     }
-    const k = reduce ? 1 : ease(dt, scrub ? 30 : 2.5);
+    const k = reduce ? 1 : ease(dt, scrub ? 30 : trip.whole ? 2.5 : 9);
     U.uShift.value.x += (L.x - U.uShift.value.x) * k;
     U.uShift.value.y += (L.y - U.uShift.value.y) * k;
     U.uScale.value += (L.s - U.uScale.value) * k;
-    const sc = SCENES[activeScene], dim = scrub ? 1 - 0.75 * smooth(0.22, 0.42, introP) * (1 - smooth(0.72, 0.95, introP)) : (narrow ? sc.mob.dim : sc.desk.dim) ?? 1;
+    const dimOf = (i) => (narrow ? SCENES[i].mob.dim : SCENES[i].desk.dim) ?? 1;
+    const dim = scrub ? 1 - 0.75 * smooth(0.22, 0.42, introP) * (1 - smooth(0.72, 0.95, introP)) : dimOf(trip.at.a) + (dimOf(trip.at.b) - dimOf(trip.at.a)) * mixP;
     U.uDim.value += (dim - U.uDim.value) * k;
 
     if (shineStart !== null) {
@@ -1313,7 +1347,7 @@ function start(shapes) {
     U.uHead.value.set(head.x, -head.y);
 
     // Hover label: a mouse over the shape, or a recent tap; only once the shape has fully formed.
-    const probing = ready && U.uMorph.value >= 1 && !overUI && SCENES[activeScene].shape !== 5 && (mode === 'mouse' || (mode === 'touch' && now - touchAt < 2600));
+    const probing = ready && trip.whole && !overUI && SCENES[activeScene].shape !== 5 && (mode === 'mouse' || (mode === 'touch' && now - touchAt < 2600));
     let hit = probing ? pick() : 0, land = null;
     if (probing && !hit && activeScene === 0 && galaxy.on > 0.5) land = galaxy.pick(px, py, narrow ? 22 : 14);
     showProbe(hit, land);
@@ -1341,9 +1375,9 @@ function start(shapes) {
     stepFigs(dt);
     // How much of the galaxy shows: on phones it fades with the scroll position itself; on wide screens it
     // comes back once a good part of the intro is on screen, quicker than it leaves.
-    const galWant = ex.active ? 1 : narrow ? 1 - smooth(0.06, 0.6, introP) : activeScene === 0 || introP < 0.7 ? 1 : 0;
+    const galWant = ex.active ? 1 : narrow ? 1 - smooth(0.06, 0.6, introP) : 1 - smooth(0.12, 0.62, introP);
     if (galaxy.on > 0.97) galSeen = true; // the first time, it fades in slowly
-    const galK = reduce ? 1 : ease(dt, narrow && galSeen && !ex.active ? 12 : galWant && galaxy.on < 0.98 ? 3.2 : 1.4);
+    const galK = reduce ? 1 : ease(dt, galSeen && !ex.active ? 12 : galWant && galaxy.on < 0.98 ? 3.2 : 1.4);
     galaxy.update(galK, reduce ? 1 : ease(dt, 4), ndc, hasPointer && !ex.active, camera.aspect,
       galWant, U.uShift.value.x / halfW, U.uShift.value.y / halfH, narrow, (1.12 * U.uScale.value) / halfH,
       ex.active ? ex.cur : null, ex.active ? U.uShift.value.x / halfW : undefined, ex.active ? U.uShift.value.y / halfH : undefined);
