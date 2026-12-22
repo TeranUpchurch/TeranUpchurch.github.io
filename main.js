@@ -1,5 +1,5 @@
 import { makeGalaxy } from './galaxy.js?v=e76619fc';
-import { makeJourney } from './journey.js?v=10a1e46a';
+import { makeJourney } from './journey.js?v=5514febb';
 import { N, MARK_PA, buildMark, buildGlucose, buildMagnus, buildTrefoil, buildAtom, buildRain, buildGWaves } from './shapes.js?v=d9712e5c';
 
 // three.js is loaded only when the dots are shown, so Plain view never downloads it.
@@ -65,8 +65,30 @@ const io = new IntersectionObserver(
 sections.forEach((s) => io.observe(s));
 
 // ---------- load: the counter tracks the real work ----------
+// The first time a browser paints an effect (the title's sweep, the screenshots, the chart) the graphics card needs
+// up to a quarter of a second to prepare it. Paint each once, all but invisibly, while the loading ring is up.
+function warmPaint() {
+  const w = document.createElement('div');
+  w.className = 'warm';
+  w.setAttribute('aria-hidden', 'true');
+  w.inert = true;
+  for (const sel of ['.tour', '.scorecard', '.shot', '.ba', '.highlights', '.links', '.award']) {
+    const el = document.querySelector('.panel ' + sel);
+    if (!el) continue;
+    const c = el.cloneNode(true);
+    c.querySelectorAll('img').forEach((i) => { i.loading = 'eager'; });
+    w.appendChild(c);
+  }
+  const t = document.createElement('p');
+  t.className = 'warm-title';
+  t.textContent = 'Aa';
+  w.appendChild(t);
+  page.appendChild(w);
+  setTimeout(() => w.remove(), 2600);
+}
 async function main() {
   loader.set(0.02);
+  if (!reduce) warmPaint();
   THREE = await import('three');
   THREE.ColorManagement.enabled = false; // the hex colours below are used exactly as written
   loader.set(0.2);
@@ -460,10 +482,11 @@ function start(shapes) {
   }));
   // The order the dots leave a shape in: from its top left, evenly spaced, so the stream has no clumps.
   for (const set of sets) {
-    const p = set.P.array, key = new Float32Array(N), idx = new Uint32Array(N), rank = new Float32Array(N);
-    for (let i = 0; i < N; i++) { idx[i] = i; key[i] = p[i * 3] * 0.35 - p[i * 3 + 1] * 0.9; }
-    idx.sort((a, b) => key[a] - key[b]);
-    for (let i = 0; i < N; i++) rank[idx[i]] = i / N;
+    // (ranked by counting how many dots fall in each of 8192 thin slices: much quicker than sorting)
+    const p = set.P.array, B = 8192, slice = new Uint16Array(N), at = new Uint32Array(B + 1), rank = new Float32Array(N);
+    for (let i = 0; i < N; i++) { const v = p[i * 3] * 0.35 - p[i * 3 + 1] * 0.9; slice[i] = Math.min(B - 1, Math.max(0, ((v + 2.2) / 4.4) * B)); at[slice[i] + 1]++; }
+    for (let k = 0; k < B; k++) at[k + 1] += at[k];
+    for (let i = 0; i < N; i++) rank[i] = at[slice[i]]++ / N;
     set.O = new THREE.BufferAttribute(rank, 1);
   }
   const usePair = (f, t) => {
@@ -497,6 +520,15 @@ function start(shapes) {
   const dots = new THREE.Points(geo, new THREE.ShaderMaterial({ uniforms: U, vertexShader: dotsVertex, fragmentShader: dotsFragment, ...pointsOpts }));
   dots.frustumCulled = false;
   scene.add(dots);
+  // Send each shape's dots to the graphics card during the entrance, one per few frames, so no section starts with a hitch.
+  const warm = sets.map((set) => {
+    const g = new THREE.BufferGeometry();
+    for (const [n, a] of Object.entries({ position: set.P, aFromN: set.N, aFromI: set.I, aFromM: set.M, aTo: set.P, aToN: set.N, aToI: set.I, aToM: set.M, aAlt: set.X, aOrder: set.O, aRand: geo.getAttribute('aRand') })) g.setAttribute(n, a);
+    g.setDrawRange(0, 1);
+    const m = new THREE.Points(g, dots.material);
+    m.frustumCulled = false;
+    return m;
+  });
 
   const LU = { uLight: U.uLight, uOn: { value: reduce ? 1 : 0 }, uSize: { value: 240 * dpr } };
   const lightGeo = new THREE.BufferGeometry();
@@ -610,6 +642,14 @@ function start(shapes) {
     U.uFxC.value.fromArray(t.fx.center); U.uFxA.value.fromArray(t.fx.axis);
   }
   applyFx(shapes.find((sh) => sh.fx) || {}); // only the black hole has orbits; its values are always ready
+  // Each project tints its dots a little; the tint blends with the scroll.
+  const TINT = +(new URLSearchParams(location.search).get('tint') || 0.55);
+  const baseInk = U.uInk.value.clone(), baseBlue = U.uBlue.value.clone();
+  const tints = SCENES.map((_, i) => {
+    const t = { 1: ['#b4cfe6', '#7fb0dc'], 2: ['#bfe09a', '#8cc06a'], 3: ['#edc6a4', '#dc9468'], 4: ['#cdc2ee', '#a894e0'] }[i];
+    return t ? [baseInk.clone().lerp(vec(t[0]), TINT), baseBlue.clone().lerp(vec(t[1]), TINT)] : [baseInk, baseBlue];
+  });
+  document.documentElement.style.setProperty('--tint', TINT * 100 + '%');
   // The pair of shapes on screen, chosen by the scroll position.
   const trip = makeJourney(SCENES.length);
   journeyOn = true;
@@ -1367,13 +1407,13 @@ function start(shapes) {
   }
 
   // ---------- how big things are, and how far along the page is ----------
-  // Metres across, and how that is said once the shape is whole. Between shapes the number runs from one to the next.
+  // Meters across, and how that is said once the shape is whole. Between shapes the number runs from one to the next.
   const SIZES = [
-    { m: 9.5e20 }, { m: 1e-10, say: 'About 0.1 nanometres across' }, { m: 9e-10, say: 'About 1 nanometre across' },
-    { m: 0.074, say: '7.4 centimetres across' }, { m: null, say: 'No size: pure math' }, { m: 2e4, say: 'Each star about 20 km across' }, null,
+    { m: 9.5e20 }, { m: 1e-10, say: 'About 0.1 nanometers across' }, { m: 9e-10, say: 'About 1 nanometer across' },
+    { m: 0.074, say: '7.4 centimeters across' }, { m: null, say: 'No size: pure math' }, { m: 2e4, say: 'Each star about 20 km across' }, null,
   ];
-  const UNITS = [[9.461e15, 'light-years'], [1e3, 'km'], [1, 'm'], [1e-2, 'cm'], [1e-3, 'mm'], [1e-6, 'micrometres'], [1e-9, 'nanometres']];
-  const sayMetres = (m) => {
+  const UNITS = [[9.461e15, 'light-years'], [1e3, 'km'], [1, 'm'], [1e-2, 'cm'], [1e-3, 'mm'], [1e-6, 'micrometers'], [1e-9, 'nanometers']];
+  const sayMeters = (m) => {
     const [u, name] = UNITS.find(([v]) => m >= v) || UNITS[UNITS.length - 1], v = m / u;
     return (v >= 1e6 ? v.toExponential(0).replace('e+', ' × 10^') : v >= 10 ? Math.round(v).toLocaleString('en-US') : v.toFixed(1)) + ' ' + name;
   };
@@ -1390,7 +1430,7 @@ function start(shapes) {
     if (trip.whole) { text = (A && A.say) || ''; op = text && figOn > 0.02 ? Math.min(1, figOn * 1.5) : 0; }
     else if (A && B && !narrow) {
       const q = smooth(0.12, 0.88, p), near = p < 0.5 ? A : B;
-      text = A.m && B.m ? sayMetres(Math.exp(Math.log(A.m) + (Math.log(B.m) - Math.log(A.m)) * q)) : near.m ? sayMetres(near.m) : near.say;
+      text = A.m && B.m ? sayMeters(Math.exp(Math.log(A.m) + (Math.log(B.m) - Math.log(A.m)) * q)) : near.m ? sayMeters(near.m) : near.say;
       op = smooth(0.05, 0.2, p) * (A.m && B.m ? 1 : Math.min(1, Math.abs(p - 0.5) * 6)) * (1 - 0.45 * smooth(0.9, 1, p));
     }
     if (note && trip.whole) { text = play.note; op = 1; }
@@ -1451,6 +1491,7 @@ function start(shapes) {
     requestAnimationFrame((now) => { last = now; frame(now); });
   };
 
+  let warmed = null;
   let hereTf = '', hereOp = '', hintOp = '';
   const hintEl = document.querySelector('.hint');
   function frame(now) {
@@ -1520,6 +1561,8 @@ function start(shapes) {
     const dimOf = (i) => (narrow ? SCENES[i].mob.dim : SCENES[i].desk.dim) ?? 1;
     const dim = scrub ? 1 - 0.75 * smooth(0.22, 0.42, introP) * (1 - smooth(0.72, 0.95, introP)) : dimOf(trip.at.a) + (dimOf(trip.at.b) - dimOf(trip.at.a)) * mixP;
     U.uDim.value += (dim - U.uDim.value) * k;
+
+    { const A = tints[trip.at.a], B = tints[trip.at.b], q = ex.active ? 0 : mixP; U.uInk.value.lerpVectors(A[0], B[0], q); U.uBlue.value.lerpVectors(A[1], B[1], q); }
 
     if (shineStart !== null) {
       const s = (t - shineStart) / 2.2;
@@ -1604,8 +1647,10 @@ function start(shapes) {
       ex.active ? ex.cur : null, ex.active ? U.uShift.value.x / halfW : undefined, ex.active ? U.uShift.value.y / halfH : undefined);
     placeMarkInGalaxy();
     renderer.clear();
+    if (warm.length && frameNo % 5 === 0) { scene.add(warm[0]); warmed = warm.shift(); }
     if (galaxy.on > 0.003) renderer.render(galaxy.scene, galaxy.camera);
     renderer.render(scene, camera);
+    if (warmed) { scene.remove(warmed); warmed = null; }
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);

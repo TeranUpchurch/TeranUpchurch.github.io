@@ -1337,3 +1337,19 @@ html.exploring, html.exploring body { overflow: hidden; overscroll-behavior: non
 .yr-key .say::before { display: none; }
 .yr-key.saying > :not(.say) { opacity: 0; }
 .yr-key.saying .say { opacity: 1; }
+
+/* A slight tint per project, shared by its dots (main.js) and its accents. Dot view only. */
+.js .page:not([data-mode="plain"]) #slac { --color-tech: color-mix(in srgb, #7fb0dc var(--tint, 55%), #7fa8a3); }
+.js .page:not([data-mode="plain"]) #nutrition { --color-tech: color-mix(in srgb, #8cc06a var(--tint, 55%), #7fa8a3); }
+.js .page:not([data-mode="plain"]) #baseball { --color-tech: color-mix(in srgb, #dc9468 var(--tint, 55%), #7fa8a3); }
+.js .page:not([data-mode="plain"]) #proofs { --color-tech: color-mix(in srgb, #a894e0 var(--tint, 55%), #7fa8a3); }
+.page[data-scene="1"] :is(.scale, .figs) { --color-tech: color-mix(in srgb, #7fb0dc var(--tint, 55%), #7fa8a3); }
+.page[data-scene="2"] :is(.scale, .figs) { --color-tech: color-mix(in srgb, #8cc06a var(--tint, 55%), #7fa8a3); }
+.page[data-scene="3"] :is(.scale, .figs) { --color-tech: color-mix(in srgb, #dc9468 var(--tint, 55%), #7fa8a3); }
+.page[data-scene="4"] :is(.scale, .figs) { --color-tech: color-mix(in srgb, #a894e0 var(--tint, 55%), #7fa8a3); }
+
+/* see warmPaint in main.js */
+.warm { position: fixed; inset: 0; z-index: 0; overflow: hidden; opacity: 0.004; pointer-events: none; }
+.warm > * { position: absolute; left: 0; top: 0; width: 330px; margin: 0; }
+.warm-title { transform: scale(1.3); mask-image: linear-gradient(100deg, #000 30%, transparent 60%); -webkit-mask-image: linear-gradient(100deg, #000 30%, transparent 60%); font: 50px var(--font-serif); }
+@media print { .warm { display: none; } }

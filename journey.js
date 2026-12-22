@@ -18,11 +18,13 @@ export function makeJourney(count) {
       else { want.a = jump.a; want.b = jump.b; want.p = p; return; }
     }
     // The next section's top, in screens, goes from `from` to `to` while its shape forms.
+    const end = boxes[count - 1], left = end ? end.top + end.height - vh : 0; // how much page is left to scroll
     for (let i = count - 1; i > 0; i--) {
       const b = boxes[i], prev = boxes[i - 1];
       if (!b || !prev) continue;
       const top = b.top / vh, gap = (b.top - prev.top - prev.height) / vh;
-      const from = narrow ? 0.7 : 0.96 + gap, to = 0.07; // on phones the text covers the shape until then
+      const from = narrow ? 0.7 : 0.96 + gap, to = Math.max(0.07, (b.top - left) / vh + 0.03); // the last sections may never reach the top;
+      // on phones the text covers the shape until then
       if (top >= from) continue;
       const p = (from - top) / (from - to);
       if (p >= 1) { want.a = want.b = i; want.p = 1; } else { want.a = i - 1; want.b = i; want.p = p; }
