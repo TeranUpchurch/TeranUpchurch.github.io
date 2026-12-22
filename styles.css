@@ -1260,3 +1260,59 @@ html.exploring, html.exploring body { overflow: hidden; overscroll-behavior: non
   .js .page:not([data-mode="plain"]) .scene:not(.intro) { margin-top: 14vh; margin-top: 14svh; }
 }
 @media print { .js .page .scene:not(.intro) { margin-top: 0 !important; } }
+
+/* The section index is a thin line that fills as the page advances; the section being travelled to is named. */
+.index { gap: 0; }
+.index a { height: 30px; }
+.index a::after { position: relative; z-index: 1; opacity: 1; background: #4a5140; }
+.index::before, .index::after {
+  content: ""; position: absolute; right: 2px; top: 15px; bottom: 15px; width: 1px;
+  background: color-mix(in srgb, var(--color-paper) 16%, transparent);
+}
+.index::after { background: var(--color-paper); opacity: 0.75; transform-origin: top; transform: scaleY(var(--go, 0)); }
+.page[data-scene="0"] .index a[data-go="0"]::after, .page[data-scene="1"] .index a[data-go="1"]::after,
+.page[data-scene="2"] .index a[data-go="2"]::after, .page[data-scene="3"] .index a[data-go="3"]::after,
+.page[data-scene="4"] .index a[data-go="4"]::after, .page[data-scene="5"] .index a[data-go="5"]::after,
+.page[data-scene="6"] .index a[data-go="5"]::after { background: var(--color-paper); }
+.index a.to span { opacity: 0.8; translate: 0 0; }
+
+/* How big the thing drawn in dots really is. */
+.scale {
+  position: fixed; left: 0; top: 0; z-index: 3; margin: 0; opacity: 0; pointer-events: none; white-space: nowrap;
+  font: 11px/16px var(--font-mono); letter-spacing: 0.04em; color: var(--color-tech); font-variant-numeric: tabular-nums;
+}
+.page[data-mode="plain"] .scale, html:not(.js) .scale { display: none; }
+@media print { .scale { display: none; } }
+
+/* Titles arrive large, their letters appearing from the left, and settle into place as the section does. What
+   follows a title starts lower by exactly the title's extra height, so the two never overlap. */
+@property --sweep { syntax: "<percentage>"; inherits: false; initial-value: 130%; }
+@supports ((animation-timeline: view()) and (animation-range: entry)) {
+  @media (prefers-reduced-motion: no-preference) {
+    .js .page:not([data-mode="plain"]) .scene:not(.intro):not(.colophon) { view-timeline: --sec block; --big: 1.45; }
+    .js .page:not([data-mode="plain"]) .scene:not(.intro):not(.colophon) h2 {
+      transform-origin: 0 0;
+      padding-bottom: 0.12em; margin-bottom: -0.12em;
+      -webkit-mask-image: linear-gradient(100deg, #000 calc(var(--sweep) - 30%), transparent var(--sweep));
+      mask-image: linear-gradient(100deg, #000 calc(var(--sweep) - 30%), transparent var(--sweep));
+      animation: edge-fade linear both, title-settle ease-in-out both, title-sweep linear both;
+      animation-timeline: view(block 76px 0px), --sec, --sec;
+      animation-range: entry 0% exit 100%, entry 45% entry 97%, entry 16% entry 60%;
+    }
+    .js .page:not([data-mode="plain"]) .scene:not(.intro):not(.colophon) h2 ~ :not(.psr) {
+      animation: edge-fade linear both, after-title ease-in-out both;
+      animation-timeline: view(block 76px 0px), --sec;
+      animation-range: entry 0% exit 100%, entry 45% entry 97%;
+    }
+    .js .page:not([data-mode="plain"]) .scene:not(.intro):not(.colophon) h2 ~ .psr {
+      animation: after-title ease-in-out both;
+      animation-timeline: --sec;
+      animation-range: entry 45% entry 97%;
+    }
+    @media (max-width: 900px) { .js .page:not([data-mode="plain"]) .scene:not(.intro):not(.colophon) { --big: 1; } }
+  }
+}
+@keyframes title-settle { from { transform: scale(var(--big)); } to { transform: none; } }
+@keyframes title-sweep { from { --sweep: 0%; } to { --sweep: 130%; } }
+@keyframes after-title { from { transform: translateY(calc((var(--big) - 1) * var(--title-h, 0px))); } to { transform: none; } }
+@media print { .panel h2 { animation: none !important; mask-image: none !important; -webkit-mask-image: none !important; } .panel h2 ~ * { animation: none !important; transform: none !important; } }

@@ -108,7 +108,7 @@ const EASE = /* glsl */ `
 const dotsVertex = /* glsl */ `
   // uAnim: the shapes' own clock (orbits, airflow, spin, disk, code rain), slower than the dots' fly-in.
   uniform float uAnim;
-  uniform float uTime, uAssemble, uMorph, uSize, uGlint, uShine, uPath, uScale, uRingRadius, uDim;
+  uniform float uTime, uAssemble, uMorph, uSize, uGlint, uShine, uScale, uRingRadius, uDim;
   uniform vec2 uHead;
   uniform vec3 uLight, uShift, uRingCenter;
   // Orbits: part 6.x dots turn about uFxA through uFxC at radius (part - 6) * 4, Kepler-fast near the middle.
@@ -161,23 +161,12 @@ const dotsVertex = /* glsl */ `
     return n;
   }
 
-  // The ribbon the dots travel along between shapes: u runs 0 to 1 from one shape to the next, off is the
-  // dot's place across it.
+  // The thread the dots travel along between shapes: a fine figure of eight. u runs 0 to 1 from one shape to the
+  // next; off is the dot's place across it.
   vec3 ribbon(float u, vec2 off) {
-    float env = sin(clamp(u, 0.0, 1.0) * PI);
-    float sway = sin(uTime * 0.35 + u * 5.0) * 0.04;
-    if (uPath < 0.5) {        // thread: a fine figure of eight
-      float a = 2.0 * PI * u;
-      return vec3(1.7 * sin(a), 0.7 * sin(2.0 * a) + sway, 0.4 * cos(a)) + vec3(off.x, off.y, off.x * off.y) * (0.02 + 0.05 * abs(off.x));
-    } else if (uPath < 1.5) { // river: a soft, twisting band in a long S
-      float a = 2.0 * PI * u, tw = u * 5.0 + uTime * 0.12;
-      vec3 c = vec3(mix(-2.1, 2.1, u), 0.55 * sin(a) + sway, 0.5 * cos(a));
-      vec3 side = normalize(vec3(-0.3 * cos(a), cos(tw) * 0.9 + 0.35, sin(tw)));
-      return c + side * off.x * (0.34 + 0.12 * sin(a * 1.5)) + vec3(0.0, 0.0, off.y * 0.02);
-    }                         // swirl: a loose, tilted spiral
-    float a = 2.0 * PI * u * 1.35 + 0.6, R = 0.35 + 1.25 * u;
-    vec3 q = vec3(R * cos(a), off.y * 0.05 + (u - 0.5) * 0.5, R * sin(a)) + vec3(cos(a), 0.0, sin(a)) * off.x * 0.17;
-    return vec3(q.x, q.y * 0.9 + q.z * 0.42 + sway, q.z * 0.9 - q.y * 0.42);
+    float a = 2.0 * PI * u;
+    return vec3(1.7 * sin(a), 0.7 * sin(2.0 * a) + sin(uTime * 0.35 + u * 5.0) * 0.04, 0.4 * cos(a))
+      + vec3(off.x, off.y, off.x * off.y) * (0.02 + 0.05 * abs(off.x));
   }
 
   void main() {
@@ -332,7 +321,7 @@ const dotsVertex = /* glsl */ `
     // On the ribbon: an even, soft tone with slow light moving down it.
     if (onRib > 0.0) {
       float g = fract(w * 2.0 - uTime * 0.08);
-      b = mix(b, (uPath < 0.5 ? 0.6 : 1.0) * (0.06 + 0.16 * pow(g, 3.0) + lit * 0.05) * (0.4 + r2 * 1.2), onRib);
+      b = mix(b, 0.6 * (0.06 + 0.16 * pow(g, 3.0) + lit * 0.05) * (0.4 + r2 * 1.2), onRib);
     }
 
     // The part under the cursor lights up.
@@ -469,7 +458,7 @@ function start(shapes) {
   geo.setAttribute('aRand', new THREE.BufferAttribute(rand, 1));
 
   const U = {
-    uAnim: { value: 0 }, uTime: { value: 0 }, uAssemble: { value: reduce ? 1 : 0 }, uMorph: { value: 1 }, uPath: { value: +(new URLSearchParams(location.search).get('path') || 1) },
+    uAnim: { value: 0 }, uTime: { value: 0 }, uAssemble: { value: reduce ? 1 : 0 }, uMorph: { value: 1 },
     uSize: { value: 30 * dpr }, uGlint: { value: -9 }, uShine: { value: 99 },
     uHead: { value: new THREE.Vector2() }, uLight: { value: new THREE.Vector3(-1.4, 1.2, 1.6) },
     uShift: { value: new THREE.Vector3() }, uScale: { value: 1 }, uDim: { value: 1 },
@@ -1195,10 +1184,54 @@ function start(shapes) {
     const cw = Math.max(180, Math.min(narrow ? innerWidth - 40 : 340, (cR - cL) - 20));
     if (figCap.style.width !== cw + 'px') { figCap.style.width = cw + 'px'; capH = 0; }
     if (!capH) capH = figCap.offsetHeight; // measured when its width or text changes
-    const capY = Math.min(innerHeight - capH - 16, bottom + (narrow ? 10 : 18));
-    const capTf = `translate(${Math.round(Math.max(cL, Math.min(cR - cw, midX - cw / 2)))}px, ${Math.round(capY)}px)`;
+    capY = Math.min(innerHeight - capH - 38, bottom + (narrow ? 6 : 16));
+    const capTf = `translate(${Math.round(Math.max(cL, Math.min(cR - cw, midX - cw / 2)))}px, ${Math.round(capY + 20)}px)`;
     if (figCap.style.transform !== capTf) figCap.style.transform = capTf;
   }
+
+  // ---------- how big things are, and how far along the page is ----------
+  // Metres across, and how that is said once the shape is whole. Between shapes the number runs from one to the next.
+  const SIZES = [
+    { m: 9.5e20 }, { m: 1e-10, say: 'About 0.1 nanometres across' }, { m: 9e-10, say: 'About 1 nanometre across' },
+    { m: 0.074, say: '7.4 centimetres across' }, { m: null, say: 'No size: pure math' }, { m: 2e4, say: 'Each star about 20 km across' }, null,
+  ];
+  const UNITS = [[9.461e15, 'light-years'], [1e3, 'km'], [1, 'm'], [1e-2, 'cm'], [1e-3, 'mm'], [1e-6, 'micrometres'], [1e-9, 'nanometres']];
+  const sayMetres = (m) => {
+    const [u, name] = UNITS.find(([v]) => m >= v) || UNITS[UNITS.length - 1], v = m / u;
+    return (v >= 1e6 ? v.toExponential(0).replace('e+', ' × 10^') : v >= 10 ? Math.round(v).toLocaleString('en-US') : v.toFixed(1)) + ' ' + name;
+  };
+  const scaleEl = document.createElement('p');
+  scaleEl.className = 'scale';
+  scaleEl.setAttribute('aria-hidden', 'true'); // a visual extra, like the hover labels
+  page.appendChild(scaleEl);
+  const indexEl = document.querySelector('.index'), indexLinks = [...indexEl.querySelectorAll('a')];
+  let scText = '', scTf = '', scOp = '', goWas = '', toWas = -2, capY = 0;
+  function stepScale() {
+    const { a, b, p } = trip.at, A = SIZES[a], B = SIZES[b];
+    let text = '', op = 0;
+    if (trip.whole) { text = (A && A.say) || ''; op = text && figOn > 0.02 ? Math.min(1, figOn * 1.5) : 0; }
+    else if (A && B && !narrow) {
+      const q = smooth(0.12, 0.88, p), near = p < 0.5 ? A : B;
+      text = A.m && B.m ? sayMetres(Math.exp(Math.log(A.m) + (Math.log(B.m) - Math.log(A.m)) * q)) : near.m ? sayMetres(near.m) : near.say;
+      op = smooth(0.05, 0.2, p) * (A.m && B.m ? 1 : Math.min(1, Math.abs(p - 0.5) * 6)) * (1 - 0.45 * smooth(0.9, 1, p));
+    }
+    if (ex.active) op = 0;
+    if (text !== scText) { scText = text; if (text) scaleEl.textContent = text; }
+    const o = op.toFixed(2);
+    if (o !== scOp) { scaleEl.style.opacity = o; scOp = o; }
+    if (op) {
+      const x = ((U.uShift.value.x / halfW + 1) / 2) * innerWidth;
+      const tf = `translate(-50%, 0) translate(${Math.round(x)}px, ${Math.round(capY || VH * 0.76)}px)`;
+      if (tf !== scTf) { scaleEl.style.transform = tf; scTf = tf; }
+    }
+    // The side line fills as the page advances and names the section being travelled to.
+    const go = (Math.min(5, a + (b - a) * (trip.whole ? 1 : p)) / 5).toFixed(3);
+    if (go !== goWas) { indexEl.style.setProperty('--go', go); goWas = go; }
+    const to = trip.whole || p < 0.06 || p > 0.62 ? -1 : Math.min(5, dirOf(a, b));
+    if (to !== toWas) { indexLinks.forEach((l, i) => l.classList.toggle('to', i === to)); toWas = to; }
+  }
+  let lastP = 0, heading = 1;
+  const dirOf = (a, b) => { const p = trip.at.p; if (Math.abs(p - lastP) > 1e-4) heading = p > lastP ? 1 : -1; lastP = p; return heading > 0 ? b : a; };
 
   // ---------- loop ----------
   const lightTarget = new THREE.Vector3();
@@ -1373,6 +1406,7 @@ function start(shapes) {
     // The galaxy's centre is the black hole mark.
     stepExplore(dt);
     stepFigs(dt);
+    stepScale();
     // How much of the galaxy shows: on phones it fades with the scroll position itself; on wide screens it
     // comes back once a good part of the intro is on screen, quicker than it leaves.
     const galWant = ex.active ? 1 : narrow ? 1 - smooth(0.06, 0.6, introP) : 1 - smooth(0.12, 0.62, introP);
