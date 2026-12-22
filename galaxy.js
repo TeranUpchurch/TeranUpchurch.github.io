@@ -175,6 +175,8 @@ const GALAXIES = [
   ['Triangulum Galaxy', 'The third-largest galaxy in our Local Group, 2.7 million light-years away (drawn much closer here): one of the farthest things the naked eye can see', 133.61, -31.33, 560000, 6500, 'm33', 3600],
 ];
 
+export const galaxyShaders = () => ({ vertexShader: vertex, fragmentShader: fragment }); // so main.js can prepare them early
+
 export function makeGalaxy(THREE, dpr, U) {
   let viewH = innerHeight;
   const scene = new THREE.Scene();

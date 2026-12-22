@@ -20,7 +20,7 @@
   <link rel="icon" href="mark.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="manifest" href="site.webmanifest">
-  <link rel="preconnect" href="https://cdn.jsdelivr.net">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <!-- Start the slow downloads early: the three fonts (three.js is preloaded below, only for dot view). -->
   <link rel="preload" href="https://fonts.gstatic.com/s/instrumentserif/v5/jizBRFtNs2ka5fXjeivQ4LroWlx-6zUTjg.woff2" as="font" type="font/woff2" crossorigin>
@@ -34,9 +34,23 @@
     }
   }
   </script>
-  <link rel="modulepreload" href="main.js?v=51623e39">
-  <link rel="modulepreload" href="shapes.js?v=43ecaaa2">
-  <link rel="stylesheet" href="styles.css?v=8818bbfe">
+  <link rel="modulepreload" href="main.js?v=241c3026">
+  <link rel="modulepreload" href="shapes.js?v=6ecced79">
+  <link rel="modulepreload" href="galaxy.js?v=74b46e25">
+  <link rel="modulepreload" href="journey.js?v=9c8194b0">
+  <link rel="modulepreload" href="glide.js?v=1b819666">
+  <link rel="modulepreload" href="play.js?v=7caee652">
+  <script>
+    // three.js is the largest download: start it at once, unless this visitor reads in Plain view, which doesn't need it.
+    (function () {
+      try { if (localStorage.getItem('plain') === '1') return; } catch (e) {}
+      var l = document.createElement('link');
+      l.rel = 'modulepreload'; l.crossOrigin = 'anonymous';
+      l.href = 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
+      document.head.appendChild(l);
+    })();
+  </script>
+  <link rel="stylesheet" href="styles.css?v=df3c2440">
   <script>for (const n of ['pointermove', 'pointerover']) addEventListener(n, (e) => { if (!window.pointerReady && e.pointerType === 'mouse') window.firstPointer = e; }, { capture: true, passive: true });</script>
   <script type="application/ld+json">
   {
@@ -457,13 +471,6 @@
       try { saved = localStorage.getItem('plain'); } catch (e) {}
       if (!hasGL) btn.hidden = true;
       setPlain(saved === '1' || !hasGL, false);
-      if (page.dataset.mode !== 'plain') {
-        var pre = document.createElement('link');
-        pre.rel = 'modulepreload';
-        pre.crossOrigin = 'anonymous';
-        pre.href = 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
-        document.head.appendChild(pre);
-      }
       btn.addEventListener('click', function () {
         // The two views have different heights: stay on the section being read.
         var secs = [].slice.call(document.querySelectorAll('section.scene')), at = null;
@@ -486,8 +493,8 @@
       addEventListener('afterprint', function () { closed.forEach(function (d) { d.open = false; }); });
     })();
   </script>
-  <script type="module" src="main.js?v=51623e39"></script>
-  <script type="module" src="glide.js?v=b61e76a2"></script>
-  <script type="module" src="play.js?v=0b19a80b"></script>
+  <script type="module" src="main.js?v=241c3026"></script>
+  <script type="module" src="glide.js?v=1b819666"></script>
+  <script type="module" src="play.js?v=7caee652"></script>
 </body>
 </html>

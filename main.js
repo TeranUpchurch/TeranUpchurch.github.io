@@ -1,6 +1,6 @@
-import { makeGalaxy } from './galaxy.js?v=a0d9b30d';
-import { makeJourney } from './journey.js?v=0103d4af';
-import { N, MARK_PA, buildMark, buildGlucose, buildMagnus, buildTrefoil, buildAtom, buildRain, buildSpace } from './shapes.js?v=43ecaaa2';
+import { makeGalaxy, galaxyShaders } from './galaxy.js?v=74b46e25';
+import { makeJourney, phonePath, REST } from './journey.js?v=9c8194b0';
+import { N, MARK_PA, buildMark, buildGlucose, buildMagnus, buildTrefoil, buildAtom, buildRain, buildSpace } from './shapes.js?v=6ecced79';
 
 // three.js is loaded only when the dots are shown, so Plain view never downloads it.
 let THREE;
@@ -101,17 +101,19 @@ async function main() {
   THREE = await import('three');
   THREE.ColorManagement.enabled = false; // the hex colours below are used exactly as written
   loader.set(0.2);
-    const builders = [buildMark, buildGlucose, buildMagnus, buildTrefoil, buildAtom, buildRain, buildSpace];
+  const gl = prepare(); // the graphics card starts on the effects now, while the shapes are being worked out
+  const builders = [buildMark, buildGlucose, buildMagnus, buildTrefoil, buildAtom, buildRain, buildSpace];
   const shapes = [];
   for (let k = 0; k < builders.length; k++) {
     await nextFrame();
     shapes.push(builders[k]());
-    loader.set(0.2 + (0.8 * (k + 1)) / builders.length);
+    loader.set(0.2 + (0.65 * (k + 1)) / builders.length);
   }
   // The text's final size decides where the galaxy sits, so wait for the fonts (the loading ring is still up).
-  if (document.fonts) await Promise.race([document.fonts.ready, sleep(1500)]);
-  if (!reduce) await sleep(380);
-  start(shapes);
+  await Promise.all([gl.ready, document.fonts && Promise.race([document.fonts.ready, sleep(500)])]); // (a late font only moves things slightly: see fit)
+  loader.set(1);
+  if (!reduce) await sleep(140); // long enough to see the ring close
+  start(shapes, gl.renderer);
 }
 
 // Plain view skips WebGL entirely; the dots start the first time dot view is shown.
@@ -150,9 +152,9 @@ const dotsVertex = /* glsl */ `
   // Orbits: part 6.x dots turn about uFxA through uFxC at radius (part - 6) * 4, Kepler-fast near the middle.
   uniform float uFxO, uFxR;
   uniform vec3 uFxC, uFxA;
-  // Motion (see shapes.js): spin of the shape we come from / go to (axis xyz, rad/s in w; center), electron orbits,
+  // Motion (see shapes.js): how far the shape we come from / go to has spun, and about where; the electron orbits,
   // airflow speed, and the hovered part (uHi, 0 = none).
-  uniform vec4 uSpinF, uSpinT, uOrb0, uOrb1, uOrb2;
+  uniform mat3 uSpunF, uSpunT, uOrbM0, uOrbM1, uOrbM2;
   uniform vec3 uSpinFC, uSpinTC;
   uniform float uHi, uFlow, uTurned;
   uniform mat3 uFlowM;  // shape space back to the airflow's plane
@@ -195,28 +197,25 @@ const dotsVertex = /* glsl */ `
   const float PI = 3.14159265;
   vec3 rotA(vec3 v, vec3 A, float a) { float c = cos(a), s = sin(a); return v * c + cross(A, v) * s + A * dot(A, v) * (1.0 - c); }
   // Where a dot of motion kind m.x is now: spinning with its shape (1, 4) or carried round an electron orbit (2).
-  vec4 orbOf(float k) { return k < 0.5 ? uOrb0 : (k < 1.5 ? uOrb1 : uOrb2); }
+  vec3 onOrbit(vec3 v, float k) { return k < 0.5 ? uOrbM0 * v : (k < 1.5 ? uOrbM1 * v : uOrbM2 * v); }
   // Saturn's rings (kind 9): every particle is on its own orbit, faster nearer the planet (Kepler's third law).
   float ringRate(vec3 q) { return 0.8 * pow(max(length(q) / uPla.w, 0.5) / 1.5, -1.5); }
   // Stars (kind 10) drift past as the spacecraft flies on, nearer ones faster.
   float starAt(vec3 p, float seed) { return fract(seed + uAnim * 0.006 * (2.6 + p.z)); }
-  vec3 moveP(vec3 p, vec3 m, vec4 sp, vec3 sc) {
+  vec3 moveP(vec3 p, vec3 m, mat3 spun, vec3 sc) {
     if (m.x > 6.5) {
-      if (m.x < 7.5) { int k = int(m.y + 0.5); return uBP[k].xyz + uBR[k] * (p - uBC[k]); }
-      if (m.x > 8.5 && m.x < 9.5) { vec3 q = p - uPla.xyz; return uPla.xyz + rotA(q, uPlaA, uAnim * ringRate(q)); }
-      if (m.x > 9.5 && m.x < 10.5) return p + uHome * vec3(1.0, 1.0, 0.0) * (starAt(p, m.y) - 0.5) * 1.1;
-      if (m.x > 10.5) return uBP[0].xyz + uBR[0] * (p - uBC[0]);
+      if (m.x < 7.5 || m.x > 10.5) { int k = m.x > 10.5 ? 0 : int(m.y + 0.5); return uBP[k].xyz + uBR[k] * (p - uBC[k]); }
+      if (m.x > 9.5) return p + uHome * vec3(1.0, 1.0, 0.0) * (starAt(p, m.y) - 0.5) * 1.1;
+      if (m.x > 8.5) { vec3 q = p - uPla.xyz; return uPla.xyz + rotA(q, uPlaA, uAnim * ringRate(q)); }
       return p;
     }
-    if ((m.x > 0.5 && m.x < 1.5) || (m.x > 3.5 && m.x < 4.5)) return sc + rotA(p - sc, sp.xyz, uAnim * sp.w);
-    if (m.x > 1.5 && m.x < 2.5) { vec4 o = orbOf(m.y); vec3 q = rotA(p, o.xyz, uAnim * o.w); return sc + rotA(q - sc, sp.xyz, uAnim * sp.w); }
-    return p;
+    if (m.x > 1.5 && m.x < 2.5) p = onOrbit(p, m.y);
+    return (m.x > 0.5 && m.x < 2.5) || (m.x > 3.5 && m.x < 4.5) ? sc + spun * (p - sc) : p;
   }
-  vec3 moveN(vec3 n, vec3 m, vec4 sp) {
+  vec3 moveN(vec3 n, vec3 m, mat3 spun) {
     if (m.x > 6.5 && m.x < 7.5) return uBR[int(m.y + 0.5)] * n;
-    if ((m.x > 0.5 && m.x < 1.5) || (m.x > 3.5 && m.x < 4.5)) return rotA(n, sp.xyz, uAnim * sp.w);
-    if (m.x > 1.5 && m.x < 2.5) { vec4 o = orbOf(m.y); return rotA(rotA(n, o.xyz, uAnim * o.w), sp.xyz, uAnim * sp.w); }
-    return n;
+    if (m.x > 1.5 && m.x < 2.5) n = onOrbit(n, m.y);
+    return (m.x > 0.5 && m.x < 2.5) || (m.x > 3.5 && m.x < 4.5) ? spun * n : n;
   }
 
   // The knot's centre line, and the straight end of thread (s < 0) that is still to be pulled into it.
@@ -270,7 +269,7 @@ const dotsVertex = /* glsl */ `
       float u = aToM.y, s = u - 1.0 + smoothstep(0.08, 1.0, uMorph);
       float e = smoothstep(0.0, 1.0, (uMorph - (1.0 - u) * 0.3 - r2 * 0.06) / 0.24);
       vec3 q = uKnotM * knotLine(s) + (aTo - uKnotM * knotLine(u)) * mix(0.32, 1.0, smoothstep(0.55, 1.0, uMorph));
-      p = mix(rotA(pF, vec3(0.0, 0.0, 1.0), -2.2 * e), moveP(q, aToM, uSpinT, uSpinTC), e);
+      p = mix(rotA(pF, vec3(0.0, 0.0, 1.0), -2.2 * e), uSpinTC + uSpunT * (q - uSpinTC), e);
       em = smoothstep(0.25, 0.8, e);
       path = e * (1.0 - smoothstep(0.7, 1.0, uMorph));
       seen = mix(1.0, (1.0 - smoothstep(0.35, 0.85, -s)) * (s < 0.0 ? 0.45 : 1.0) * mix(0.34, 1.0, smoothstep(0.5, 1.0, uMorph)), e); // a thin thread is a crowded one: dimmer
@@ -317,14 +316,14 @@ const dotsVertex = /* glsl */ `
   void main() {
     float r2 = fract(sin(aRand * 91.7) * 43758.5453);
 
-    vec3 pT = moveP(grown(mix(aTo, aAlt, aToM.x > 0.5 && aToM.x < 1.5 && aToM.y > 3.5 ? uAtomK.w : uAltK), aToM), aToM, uSpinT, uSpinTC), local;
+    vec3 pT = moveP(grown(mix(aTo, aAlt, aToM.x > 0.5 && aToM.x < 1.5 && aToM.y > 3.5 ? uAtomK.w : uAltK), aToM), aToM, uSpunT, uSpinTC), local;
     if (aToM.x < 0.5 && aToI.z > 3.5 && aToI.z < 4.5) pT += uPin;
     local = pT;
-    vec3 n = moveN(aToN, aToM, uSpinT);
+    vec3 n = moveN(aToN, aToM, uSpunT);
     float em = 1.0, path = 0.0, seen = 1.0;
     if (uMorph < 1.0) { // a finished shape skips the work of the one it came from
-      local = travel(moveP(grown(position, aFromM), aFromM, uSpinF, uSpinFC), pT, r2, em, path, seen);
-      n = mix(moveN(aFromN, aFromM, uSpinF), n, em);
+      local = travel(moveP(grown(position, aFromM), aFromM, uSpunF, uSpinFC), pT, r2, em, path, seen);
+      n = mix(moveN(aFromN, aFromM, uSpunF), n, em);
     }
     n = normalize(n + vec3(0.0, 0.0, 1e-4));
     // the knot's rope swells a little where the light passes
@@ -629,8 +628,25 @@ const dustFragment = /* glsl */ `
 `;
 
 // ---------- renderer ----------
-function start(shapes) {
+// Turning the shaders into graphics card code takes a second or more on Windows. Asked for before the shapes are built,
+// it happens meanwhile, and the page never freezes for it. start() makes its materials from the same code, so three.js
+// reuses these.
+const blend = () => ({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+function prepare() {
   const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+  // Reading back compiler messages makes the page wait for the compiler, so only do it while developing.
+  renderer.debug.checkShaderErrors = /^(localhost|127\.)/.test(location.hostname);
+  const gl = renderer.getContext(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(), g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3), 3));
+  for (const sh of [{ vertexShader: dotsVertex, fragmentShader: dotsFragment }, galaxyShaders(), { vertexShader: lightVertex, fragmentShader: lightFragment }, { vertexShader: dustVertex, fragmentShader: dustFragment }])
+    scene.add(new THREE.Points(g, new THREE.ShaderMaterial({ ...sh, ...blend() })));
+  let ready = null;
+  if (gl.getExtension('KHR_parallel_shader_compile')) ready = Promise.race([renderer.compileAsync(scene, camera).catch(() => {}), sleep(8000)]);
+  else { renderer.compile(scene, camera); gl.flush(); } // Firefox can't say when it is done, and only starts when flushed
+  return { renderer, ready };
+}
+
+function start(shapes, renderer) {
   const dpr = Math.min(devicePixelRatio, 2);
   renderer.setPixelRatio(dpr);
   renderer.setClearColor(0x0f110d, 1);
@@ -639,7 +655,7 @@ function start(shapes) {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
   const T15 = Math.tan((15 * Math.PI) / 180);
-  const pointsOpts = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
+  const pointsOpts = blend();
 
   // The dots. "position" holds the shape we are morphing from; aTo the one we are morphing to.
   const rand = new Float32Array(N);
@@ -675,6 +691,8 @@ function start(shapes) {
     uShift: { value: new THREE.Vector3() }, uScale: { value: 1 }, uDim: { value: 1 },
     uRingCenter: { value: new THREE.Vector3() }, uRingRadius: { value: 1 },
     uFxO: { value: 0 }, uFxR: { value: 1 }, uFxC: { value: new THREE.Vector3() }, uFxA: { value: new THREE.Vector3(0, 1, 0) },
+    uSpunF: { value: new THREE.Matrix3() }, uSpunT: { value: new THREE.Matrix3() }, uOrbM0: { value: new THREE.Matrix3() }, uOrbM1: { value: new THREE.Matrix3() }, uOrbM2: { value: new THREE.Matrix3() },
+    // (axis and rad/s; the dots get the matrices above, worked out once a frame by setTurns)
     uSpinF: { value: new THREE.Vector4() }, uSpinT: { value: new THREE.Vector4() },
     uSpinFC: { value: new THREE.Vector3() }, uSpinTC: { value: new THREE.Vector3() },
     uOrb0: { value: new THREE.Vector4() }, uOrb1: { value: new THREE.Vector4() }, uOrb2: { value: new THREE.Vector4() },
@@ -694,6 +712,11 @@ function start(shapes) {
     if (space.bodies.length !== BODIES) throw new Error(`The Voyager scene has ${space.bodies.length} bodies, not ${BODIES}`);
     space.bodies.forEach((B, k) => { U.uBC.value[k].fromArray(B.c); B.kick = 0; B.ang = 0; });
     U.uPla.value.fromArray(space.planet); U.uPlaA.value.fromArray(space.axis); U.uHome.value.fromArray(space.home); U.uDish.value.fromArray(space.dish);
+  }
+  const turnM = new THREE.Matrix4(), turnA = new THREE.Vector3();
+  const TURNS = [['uSpunF', 'uSpinF'], ['uSpunT', 'uSpinT'], ['uOrbM0', 'uOrb0'], ['uOrbM1', 'uOrb1'], ['uOrbM2', 'uOrb2']];
+  function setTurns() {
+    for (const [to, from] of TURNS) { const v = U[from].value; U[to].value.setFromMatrix4(turnM.makeRotationAxis(turnA.set(v.x, v.y, v.z), U.uAnim.value * v.w)); }
   }
   // Where every body of the Voyager scene is at time t. The spacecraft rolls slowly about its dish, which keeps
   // pointing at Earth; Saturn turns; Titan orbits; the rocks tumble and drift by, fading in and out at their ends.
@@ -790,7 +813,7 @@ function start(shapes) {
     if (i === 0) return intro; // placed with the loader ring (loader.markBox)
     // A phone on its side: the text takes the left, the shape sits in the right part of the screen.
     if (land && sc.mob.y === 'top') return { x: halfW * 0.5, y: -halfH * 0.04, s: sc.mob.s * 1.35 };
-    if (narrow) return { x: 0, y: sc.mob.y === 'top' ? halfH * 0.6 : sc.mob.y, s: sc.mob.s };
+    if (narrow) return { x: 0, y: sc.mob.y === 'top' ? halfH * (1 - 2 * REST) : sc.mob.y, s: sc.mob.s };
     // Sections laid out in columns either side (an evidence column, or .split) center the shape between them on wide screens.
     const two = twoCol[i] && innerWidth >= 1180 && page.dataset.mode !== 'plain';
     if (sc.desk.x === 'side' && two) return { x: 0, y: sc.desk.y, s: sc.desk.s * 0.8 };
@@ -1560,7 +1583,8 @@ function start(shapes) {
   if (flowShape) flow.M.fromArray(flowShape.flowM).transpose(); // (rows to columns)
   const RMAX = 1.3, TIP0 = 0.5, TIP1 = 0.86; // the arrow's length without spin, and what one unit of spin adds
   const viewQ = (side, yaw, out) => out.setFromAxisAngle(RIGHT, 0.46 * yaw).multiply(flow.a.setFromAxisAngle(UP, (1.35 - FAZ) * yaw)).multiply(flow.b.setFromAxisAngle(F0, side));
-  const windLay = () => { const l = layoutFor(3); return { x: l.x, y: l.y + (narrow ? 0.02 : 0.2), s: l.s * (land ? 0.86 : narrow ? 1.1 : 0.94) }; }; // room all round for the arrow
+  let pathY = null; // phones: the shape's height on its path, in the scene's units
+  const windLay = () => { const l = layoutFor(3); return { x: l.x, y: (pathY ?? l.y) + (narrow ? 0.02 : 0.2), s: l.s * (land ? 0.86 : narrow ? 1.1 : 0.94) }; }; // room all round for the arrow
   // Where the tip is on the screen, for a push of k toward `side`, seen from where the view is (q) or will be.
   function tipAt(side, k, q, lay, hx, hy) {
     const v = flow.v.set(0, TIP0 + TIP1 * k, (0.07 + 0.25 * k) * (q ? 1 - play.yaw : 0)).applyMatrix3(flow.M).multiplyScalar(lay.s);
@@ -1974,7 +1998,7 @@ function start(shapes) {
     requestAnimationFrame((now) => { last = now; frame(now); });
   };
 
-  let warmed = null;
+  let warmed = null, gentleUntil = 0;
   const fpsEl = document.querySelector('.fps'); let fpsAt = 0, fpsN = 0;
   let hereTf = '', hereOp = '', hintOp = '';
   const hintEl = document.querySelector('.hint');
@@ -1994,7 +2018,7 @@ function start(shapes) {
     U.uAssemble.value = assemble;
     U.uTime.value = reduce ? 0 : t;
     U.uAnim.value = reduce ? 0 : t * ANIM_SPEED;
-    if (!ready && assemble > 0.55) {
+    if (!ready && assemble > 0.35) {
       ready = true;
       page.dataset.phase = 'ready';
       // Once faded, take the finished progress bar out of the accessibility tree.
@@ -2024,10 +2048,9 @@ function start(shapes) {
       if (trip.whole && was !== trip.scene && !reduce) shineStart = t;
     }
 
-    // Phones: leaving the intro, the black hole scrolls up with the page itself, exactly under the finger, until
-    // it reaches the place where the first section's shape sits, and stays there. It dims while the work list
-    // passes over it. Everywhere else a shape eases to its section's place.
-    const scrub = narrow && !ex.active && introP > 0 && introP < 1 && activeScene <= 1 && trip.at.b <= 1;
+    // Phones: the shape's height follows the scroll (phonePath in journey.js), and the black hole shrinks and dims
+    // while the work list passes over it. Everywhere else a shape eases to its section's place.
+    const scrub = narrow && !ex.active && !trip.jumping && introP > 0 && introP < 1 && activeScene <= 1 && trip.at.b <= 1;
     const mixP = smooth(0.15, 0.85, trip.at.p); // between two sections, the place and size change with the scroll too
     let L = layoutFor(activeScene);
     if (!trip.whole && !ex.active) {
@@ -2036,16 +2059,15 @@ function start(shapes) {
     }
     if (scrub) {
       const a = layoutFor(0), b = layoutFor(1), q = smooth(0, 0.9, introP);
-      const up = introP * introH * ((2 * halfH) / VH), room = b.y - a.y;
-      L = { x: a.x + (b.x - a.x) * q, y: a.y + (room > 0 ? Math.min(up, room) : room * q), s: a.s + (b.s - a.s) * q };
+      L = { x: a.x + (b.x - a.x) * q, y: a.y + (b.y - a.y) * q, s: a.s + (b.s - a.s) * q };
     }
+    const onPath = narrow && !land && !ex.active && !reduce && sceneBoxes.length === SCENES.length;
+    if (onPath && !trip.jumping) {
+      pathY = L.y = (1 - 2 * phonePath(sceneBoxes, VH, (1 - layoutFor(0).y / halfH) / 2, SCENES.length)) * halfH;
+    } else pathY = null;
+    if (trip.jumping || play.wind) gentleUntil = now + 500; // a link, or the push arrow, moves the shape: ease there
     if (activeScene === 3 && trip.whole && play.wind) L = windLay(); // room for the arrow on every side
-    // Phones: the thread runs through the gap between two sections, and rides up with the next one.
-    if (narrow && !land && !trip.whole && !ex.active && sceneBoxes[trip.at.b]) {
-      const top = Math.min(0.62, Math.max(0, sceneBoxes[trip.at.b].top / VH));
-      L.y -= top * 2 * halfH * smooth(0, 0.35, trip.at.p);
-    }
-    const k = reduce ? 1 : ease(dt, scrub ? 30 : trip.whole ? (narrow ? 12 : 2.5) : narrow ? 24 : 9);
+    const k = reduce ? 1 : ease(dt, onPath ? (now < gentleUntil ? 9 : 30) : scrub ? 30 : trip.whole ? (narrow ? 12 : 2.5) : narrow ? 24 : 9);
     U.uShift.value.x += (L.x - U.uShift.value.x) * k;
     U.uShift.value.y += (L.y - U.uShift.value.y) * k;
     U.uScale.value += (L.s - U.uScale.value) * k;
@@ -2152,6 +2174,7 @@ function start(shapes) {
       galWant, U.uShift.value.x / halfW, U.uShift.value.y / halfH, narrow, (1.12 * U.uScale.value) / halfH,
       ex.active ? ex.cur : null, ex.active ? U.uShift.value.x / halfW : undefined, ex.active ? U.uShift.value.y / halfH : undefined);
     placeMarkInGalaxy();
+    setTurns();
     renderer.clear();
     if (warm.length && frameNo % 5 === 0) { scene.add(warm[0]); warmed = warm.shift(); }
     if (galaxy.on > 0.003) renderer.render(galaxy.scene, galaxy.camera);

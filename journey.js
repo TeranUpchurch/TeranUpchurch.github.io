@@ -4,6 +4,31 @@
 
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
 
+// Phones: how far down the screen a shape is (0 top, 1 bottom), from the scroll position alone. It rides up with its
+// section to REST, then drifts slowly down behind the text while the section is read, so when the next section comes up
+// it is already there to meet it: one unhurried curve, never faster than the page itself.
+export const REST = 0.225;       // where a shape sits when its section arrives
+const MEET = 0.68, RAIN = 0.5;   // where the drift meets the next section; the code rain fills the screen instead
+const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
+const smax = (a, b, k) => -smin(-a, -b, k);
+export function phonePath(boxes, vh, intro, count) {
+  const top = (i) => boxes[i].top / vh;
+  const place = (i) => {
+    const t = top(i);
+    if (i === 0) { // the black hole starts off with the page, slows, and sinks back a little
+      const u = Math.max(0, -t), q = clamp01((u - 0.1) / 0.65);
+      return intro - 0.08 * (1 - Math.exp(-u / 0.08)) + 0.14 * q * q * (3 - 2 * q);
+    }
+    const next = boxes[i + 1] ? top(i + 1) - t : 2, slope = (MEET - REST) / Math.max(0.5, next - (MEET - REST));
+    return smax(REST + t, REST - slope * t, 0.06);
+  };
+  let i = 0;
+  while (i < count - 1 && boxes[i + 1] && top(i + 1) <= 0) i++;
+  if (i === count - 1) return RAIN;
+  if (i === count - 2) { const y = place(i), q = clamp01((0.75 - top(i + 1)) / 0.7); return y + (RAIN - y) * q * q * (3 - 2 * q); }
+  return smin(place(i), place(i + 1), 0.1);
+}
+
 export function makeJourney(count) {
   const want = { a: 0, b: 0, p: 1 };  // what the scroll position asks for
   const at = { a: 0, b: 0, p: 1 };    // what is drawn: follows, and only changes pair when a shape is whole
@@ -64,5 +89,6 @@ export function makeJourney(count) {
     get scene() { return at.p >= 0.5 ? at.b : at.a; },  // the nearer one
     jumpTo(i, y0, y1) { if (Math.abs(i - this.scene) > 1) jump = { a: this.scene, b: i, y0, y1, until: performance.now() + 4000 }; },
     cancelJump() { jump = null; },
+    get jumping() { return !!jump; },
   };
 }
