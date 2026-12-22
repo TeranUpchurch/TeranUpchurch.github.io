@@ -1339,14 +1339,14 @@ html.exploring, html.exploring body { overflow: hidden; overscroll-behavior: non
 .yr-key.saying .say { opacity: 1; }
 
 /* A slight tint per project, shared by its dots (main.js) and its accents. Dot view only. */
-.js .page:not([data-mode="plain"]) #slac { --color-tech: color-mix(in srgb, #7fb0dc var(--tint, 55%), #7fa8a3); }
-.js .page:not([data-mode="plain"]) #nutrition { --color-tech: color-mix(in srgb, #8cc06a var(--tint, 55%), #7fa8a3); }
-.js .page:not([data-mode="plain"]) #baseball { --color-tech: color-mix(in srgb, #dc9468 var(--tint, 55%), #7fa8a3); }
-.js .page:not([data-mode="plain"]) #proofs { --color-tech: color-mix(in srgb, #a894e0 var(--tint, 55%), #7fa8a3); }
-.page[data-scene="1"] :is(.scale, .figs) { --color-tech: color-mix(in srgb, #7fb0dc var(--tint, 55%), #7fa8a3); }
-.page[data-scene="2"] :is(.scale, .figs) { --color-tech: color-mix(in srgb, #8cc06a var(--tint, 55%), #7fa8a3); }
-.page[data-scene="3"] :is(.scale, .figs) { --color-tech: color-mix(in srgb, #dc9468 var(--tint, 55%), #7fa8a3); }
-.page[data-scene="4"] :is(.scale, .figs) { --color-tech: color-mix(in srgb, #a894e0 var(--tint, 55%), #7fa8a3); }
+.js .page:not([data-mode="plain"]) #slac { --color-tech: color-mix(in srgb, #7fb0dc 90%, #7fa8a3); }
+.js .page:not([data-mode="plain"]) #nutrition { --color-tech: color-mix(in srgb, #8cc06a 90%, #7fa8a3); }
+.js .page:not([data-mode="plain"]) #baseball { --color-tech: color-mix(in srgb, #dc9468 90%, #7fa8a3); }
+.js .page:not([data-mode="plain"]) #proofs { --color-tech: color-mix(in srgb, #a894e0 90%, #7fa8a3); }
+.page[data-scene="1"] :is(.scale, .figs) { --color-tech: color-mix(in srgb, #7fb0dc 90%, #7fa8a3); }
+.page[data-scene="2"] :is(.scale, .figs) { --color-tech: color-mix(in srgb, #8cc06a 90%, #7fa8a3); }
+.page[data-scene="3"] :is(.scale, .figs) { --color-tech: color-mix(in srgb, #dc9468 90%, #7fa8a3); }
+.page[data-scene="4"] :is(.scale, .figs) { --color-tech: color-mix(in srgb, #a894e0 90%, #7fa8a3); }
 
 /* see warmPaint in main.js */
 .warm { position: fixed; inset: 0; z-index: 0; overflow: hidden; opacity: 0.004; pointer-events: none; }

@@ -637,20 +637,18 @@ export function buildGWaves(seed = 97) {
   c.motion(1);
   for (const sgn of [1, -1]) {
     c.group('Neutron star', 'About 1.4 times the Sun’s mass, packed into a ball roughly 20 km across');
-    const p = [sgn * rb, depth + 0.085, 0], from = c.n;
+    const p = [sgn * rb, depth + 0.085, 0];
     sphere(c, rand, p, 0.085, 3600, 2, 0.8);
     for (let k = 0; k < 900; k++) { // a faint glow
       const u = rand() * 2 - 1, ph = rand() * Math.PI * 2, w = Math.sqrt(1 - u * u), r = 0.1 + rand() * 0.06;
       c.add(p[0] + w * Math.cos(ph) * r, p[1] + u * r, p[2] + w * Math.sin(ph) * r, w * Math.cos(ph), u, w * Math.sin(ph), -0.5, 0.9, 2);
     }
-    c.shiftFrom(from, () => [-0.86 * p[0], -0.03, 0]); // the trick: they spiral together and merge
   }
   c.group('Orbit', 'Gravitational waves carry energy away, so the pair slowly spirals inward');
   for (let k = 0; k < 1600; k++) {
     const a = rand() * Math.PI * 2;
     if (Math.floor((a / (Math.PI * 2)) * 90) % 2) continue;
     c.add(rb * Math.cos(a), depth + 0.085, rb * Math.sin(a), 0, 1, 0, -0.3, 0.8, 4);
-    c.shift(-0.86 * rb * Math.cos(a), -0.03, -0.86 * rb * Math.sin(a));
   }
   // the sheet: a square grid clipped to a circle, built flat in x-z (normal +y)
   c.motion(7);

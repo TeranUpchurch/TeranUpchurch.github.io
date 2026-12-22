@@ -8,8 +8,8 @@ internship, a glucose molecule for the Campus Nutrition Planner, airflow around 
 (the Magnus effect) for Baseball Trends, a trefoil knot for the Lean proofs, and two orbiting neutron stars sending gravitational waves across a sheet of spacetime for contact.
 The cursor is a small light that the shapes turn toward.
 
-Shapes can be played with: drag to turn them, and each has one trick (excite an electron, pluck a bond, change the
-ball's spin, pull the knot tight, merge the stars). Each project has a slight tint of its own.
+Shapes can be played with: drag to turn them, and most have a trick (excite an electron, pluck a bond, change the
+ball's spin, pull the knot tight; the neutron stars only turn). Each project has a slight tint of its own.
 
 ## Going back
 
