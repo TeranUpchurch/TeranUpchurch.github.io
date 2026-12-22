@@ -8,6 +8,19 @@ internship, a glucose molecule for the Campus Nutrition Planner, airflow around 
 (the Magnus effect) for Baseball Trends, a trefoil knot for the Lean proofs, and two orbiting neutron stars sending gravitational waves across a sheet of spacetime for contact.
 The cursor is a small light that the shapes turn toward.
 
+Shapes can be played with: drag to turn them, and each has one trick (excite an electron, pluck a bond, change the
+ball's spin, pull the knot tight, merge the stars). Each project has a slight tint of its own.
+
+## Going back
+
+The site as it was before the scroll-driven motion is tagged `v1-before-journey`. To restore it without losing any history:
+
+```powershell
+git restore --source v1-before-journey --staged --worktree .
+```
+
+Then commit and push.
+
 ## Built for recruiters
 
 - The first screen shows name, role, school, availability, and links to all three projects. Nothing waits on the intro.
@@ -25,7 +38,10 @@ The cursor is a small light that the shapes turn toward.
 - `index.html`: page text and the loader
 - `styles.css`: layout and type (moss-black and sage)
 - `main.js`: renderer, shaders, loader, morphing, light, glint and shine
-- `shapes.js`: generates every shape in the browser (no 3D model is downloaded)
+- `shapes.js`: generates every shape in the browser (no 3D model is downloaded), and where each dot goes in its trick
+- `journey.js`: turns the scroll position into "between these two shapes, this far along", so the dots stream from one to the next and back
+- `glide.js`: smooth wheel scrolling that settles on sections
+- `play.js`: numbers that count up, titles that settle, and evidence that answers when pointed at
 - `mark.svg`: the logo and favicon; `apple-touch-icon.png`, `icon-192.png`, `icon-512.png` and `site.webmanifest` for home screens
 - `og.jpg`: 1200×630 link preview image
 - `img/`: real screenshots of the live apps

@@ -689,7 +689,7 @@ function start(shapes) {
     if (!tap || !e.isPrimary) return;
     const dx = Math.abs(e.clientX - tap.x), dy = Math.abs(e.clientY - tap.y);
     if (dx > 16 && dx > 2.5 * dy) tap.steer = true;
-    if (tap.steer) onPointer(e);
+    if (tap.steer && !(play.down && play.down.moved)) onPointer(e);
   }, { passive: true });
   addEventListener('pointerup', (e) => {
     if (tap && !tap.steer && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 10 && performance.now() - tap.t < 500) onPointer(e);
@@ -1152,7 +1152,7 @@ function start(shapes) {
   }
   function buildCap(i) {
     figCap.textContent = caps[i] || '';
-    if (TRY[i] && !used.has(i) && !reduce) { const b = document.createElement('b'); b.textContent = TRY[i]; figCap.appendChild(b); }
+    if (TRY[i] && !used.has(i) && !reduce && innerHeight >= 560) { const b = document.createElement('b'); b.textContent = TRY[i]; figCap.appendChild(b); }
     capH = 0;
   }
   function buildFigs(i) {
@@ -1273,7 +1273,7 @@ function start(shapes) {
   const onShape = (e) => {
     if (!playable() || !e.target.matches || !e.target.matches('.panel, .scene, .page, .stage, canvas, body, html')) return false;
     const [x, y] = world(e.clientX, e.clientY);
-    return Math.hypot(x - U.uShift.value.x, y - U.uShift.value.y) < 1.45 * U.uScale.value;
+    return Math.hypot(x - U.uShift.value.x, y - U.uShift.value.y) < (e.pointerType === 'mouse' ? 1.45 : 2.5) * U.uScale.value; // fingers need more room
   };
   const ripple = (x, y, amp = 1) => { const w = world(x, y); U.uRip.value.set(w[0], w[1], 0, amp); play.rip = 0; };
   const qd = new THREE.Quaternion(), qe = new THREE.Euler(), qm = new THREE.Matrix4(), q1 = new THREE.Quaternion();
@@ -1311,6 +1311,7 @@ function start(shapes) {
       const ax = Math.abs(e.clientX - d.x0), ay = Math.abs(e.clientY - d.y0);
       if (d.touch ? !(ax > 12 && ax > 1.6 * ay) : ax + ay < 5) return; // a finger must go clearly sideways
       d.moved = true; markUsed();
+      if (d.touch) touchAt = -1e9; // a swipe is not a request for a label
     }
     d.x = e.clientX; d.y = e.clientY; play.last = performance.now();
     if (activeScene === 3) play.spinGoal = Math.min(1.3, Math.max(0, play.spinGoal + dx / 240));
@@ -1433,6 +1434,7 @@ function start(shapes) {
       text = A.m && B.m ? sayMeters(Math.exp(Math.log(A.m) + (Math.log(B.m) - Math.log(A.m)) * q)) : near.m ? sayMeters(near.m) : near.say;
       op = smooth(0.05, 0.2, p) * (A.m && B.m ? 1 : Math.min(1, Math.abs(p - 0.5) * 6)) * (1 - 0.45 * smooth(0.9, 1, p));
     }
+    if (innerHeight < 560) op = 0; // short screens: no room beside the caption
     if (note && trip.whole) { text = play.note; op = 1; }
     scaleEl.classList.toggle('note', note && trip.whole);
     if (ex.active) op = 0;
