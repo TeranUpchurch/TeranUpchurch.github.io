@@ -1397,8 +1397,15 @@ html.exploring, html.exploring body { overflow: hidden; overscroll-behavior: non
 :is(html:not(.js) .page, .page[data-mode="plain"]) #colophon .panel > .made-nums { margin-top: 26px !important; max-width: none; }
 :is(html:not(.js) .page, .page[data-mode="plain"]) #colophon .panel > .made { margin-top: 28px !important; max-width: none; }
 
-/* A click's shockwave: a thin ring of light, sized and faded by main.js. */
-.shock { position: fixed; left: -100px; top: -100px; z-index: 1; width: 200px; height: 200px; border-radius: 50%; opacity: 0; pointer-events: none; will-change: transform, opacity;
-  background: radial-gradient(closest-side, transparent 80%, color-mix(in srgb, var(--color-paper) 14%, transparent) 95%, color-mix(in srgb, var(--color-paper) 70%, transparent) 99%, transparent 100%); }
-.page[data-mode="plain"] .shock, html:not(.js) .shock { display: none; }
-@media print { .shock { display: none; } }
+
+/* Back to top: in the corner from the first project on. On phones it steps aside while the page is read downward. */
+.to-top { position: fixed; z-index: 7; right: 20px; bottom: 20px; display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 13px 0 11px; border-radius: 18px;
+  font: 12px var(--font-mono); letter-spacing: 0.04em; text-decoration: none; color: var(--color-paper); background: rgb(24 27 21 / 0.92); border: 1px solid color-mix(in srgb, var(--color-paper) 24%, transparent);
+  transition: opacity 0.3s, visibility 0.3s, translate 0.3s var(--ease-out), border-color 0.2s, background 0.2s; }
+.to-top:hover { background: rgb(36 41 31 / 0.96); border-color: color-mix(in srgb, var(--color-paper) 55%, transparent); }
+.to-top:focus-visible { outline: 2px solid var(--color-paper); outline-offset: 3px; }
+.page:is([data-scene="0"], [data-explore]) .to-top { opacity: 0; visibility: hidden; translate: 0 8px; }
+@media (max-width: 900px), (max-height: 480px) { .to-top { right: 12px; bottom: 14px; min-height: 44px; min-width: 44px; padding: 0; justify-content: center; border-radius: 50%; } .to-top span { display: none; }
+  .page[data-down] .to-top { opacity: 0; visibility: hidden; translate: 0 8px; } }
+html:not(.js) .to-top { display: none; }
+@media print { .to-top { display: none !important; } }

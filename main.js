@@ -1,6 +1,6 @@
 import { makeGalaxy } from './galaxy.js?v=a0d9b30d';
-import { makeJourney } from './journey.js?v=fe825942';
-import { N, MARK_PA, buildMark, buildGlucose, buildMagnus, buildTrefoil, buildAtom, buildRain, buildGWaves } from './shapes.js?v=a607e1f0';
+import { makeJourney } from './journey.js?v=40e4b020';
+import { N, MARK_PA, buildMark, buildGlucose, buildMagnus, buildTrefoil, buildAtom, buildRain, buildGWaves } from './shapes.js?v=de66f9ac';
 
 // three.js is loaded only when the dots are shown, so Plain view never downloads it.
 let THREE;
@@ -51,6 +51,15 @@ function setScene(i) {
   onScene(i);
 }
 const sections = [...document.querySelectorAll('section[data-scene]')];
+// Which way the page is being read: on phones the back-to-top button hides on the way down (styles.css).
+let readAt = scrollY;
+addEventListener('scroll', () => {
+  const d = scrollY - readAt;
+  if (scrollY + innerHeight > document.documentElement.scrollHeight - 60) { readAt = scrollY; delete page.dataset.down; return; } // the end of the page
+  if (Math.abs(d) < 24) return;
+  readAt = scrollY;
+  if (d > 0) page.dataset.down = ''; else delete page.dataset.down;
+}, { passive: true });
 const io = new IntersectionObserver(
   (entries) => {
     for (const en of entries) {
@@ -154,6 +163,8 @@ const dotsVertex = /* glsl */ `
   // Play (see the tricks below): how far each dot is toward its other place, the visitor's own turn,
   // the pointer's glow (xy, strength) and a shockwave of light (xy, radius, strength).
   uniform float uAltK, uNoSpin;
+  uniform vec4 uAtomK;        // the atom: how far each ring (x, y, z) has grown, and how far the nucleus (w) has come apart
+  uniform vec3 uTri;          // the knot's three colors: where the painting began, how far round it is, how strong
   uniform vec3 uPlC, uPtr;
   uniform vec2 uPl;           // glucose: energy spreading along the bonds from uPlC (radius, strength)
   uniform int uMode;          // which section the dots are travelling to: each has its own way of arriving
@@ -168,6 +179,7 @@ const dotsVertex = /* glsl */ `
   attribute vec3 aAlt;
   attribute float aRand, aOrder;
   varying float vB, vA, vShine, vGlint, vLens;
+  varying vec4 vTint;
   ${EASE}
   mat3 rotY(float a) { float c = cos(a), s = sin(a); return mat3(c, 0., -s, 0., 1., 0., s, 0., c); }
   mat3 rotX(float a) { float c = cos(a), s = sin(a); return mat3(1., 0., 0., 0., c, s, 0., -s, c); }
@@ -286,17 +298,26 @@ const dotsVertex = /* glsl */ `
     return p;
   }
 
+  // A ring of the atom and its electron, grown to a higher orbit (kind 2: electron k; kind 1, params 1 to 3: rings).
+  vec3 grown(vec3 p, vec3 m) {
+    if (m.x > 1.5 && m.x < 2.5) return p * (1.0 + 0.2 * (m.y < 0.5 ? uAtomK.x : (m.y < 1.5 ? uAtomK.y : uAtomK.z)));
+    if (m.x > 0.5 && m.x < 1.5 && m.y > 0.5) return p * (1.0 + (m.y < 1.5 ? 0.2 * uAtomK.x : (m.y < 2.5 ? 0.2 * uAtomK.y : (m.y < 3.5 ? 0.2 * uAtomK.z : 0.0))));
+    return p;
+  }
+
   void main() {
     float r2 = fract(sin(aRand * 91.7) * 43758.5453);
 
-    vec3 pT = moveP(mix(aTo, aAlt, uAltK), aToM, uSpinT, uSpinTC), local = pT;
+    vec3 pT = moveP(grown(mix(aTo, aAlt, aToM.x > 0.5 && aToM.x < 1.5 && aToM.y > 3.5 ? uAtomK.w : uAltK), aToM), aToM, uSpinT, uSpinTC), local = pT;
     vec3 n = moveN(aToN, aToM, uSpinT);
     float em = 1.0, path = 0.0, seen = 1.0;
     if (uMorph < 1.0) { // a finished shape skips the work of the one it came from
-      local = travel(moveP(position, aFromM, uSpinF, uSpinFC), pT, r2, em, path, seen);
+      local = travel(moveP(grown(position, aFromM), aFromM, uSpinF, uSpinFC), pT, r2, em, path, seen);
       n = mix(moveN(aFromN, aFromM, uSpinF), n, em);
     }
     n = normalize(n + vec3(0.0, 0.0, 1e-4));
+    // the knot's rope swells a little where the light passes
+    if (uLap.y > 0.0 && aToM.x > 3.5 && aToM.x < 4.5 && uMorph >= 1.0) { float q = fract(uLap.x - aToM.y + 0.5) - 0.5; local += n * 0.05 * uLap.y * exp(-q * q * 700.0); }
     vec3 mot = em < 0.5 ? aFromM : aToM;
     vec4 info = mix(aFromI, aToI, em);
     float part = em < 0.5 ? aFromI.z : aToI.z;
@@ -331,12 +352,14 @@ const dotsVertex = /* glsl */ `
     }
     lp += n * sin(uTime * 1.4 + aRand * 60.0) * 0.006;
     vec3 home = lp + uShift;
-    // The dots around the pointer glow, and a click sends a small shockwave of light across them. Nothing moves.
+    // The dots around the pointer glow, and a click sends a small shockwave through them: a
+    // bright front, and a slight shake as it passes. The pointer also parts them very slightly.
     float ripple = 0.0, glow = 0.0;
-    if (uPtr.z > 0.001) { vec2 d = home.xy - uPtr.xy; glow = uPtr.z * exp(-dot(d, d) / 0.035); }
+    if (uPtr.z > 0.001) { vec2 d = home.xy - uPtr.xy; float r = length(d) + 1e-4; glow = uPtr.z * exp(-r * r / 0.035); home.xy += d / r * uPtr.z * 0.013 * smoothstep(0.0, 0.12, r) * exp(-r * r / 0.05); }
     if (uRip.w > 0.001) { // a thin bright front with a short, fading tail behind it
-      float q = length(home.xy - uRip.xy) - uRip.z;
-      ripple = uRip.w * (q > 0.0 ? exp(-q * q * 900.0) : 0.7 * exp(-q * q * 260.0) + 0.3 * exp(q * 7.0));
+      vec2 d = home.xy - uRip.xy; float r = length(d) + 1e-4, q = r - uRip.z;
+      if (q < 0.0) home.xy += d / r * uRip.w * 0.016 * sin(-q * 20.0) * exp(q * 6.0) * smoothstep(0.0, 0.1, r);
+      ripple = uRip.w * (q > 0.0 ? exp(-q * q * 900.0) : 0.6 * exp(-q * q * 220.0) + 0.4 * exp(q * 6.0));
     }
 
     // Entrance: leave the loader ring in the order it filled, arc forward, land.
@@ -404,11 +427,19 @@ const dotsVertex = /* glsl */ `
       b *= mix(1.0, (0.5 + 1.15 * max(f.y, 0.0)) * edge * mix(0.45, 1.0, nearStars), gwW);
     }
     // Knot (kind 4): three soft lights run along the knot.
+    vTint = vec4(0.0);
     float knotW = (aFromM.x > 3.5 && aFromM.x < 4.5 ? 1.0 - em : 0.0) + (aToM.x > 3.5 && aToM.x < 4.5 ? em : 0.0);
     if (knotW > 0.0) {
       float g = fract(mot.y * 3.0 - uAnim * 0.065);
       b *= mix(1.0, 0.75 + 1.7 * pow(g, 10.0), knotW);
       float q = fract(uLap.x - mot.y);                       // one light running a whole lap, with a tail behind it
+      // Three colors, one for each stretch between the places where the rope passes under: the light paints them on as
+      // it runs round. All three meet at every crossing, which is a proof that the knot cannot be untied.
+      if (uTri.z > 0.001) {
+        float done = smoothstep(0.0, 0.015, uTri.y * 1.02 - fract(mot.y - uTri.x)), arc = floor(fract(mot.y - 0.04305) * 3.0);
+        vTint = vec4(arc < 0.5 ? vec3(0.36, 0.66, 0.95) : (arc < 1.5 ? vec3(0.97, 0.56, 0.34) : vec3(0.56, 0.86, 0.38)), done * uTri.z * knotW);
+        b *= 1.0 + 0.5 * vTint.a;
+      }
       b *= 1.0 + knotW * uLap.y * (3.2 * exp(-q * 16.0) + 2.0 * exp(-(1.0 - q) * 90.0));
     }
     // Lensed light (kinds 5 and 6, the black hole). Each point of the arcs over and under the hole is an image of
@@ -449,8 +480,8 @@ const dotsVertex = /* glsl */ `
 
     // The part under the cursor lights up.
     float hi = uHi > 0.5 && abs(mot.z - uHi) < 0.5 && em > 0.99 ? uHiK : 0.0;
-    b *= 1.0 + hi * 1.1 + glow * 1.15 + ripple * 1.7;
-    b += glow * 0.05 * r2;
+    b *= 1.0 + hi * 1.1 + glow * 1.15 + ripple * 2.6;
+    b += (glow * 0.05 + ripple * 0.16) * r2;
     if (uPl.y > 0.001) { float q = (length(aTo - uPlC) - uPl.x) / 0.16; b *= 1.0 + uPl.y * exp(-q * q); }
 
     // Code rain (part 7.x): each column's light falls at its own speed; glyphs glow as it passes.
@@ -486,7 +517,7 @@ const dotsVertex = /* glsl */ `
     if (uKeep < 1.0) seen *= smoothstep(uKeep, uKeep - 0.08, float(gl_VertexID) / DOTS) / sqrt(uKeep);
     vB = b * uDim * seen;
     vA = mix(0.75, 1.0, e);
-    vShine = max(max(shine * 0.45, rainHead * rF), hi * 0.55);
+    vShine = max(max(shine * 0.45, rainHead * rF), max(hi * 0.55, min(ripple, 1.0) * 0.8));
     vGlint = glint;
     vLens = max(max(isLens, rainTrail * rF * 0.8), arrowW * 0.8); // the spin arrow takes the blue tint too
     gl_PointSize = uSize * (0.45 + r2 * r2 * 1.3) * (1.0 + shine * 0.08) / -mv.z;
@@ -496,6 +527,7 @@ const dotsVertex = /* glsl */ `
 const dotsFragment = /* glsl */ `
   uniform vec3 uInk, uBlue, uCream;
   varying float vB, vA, vShine, vGlint, vLens;
+  varying vec4 vTint;
   void main() {
     vec2 c = gl_PointCoord - 0.5;
     float r = length(c);
@@ -504,6 +536,7 @@ const dotsFragment = /* glsl */ `
     vec3 ink = mix(uInk, uCream, vShine * 0.6);
     ink = mix(ink, uBlue, vLens * 0.6);
     ink = mix(ink, uBlue, vGlint * 0.45);
+    ink = mix(ink, vTint.rgb, vTint.a);
     gl_FragColor = vec4(ink * vB * a, 1.0);
   }
 `;
@@ -590,7 +623,7 @@ function start(shapes) {
   geo.setAttribute('aRand', new THREE.BufferAttribute(rand, 1));
 
   const U = {
-    uAnim: { value: 0 }, uTime: { value: 0 }, uAssemble: { value: reduce ? 1 : 0 }, uMorph: { value: 1 }, uAltK: { value: 0 }, uMode: { value: 1 }, uKeep: { value: 1 }, uHiK: { value: 0 }, uKnotM: { value: new THREE.Matrix3() },  uNoSpin: { value: 0 }, uLap: { value: new THREE.Vector2() }, uBurst: { value: new THREE.Vector2() }, uRainH: { value: 4.8 }, uGap: { value: new THREE.Vector4(-9, -9, -9, -9) }, uGapDim: { value: 0.16 }, uPlC: { value: new THREE.Vector3() }, uPl: { value: new THREE.Vector2() },
+    uAnim: { value: 0 }, uTime: { value: 0 }, uAssemble: { value: reduce ? 1 : 0 }, uMorph: { value: 1 }, uAltK: { value: 0 }, uAtomK: { value: new THREE.Vector4() }, uTri: { value: new THREE.Vector3() }, uMode: { value: 1 }, uKeep: { value: 1 }, uHiK: { value: 0 }, uKnotM: { value: new THREE.Matrix3() },  uNoSpin: { value: 0 }, uLap: { value: new THREE.Vector2() }, uBurst: { value: new THREE.Vector2() }, uRainH: { value: 4.8 }, uGap: { value: new THREE.Vector4(-9, -9, -9, -9) }, uGapDim: { value: 0.16 }, uPlC: { value: new THREE.Vector3() }, uPl: { value: new THREE.Vector2() },
     uPtr: { value: new THREE.Vector3() }, uRip: { value: new THREE.Vector4() }, uGrab: { value: new THREE.Matrix3() },
     uSize: { value: 30 * dpr }, uGlint: { value: -9 }, uShine: { value: 99 },
     uHead: { value: new THREE.Vector2() }, uLight: { value: new THREE.Vector3(0, 1.3, 2.6) },
@@ -843,6 +876,8 @@ function start(shapes) {
     for (let k = 0; k < sampN; k++) {
       const G = gs[sampG[k]], P = G.pts, i = sampI[k], kind = G.kind;
       let x = P[i], y = P[i + 1], z = P[i + 2];
+      const part = kind === 2 ? G.param : kind === 1 ? G.param - 1 : -1; // a ring of the atom (0 to 2), or its nucleus (3)
+      if (part >= 0 && play.orbK[part] > 0.001) { const f = 1 + (part > 2 ? 1 : 0.2) * play.orbK[part]; x *= f; y *= f; z *= f; }
       if (kind === 2) { const M = RO[Math.round(G.param)], a = x, b = y, c = z; x = M[0] * a + M[1] * b + M[2] * c; y = M[3] * a + M[4] * b + M[5] * c; z = M[6] * a + M[7] * b + M[8] * c; }
       if (kind === 1 || kind === 2 || kind === 4) { const a = x - scx, b = y - scy, c = z - scz; x = RS[0] * a + RS[1] * b + RS[2] * c + scx; y = RS[3] * a + RS[4] * b + RS[5] * c + scy; z = RS[6] * a + RS[7] * b + RS[8] * c + scz; }
       // scale, turn toward the light (rotX, then rotY), shift, project
@@ -1423,12 +1458,12 @@ function start(shapes) {
   // Every trick shows something true about the shape. They run only when asked, on a finished shape.
   const RPM = 2300; // about what a big-league four-seam fastball spins at
   const TRY = touchFirst
-    ? { 1: 'Swipe it sideways to turn · tap to excite an electron', 2: 'Swipe it sideways to turn · tap an atom to light its bonds', 3: 'Tap or swipe around the ball to move the wind', 4: 'Tap to send a light round it · hold to pull it tight', 5: 'Swipe it sideways to turn · tap to send out a wave' }
-    : { 1: 'Drag to turn it · click to excite an electron', 2: 'Drag to turn it · click an atom to light its bonds', 3: 'Click or drag around the ball to move the wind', 4: 'Click to send a light round it · hold to pull it tight', 5: 'Drag to turn it · click to send out a wave' };
+    ? { 1: 'Swipe to turn · tap a ring, or the nucleus', 2: 'Swipe it sideways to turn · tap an atom to light its bonds', 3: 'Tap or swipe around the ball to move the wind', 4: 'Tap to color it · hold to pull it tight', 5: 'Swipe it sideways to turn · tap to send out a wave' }
+    : { 1: 'Drag to turn it · click a ring, or the nucleus', 2: 'Drag to turn it · click an atom to light its bonds', 3: 'Click or drag around the ball to move the wind', 4: 'Click to color it · hold to pull it tight', 5: 'Drag to turn it · click to send out a wave' };
   const used = new Set();
   const play = {
     down: null, turn: new THREE.Quaternion(), vx: 0, vy: 0, last: -1e9, // the visitor's own turn, and its coasting speed
-    k: 0, goal: 0, until: 0, spin: 1, spinGoal: 1, jump: -1, lap: -1, lapFrom: 0, burst: -1,
+    k: 0, goal: 0, until: 0, spin: 1, spinGoal: 1, orbT: [-1, -1, -1, -1], orbK: [0, 0, 0, 0], tri: -1, triK: 0, triFrom: 0, lap: -1, lapFrom: 0, burst: -1,
     side: 0, sideGoal: 0, yaw: 0, // the baseball's wind: which way it pushes the ball (radians from straight up, right positive)
     pl: -1, rip: -1, ptr: 0, note: '', noteUntil: 0,
   };
@@ -1443,11 +1478,7 @@ function start(shapes) {
     return Math.hypot(x - U.uShift.value.x, y - U.uShift.value.y) < (e.pointerType === 'mouse' ? 1.45 : 2.5) * U.uScale.value; // fingers need more room
   };
   // A shockwave of light: a thin ring that runs outward from a point, slowing and fading.
-  const ring = (x, y, amp = 1) => { U.uRip.value.set(x, y, 0.02, amp); play.rip = 0; play.ripAmp = amp; };
-  const shockEl = document.createElement('div'); // the same ring drawn faintly between the dots
-  shockEl.className = 'shock';
-  shockEl.setAttribute('aria-hidden', 'true');
-  page.appendChild(shockEl);
+  const ring = (x, y, amp = 1, far = 1.05) => { U.uRip.value.set(x, y, 0.02, amp); play.rip = 0; play.ripAmp = amp; play.ripFar = far; };
   const F0 = flowShape ? new THREE.Vector3(...flowShape.flight).normalize() : new THREE.Vector3(1, 0, 0); // the way the air flows, at rest
   const FAZ = Math.atan2(-F0.z, F0.x), qw = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), RIGHT = new THREE.Vector3(1, 0, 0), q3 = new THREE.Quaternion();
   // Where the pointer is around the ball decides where the fast air is, and so which way the ball is pushed;
@@ -1490,7 +1521,16 @@ function start(shapes) {
     const now = performance.now(), c = U.uShift.value;
     // everywhere: a small shockwave of light from the click. Atom: its electron absorbs it and jumps
     { const [wx, wy] = world(x, y); ring(wx, wy, narrow ? 0.8 : 1); }
-    if (activeScene === 1 && play.jump < 0) { play.jump = 0; say('The electron absorbs light and jumps to a higher orbit'); }
+    if (activeScene === 1) {
+      // the nearest part: a ring (or its electron), or the nucleus. Clicking a grown ring sends it back down.
+      let part = 0, bd = Infinity;
+      sampAt = -1;
+      eachSample((g, G, sx, sy) => { const d = (sx - x) ** 2 + (sy - y) ** 2; if (d < bd && (G.kind === 2 || (G.kind === 1 && G.param))) { bd = d; part = G.kind === 2 ? G.param : G.param - 1; } });
+      const T = play.orbT;
+      if (part > 2) { T[3] = 0; say(narrow ? 'The strong force holds the nucleus together' : 'Protons push each other apart; the strong force pulls them back'); }
+      else if (T[part] >= 0) T[part] = 99;
+      else { T[part] = 0; say('The electron absorbs light and jumps to a higher orbit'); }
+    }
     if (activeScene === 2) {
       // the nearest part of the molecule under the click, in the shape's own resting coordinates
       let best = null, bd = 60 ** 2;
@@ -1509,7 +1549,10 @@ function start(shapes) {
       eachSample((g, G, sx, sy, z, pts, i) => { const d = (sx - x) ** 2 + (sy - y) ** 2; if (d < bd) { bd = d; best = [pts[i], pts[i + 1], pts[i + 2]]; } });
       const P = target.pos, M = target.mot; let from = 0, nd = Infinity;
       if (best) for (let i = 0; i < N; i += 3) { const d = (P[i * 3] - best[0]) ** 2 + (P[i * 3 + 1] - best[1]) ** 2 + (P[i * 3 + 2] - best[2]) ** 2; if (d < nd) { nd = d; from = M[i * 3 + 1]; } }
-      play.lap = 0; play.lapFrom = from; say('One lap, back where it began: a knot is one closed loop', 4200);
+      play.lap = 0; play.lapFrom = from;
+      if (play.tri >= 0 && play.tri > 2.6) play.tri = 2.61; // already painted: another lap of light, and the colors stay longer
+      else { play.tri = 0; play.triFrom = from; }
+      say('One lap, back where it began: a knot is one closed loop', 2600);
     }
     // neutron stars: a stronger wave leaves them and crosses the sheet
     if (activeScene === 5) { play.burst = 0; say(narrow ? 'A stronger wave of gravity crosses space' : 'On Earth it would move a detector less than a proton’s width', 4600); }
@@ -1543,7 +1586,7 @@ function start(shapes) {
   };
   addEventListener('click', (e) => {
     if (activeScene !== 6 || !trip.whole || reduce || isPlain() || ex.active || e.target.closest('a, button, summary, .topbar')) return;
-    const w = world(e.clientX, e.clientY); ring(w[0], w[1], 2.2);
+    const w = world(e.clientX, e.clientY); ring(w[0], w[1], 1.6, 1.6);
   });
   addEventListener('pointerup', letGo, { passive: true });
   addEventListener('pointercancel', letGo, { passive: true });
@@ -1581,17 +1624,23 @@ function start(shapes) {
     if (d && !d.moved && activeScene === 4 && now - d.t > 180) { play.goal = 1; play.until = now + 250; markUsed(); say('Pulled tight, it still will not come undone', 2600); }
     let k = 0;
     if (activeScene === 4) { if (now > play.until) play.goal = 0; k = play.goal; }
-    // atom: up, a pause, then down with a flash of light
-    if (play.jump >= 0) {
-      play.jump += dt;
-      if (play.jump < 1.7) k = 1;
-      else { if (play.jump - dt < 1.7) { const c = U.uShift.value; ring(c.x, c.y, 1.2); say('It drops back and gives the energy off as light'); } if (play.jump > 2.6) play.jump = -1; }
+    // atom: each ring grows, waits, then drops back with a flash of light; the nucleus comes apart and is pulled together
+    for (let i = 0; i < 4; i++) {
+      const T = play.orbT, stay = i > 2 ? 0.75 : 3.2;
+      if (!whole) T[i] = -1;
+      if (T[i] >= 0 && (T[i] += dt) > stay) {
+        T[i] = -1;
+        if (i < 3) { const c = U.uShift.value; ring(c.x, c.y, 1.1, 1.3); say('It drops back and gives the energy off as light'); }
+      }
+      play.orbK[i] += ((T[i] >= 0 ? 1 : 0) - play.orbK[i]) * ease(dt, whole ? (i > 2 && T[i] < 0 ? 7 : 4) : 12);
+      if (play.orbK[i] < 0.0005) play.orbK[i] = 0;
     }
+    U.uAtomK.value.fromArray(play.orbK);
     // baseball: the spin decides how the air bends
     if (activeScene === 3) {
       play.spin += (play.spinGoal - play.spin) * ease(dt, 6);
     } else { play.spin += (1 - play.spin) * ease(dt, 6); play.spinGoal = 1; }
-    if (!whole) { k = 0; play.jump = play.lap = play.burst = -1; play.goal = 0; play.noteUntil = Math.min(play.noteUntil, now); }
+    if (!whole) { k = 0; play.lap = play.burst = play.tri = -1; play.goal = 0; play.noteUntil = Math.min(play.noteUntil, now); }
     play.k = play.k + (k - play.k) * ease(dt, whole ? 4 : 12);
     U.uAltK.value = shapeNow === SCENES[3].shape ? 1 - play.spin : play.k;
     U.uNoSpin.value = shapeNow === SCENES[3].shape ? smooth(0.25, 0.9, 1 - play.spin) : 0;
@@ -1600,14 +1649,20 @@ function start(shapes) {
     U.uLap.value.set(play.lapFrom + Math.min(1, Math.max(0, play.lap)), play.lap >= 0 ? smooth(0, 0.06, play.lap) * (1 - smooth(1, 1.25, play.lap)) : 0);
     if (play.burst >= 0) { play.burst += dt; if (play.burst > 2.8) play.burst = -1; }
     U.uBurst.value.set(Math.max(0, play.burst) * 0.62, play.burst >= 0 ? 2.6 * smooth(0, 0.25, play.burst) * (1 - smooth(2, 2.8, play.burst)) : 0);
-    if (Math.abs(U.uAltK.value) > 0.05 || Math.abs(play.side) > 0.12) armsHideUntil = now + 500; // the labels wait until the shape is back
+    // the knot's colors: painted on by the light in one lap, kept for a while, then they fade
+    if (play.tri >= 0) {
+      const was = play.tri; play.tri += dt;
+      if (was < 2.6 && play.tri >= 2.6) say(narrow ? 'Three colors at every crossing:\nproof that it cannot be untied' : 'All three colors meet at every crossing: proof that it cannot be untied', 4600);
+      if (play.tri > 7) play.tri = -1;
+      else U.uTri.value.set(play.triFrom, Math.min(1, play.tri / 2.6), 0);
+    }
+    play.triK += ((play.tri >= 0 ? 0.85 : 0) - play.triK) * ease(dt, whole ? (play.tri >= 0 ? 8 : 1.8) : 12);
+    U.uTri.value.z = play.triK < 0.002 ? 0 : play.triK;
+    if (Math.max(...play.orbK) > 0.05 || play.triK > 0.3 || Math.abs(U.uAltK.value) > 0.05 || Math.abs(play.side) > 0.12) armsHideUntil = now + 500; // the labels wait until the shape is back
     // glucose: energy spreads along the bonds from the atom that was clicked
     if (play.pl >= 0) { play.pl += dt; if (play.pl > 2.4 || !whole) play.pl = -1; }
     U.uPl.value.set(Math.max(0, play.pl) * 1.15, play.pl >= 0 ? 1.7 * smooth(0, 0.15, play.pl) * (1 - smooth(1.2, 2.4, play.pl)) : 0);
-    if (play.rip >= 0) { play.rip += dt; const R = U.uRip.value; R.z = 0.02 + 1.5 * (1 - Math.exp(-play.rip * 1.5)); R.w = play.ripAmp * Math.exp(-play.rip * 2.1); if (R.w < 0.02) { R.w = 0; play.rip = -1; }
-      const px1 = VH / (2 * halfH);
-      shockEl.style.transform = `translate(${((R.x / halfW + 1) / 2) * innerWidth}px, ${((1 - R.y / halfH) / 2) * VH}px) scale(${(R.z * px1) / 100})`;
-      shockEl.style.opacity = (R.w * 0.4).toFixed(3);
+    if (play.rip >= 0) { play.rip += dt; const R = U.uRip.value; R.z = 0.02 + play.ripFar * (1 - Math.exp(-play.rip * 1.9)); R.w = play.ripAmp * Math.exp(-play.rip * 1.9); if (R.w < 0.02) { R.w = 0; play.rip = -1; }
     }
     // the code rain dims where the text is
     if (trip.at.a === 6 || trip.at.b === 6) {

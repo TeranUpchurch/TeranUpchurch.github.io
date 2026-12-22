@@ -52,7 +52,7 @@ class Cloud {
     this.alt = new Float32Array(n * 3); // where each dot goes when the visitor plays with the shape (its trick)
     this.info = new Float32Array(n * 4);
     // Per dot: motion kind, motion parameter, hover group (see main.js).
-    // Kinds: 0 still, 1 spins with the shape, 2 electron k = param, 3 airflow (param = travel time), 4 spins + light along param.
+    // Kinds: 0 still, 1 spins with the shape (param: a part of the atom), 2 electron k = param, 3 airflow (param = travel time), 4 spins + light along param.
     this.mot = new Float32Array(n * 3);
     this.mk = 0; this.mp = 0; this.mg = 0;
     this.groups = [null];
@@ -218,30 +218,30 @@ export function buildAtom(seed = 43) {
   const axis = (k) => { const n = [0, -Math.sin(tilt), Math.cos(tilt)], r = turn(k); return [n[0] * Math.cos(r) - n[1] * Math.sin(r), n[0] * Math.sin(r) + n[1] * Math.cos(r), n[2]]; };
   // nucleus: protons (cream) and neutrons (sage) packed in a small cluster
   const nuc = [[0, 0, 0.1], [0.1, 0.05, 0.02], [-0.09, 0.06, 0.03], [0.02, -0.1, 0.04], [0.06, 0.1, -0.07], [-0.07, -0.07, -0.05], [0.1, -0.05, -0.06], [-0.1, 0.02, -0.1], [0, 0.02, -0.13]];
-  c.motion(1);
+  // kind 1 with a parameter: 1 to 3 are the rings, 4 the nucleus. Each can be made larger on its own (uAtomK in main.js).
+  c.motion(1, 4);
   nuc.forEach((p, i) => {
     if (i % 2) c.group('Neutron', 'No electric charge · one up quark and two down quarks');
     else c.group('Proton', 'Charge +1 · two up quarks and one down quark');
+    const from = c.n;
     sphere(c, rand, p, 0.085, 1500, i % 2 ? 4 : 0, 0.55);
+    c.shiftFrom(from, () => scale(p, 1.15)); // the nucleus' trick: its particles drift apart
   });
   // electrons, one per orbit, at different phases; kind 2 carries each around its orbit
   [0.08, 0.42, 0.74].forEach((u, k) => {
     c.group('Electron', "Charge −1 · SLAC's linear accelerator drives electrons to nearly the speed of light");
     c.motion(2, k);
-    const from = c.n, o = orbit(k, u);
-    sphere(c, rand, o, 0.085, 3400, 2, 0.95);
-    if (k === 0) c.shiftFrom(from, () => scale(o, 0.22)); // the trick: this electron jumps to a higher orbit
+    sphere(c, rand, orbit(k, u), 0.085, 3400, 2, 0.95);
   });
-  c.motion(1);
   // orbits
   const per = Math.floor(c.left / 3);
   for (let k = 0; k < 3; k++) {
-    c.group('Electron orbit', 'The classic Bohr picture. Real electrons live in probability clouds called orbitals.');
+    c.motion(1, k + 1);
+    c.group('Electron orbit', 'The classic Bohr picture. Real electrons live in probability clouds called orbitals.', Array.from({ length: 72 }, (_, i) => orbit(k, i / 72)));
     const n = k === 2 ? c.left : per;
     for (let i = 0; i < n; i++) {
       const u = rand(), p = orbit(k, u), q = orbit(k, u + 0.001);
       tubeDot(c, p, norm(sub(q, p)), tube * (0.6 + 0.4 * Math.sqrt(rand())), rand, 0.35, 0.3, 0, 0.6);
-      if (k === 0) c.shift(p[0] * 0.22, p[1] * 0.22, p[2] * 0.22);
     }
   }
   c.transform(M);
