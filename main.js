@@ -1,6 +1,6 @@
 import { makeGalaxy } from './galaxy.js?v=a0d9b30d';
-import { makeJourney } from './journey.js?v=40e4b020';
-import { N, MARK_PA, buildMark, buildGlucose, buildMagnus, buildTrefoil, buildAtom, buildRain, buildGWaves } from './shapes.js?v=de66f9ac';
+import { makeJourney } from './journey.js?v=be214f0b';
+import { N, MARK_PA, buildMark, buildGlucose, buildMagnus, buildTrefoil, buildAtom, buildRain, buildSpace } from './shapes.js?v=1a2fa072';
 
 // three.js is loaded only when the dots are shown, so Plain view never downloads it.
 let THREE;
@@ -101,7 +101,7 @@ async function main() {
   THREE = await import('three');
   THREE.ColorManagement.enabled = false; // the hex colours below are used exactly as written
   loader.set(0.2);
-    const builders = [buildMark, buildGlucose, buildMagnus, buildTrefoil, buildAtom, buildRain, buildGWaves];
+    const builders = [buildMark, buildGlucose, buildMagnus, buildTrefoil, buildAtom, buildRain, buildSpace];
   const shapes = [];
   for (let k = 0; k < builders.length; k++) {
     await nextFrame();
@@ -138,8 +138,10 @@ const EASE = /* glsl */ `
   float easeIO(float t) { return t < 0.5 ? 4.0 * t * t * t : 1.0 - pow(-2.0 * t + 2.0, 3.0) / 2.0; }
 `;
 
+const BODIES = 13; // in the Voyager scene (buildSpace in shapes.js)
 const dotsVertex = /* glsl */ `
   #define DOTS ${N}.0
+  #define BODIES ${BODIES}
   // uAnim: the shapes' own clock (orbits, airflow, spin, disk, code rain), slower than the dots' fly-in.
   uniform float uAnim;
   uniform float uTime, uAssemble, uMorph, uSize, uGlint, uShine, uScale, uRingRadius, uDim;
@@ -154,8 +156,14 @@ const dotsVertex = /* glsl */ `
   uniform vec3 uSpinFC, uSpinTC;
   uniform float uHi, uFlow, uTurned;
   uniform mat3 uFlowM;  // shape space back to the airflow's plane
-  uniform vec3 uGwS, uGwN;  // gravitational waves: first star's place at rest, and the sheet's normal
-  uniform float uGwR;
+  // The Voyager scene: each body's place at rest, its place now (and how visible it is), and how it has turned.
+  uniform vec3 uBC[BODIES];
+  uniform vec4 uBP[BODIES];
+  uniform mat3 uBR[BODIES];
+  uniform vec4 uPla;          // Saturn: centre and radius
+  uniform vec3 uPlaA, uHome;  // its axis; the direction of Earth and the Sun
+  uniform vec2 uDish;         // the spacecraft's dish: how far its rim is from the middle, and its radius
+  uniform vec3 uSpoke;        // a line of light laid across the rings: angle, age, strength
   uniform mat3 uView;  // explore mode turns the black hole with the galaxy
   uniform vec3 uLensV; // and its lensed images: turn on screen (cos, sin), and how edge-on the disk is seen (0 to 1)
   attribute vec3 aFromN, aTo, aToN, aFromM, aToM;
@@ -171,7 +179,7 @@ const dotsVertex = /* glsl */ `
   uniform float uKeep, uHiK;  // the share of dots drawn (phones draw fewer in mid-flight); how lit the hovered part is
   uniform mat3 uKnotM;
   uniform vec4 uRip;
-  uniform vec2 uLap, uBurst;  // the knot's lap of light (place, strength); a burst of waves (radius, strength)
+  uniform vec2 uLap, uBurst;  // the knot's lap of light (place, strength); a radio message (how far it has gone, strength)
   uniform float uRainH;       // the code rain's height
   uniform vec4 uGap;          // where text sits over the rain (left, right, bottom, top): it dims there
   uniform float uGapDim;
@@ -187,29 +195,24 @@ const dotsVertex = /* glsl */ `
   vec3 rotA(vec3 v, vec3 A, float a) { float c = cos(a), s = sin(a); return v * c + cross(A, v) * s + A * dot(A, v) * (1.0 - c); }
   // Where a dot of motion kind m.x is now: spinning with its shape (1, 4) or carried round an electron orbit (2).
   vec4 orbOf(float k) { return k < 0.5 ? uOrb0 : (k < 1.5 ? uOrb1 : uOrb2); }
-  // The spacetime sheet (kind 7): a dip under each star, plus the two-armed spiral of gravitational waves.
-  // Farther out, the sheet shows where the stars were a moment ago (the waves travel at a finite speed), so the
-  // crests trail into a spiral. Returns the height along the sheet's normal and the crest (-1..1, faded).
-  vec2 gwField(vec3 p, vec4 sp) {
-    vec3 st = rotA(uGwS, sp.xyz, uAnim * sp.w);          // star one now; star two is opposite
-    vec3 q = p - uGwN * dot(p, uGwN);
-    float r = length(q);
-    vec3 d1 = q - st, d2 = q + st;
-    float well = -0.022 * (inversesqrt(dot(d1, d1) + 0.02) + inversesqrt(dot(d2, d2) + 0.02) - 2.0 * inversesqrt(uGwR * uGwR + 0.02));
-    vec3 e1 = normalize(st), e2 = cross(uGwN, e1) * sign(sp.w);
-    float phi = atan(dot(q, e2), dot(q, e1));
-    float env = smoothstep(0.2, 0.55, r) * sqrt(0.55 / max(r, 0.55)) * (1.0 - smoothstep(0.95, uGwR, r));
-    { float q = (r - uBurst.x) / 0.2; env *= 1.0 + uBurst.y * exp(-q * q); }
-    float h = cos(2.0 * phi + 2.0 * 4.9 * r) * env;      // crest where phi = -4.9 r: trailing arms
-    return vec2(well + 0.055 * h, h);
-  }
+  // Saturn's rings (kind 9): every particle is on its own orbit, faster nearer the planet (Kepler's third law).
+  float ringRate(vec3 q) { return 0.8 * pow(max(length(q) / uPla.w, 0.5) / 1.5, -1.5); }
+  // Stars (kind 10) drift past as the spacecraft flies on, nearer ones faster.
+  float starAt(vec3 p, float seed) { return fract(seed + uAnim * 0.006 * (2.6 + p.z)); }
   vec3 moveP(vec3 p, vec3 m, vec4 sp, vec3 sc) {
-    if (m.x > 6.5 && m.x < 7.5) return p + uGwN * gwField(p, sp).x;
+    if (m.x > 6.5) {
+      if (m.x < 7.5) { int k = int(m.y + 0.5); return uBP[k].xyz + uBR[k] * (p - uBC[k]); }
+      if (m.x > 8.5 && m.x < 9.5) { vec3 q = p - uPla.xyz; return uPla.xyz + rotA(q, uPlaA, uAnim * ringRate(q)); }
+      if (m.x > 9.5 && m.x < 10.5) return p + uHome * vec3(1.0, 1.0, 0.0) * (starAt(p, m.y) - 0.5) * 1.1;
+      if (m.x > 10.5) return uBP[0].xyz + uBR[0] * (p - uBC[0]);
+      return p;
+    }
     if ((m.x > 0.5 && m.x < 1.5) || (m.x > 3.5 && m.x < 4.5)) return sc + rotA(p - sc, sp.xyz, uAnim * sp.w);
     if (m.x > 1.5 && m.x < 2.5) { vec4 o = orbOf(m.y); vec3 q = rotA(p, o.xyz, uAnim * o.w); return sc + rotA(q - sc, sp.xyz, uAnim * sp.w); }
     return p;
   }
   vec3 moveN(vec3 n, vec3 m, vec4 sp) {
+    if (m.x > 6.5 && m.x < 7.5) return uBR[int(m.y + 0.5)] * n;
     if ((m.x > 0.5 && m.x < 1.5) || (m.x > 3.5 && m.x < 4.5)) return rotA(n, sp.xyz, uAnim * sp.w);
     if (m.x > 1.5 && m.x < 2.5) { vec4 o = orbOf(m.y); return rotA(rotA(n, o.xyz, uAnim * o.w), sp.xyz, uAnim * sp.w); }
     return n;
@@ -271,18 +274,23 @@ const dotsVertex = /* glsl */ `
       path = e * (1.0 - smoothstep(0.7, 1.0, uMorph));
       seen = mix(1.0, (1.0 - smoothstep(0.35, 0.85, -s)) * (s < 0.0 ? 0.45 : 1.0) * mix(0.34, 1.0, smoothstep(0.5, 1.0, uMorph)), e); // a thin thread is a crowded one: dimmer
     } else if (uMode == 5) {
-      // Neutron stars: the dots wind into the two arms of a gravitational wave, which spread into the sheet from
-      // the middle outward.
-      float w = clamp((uMorph - (min(length(pT) / 1.45, 1.0) * 0.65 + r2 * 0.35) * 0.38) / 0.62, 0.0, 1.0);
-      float h = fract(sin(aRand * 417.3) * 24634.63), rad = 0.12 + 1.25 * sqrt(h);
-      vec3 e1 = normalize(uGwS), e2 = cross(uGwN, e1) * sign(uSpinT.w + 1e-6);
-      float phi = 3.14159265 * step(0.5, aRand) - 3.4 * rad + 3.2 * w + (r2 - 0.5) * 0.24;
-      vec3 arm = (cos(phi) * e1 + sin(phi) * e2) * rad;
-      p = mix(mix(pF, arm, smoothstep(0.0, 0.5, w)), pT, smoothstep(0.45, 1.0, w));
-      em = smoothstep(0.4, 0.8, w);
-      path = smoothstep(0.0, 0.35, w) * (1.0 - smoothstep(0.65, 1.0, w));
+      // Voyager: a jump through space. The knot's dots rush past us like stars, then the scene grows out of the
+      // distance ahead, and the spacecraft overtakes us from behind.
+      // Dots change over at different times, so stars are still rushing by when the first of the scene appears.
+      float turn = 0.2 + 0.32 * r2;
+      if (uMorph < turn) {
+        float w = clamp((uMorph - turn + 0.26) / 0.26, 0.0, 1.0) * smoothstep(0.0, 0.1, uMorph), g = w * w * w;
+        p = rotA(pF, vec3(0.0, 0.0, 1.0), 0.9 * w * w) * (1.0 + 2.2 * g) + vec3(0.0, 0.0, 2.0 * g);
+        em = 0.0; path = 0.0; seen = (1.0 + 1.6 * w) * (1.0 - smoothstep(0.85, 1.0, w));
+      } else {
+        bool craft = aToM.x > 6.5 && aToM.x < 7.5 && aToM.y < 0.5;
+        float w = clamp((uMorph - turn - (craft ? 0.06 : 0.0)) / 0.4, 0.0, 1.0), g = pow(1.0 - w, 3.0);
+        if (craft) p = pT + vec3(-1.9, -1.0, 1.9) * g;
+        else p = vec3(pT.xy * (1.0 - 0.96 * g) * (1.0 + 0.35 * r2 * g), pT.z - 5.0 * g * (0.6 + 0.4 * r2));
+        em = 1.0; path = 0.0; seen = smoothstep(0.0, craft ? 0.2 : 0.35, w) * (1.0 + 0.8 * (1.0 - w));
+      }
     } else {
-      // Code rain: the sheet lets go and falls; whole columns of code fall into place behind it.
+      // Code rain: the scene lets go and falls; whole columns of code fall into place behind it.
       float col = fract(aToI.z), turn = 0.2 + 0.24 * fract(col * 91.7);
       if (uMorph < turn) {
         float w = clamp((uMorph - turn + 0.2) / 0.2, 0.0, 1.0);
@@ -415,17 +423,6 @@ const dotsVertex = /* glsl */ `
     }
     // With no spin there is no arrow and no lift (the ball's trick).
     if (uNoSpin > 0.0 && (arrowW > 0.5 || (isLens > 0.5 && mot.x < 0.5))) b *= 1.0 - uNoSpin;
-    // Spacetime sheet: wave crests catch the light, the sheet dissolves softly at its edge, and dips glow faintly.
-    float gwW = (aFromM.x > 6.5 && aFromM.x < 7.5 ? 1.0 - em : 0.0) + (aToM.x > 6.5 && aToM.x < 7.5 ? em : 0.0);
-    if (gwW > 0.0) {
-      bool toSide = aToM.x > 6.5 && aToM.x < 7.5;
-      vec3 gp = toSide ? aTo : position;
-      vec2 f = gwField(gp, toSide ? uSpinT : uSpinF);
-      float gr = length(gp - uGwN * dot(gp, uGwN));
-      float edge = 1.0 - smoothstep(0.75, uGwR, gr);
-      float nearStars = smoothstep(0.12, 0.42, gr);  // the grid thins out around the stars so they stand clear
-      b *= mix(1.0, (0.5 + 1.15 * max(f.y, 0.0)) * edge * mix(0.45, 1.0, nearStars), gwW);
-    }
     // Knot (kind 4): three soft lights run along the knot.
     vTint = vec4(0.0);
     float knotW = (aFromM.x > 3.5 && aFromM.x < 4.5 ? 1.0 - em : 0.0) + (aToM.x > 3.5 && aToM.x < 4.5 ? em : 0.0);
@@ -441,6 +438,51 @@ const dotsVertex = /* glsl */ `
         b *= 1.0 + 0.5 * vTint.a;
       }
       b *= 1.0 + knotW * uLap.y * (3.2 * exp(-q * 16.0) + 2.0 * exp(-(1.0 - q) * 90.0));
+    }
+    // The Voyager scene (kinds 7, 9, 10, 11), lit by the Sun from the direction of Earth.
+    float fine = 1.0;                                          // dot size: smaller dots draw finer detail
+    if (mot.x > 6.5 && mot.x < 11.5 && (mot.x < 7.5 || mot.x > 8.5)) {
+      vec3 q = local - uPla.xyz;                               // from Saturn's centre, in the shape's own space
+      vec3 v = lp - R * (uPla.xyz * uScale);                   // and as seen from here
+      float k = mot.x < 7.5 ? floor(mot.y + 0.5) : -1.0, sun = dot(n, R * uHome), s = 1.0;
+      if (k == 1.0) {                                          // Saturn: a day side, and the rings' shadow across it
+        float h = -dot(q, uPlaA) / dot(uHome, uPlaA), rr = length(q + uHome * h) / uPla.w;
+        s = smoothstep(-0.02, 0.12, facing) * (0.1 + 2.0 * smoothstep(-0.15, 0.8, sun)) * (h > 0.0 && rr > 1.5 && rr < 2.27 ? 0.4 : 1.0) * (1.0 + 0.9 * pow(1.0 - clamp(facing, 0.0, 1.0), 3.0));
+        vTint = vec4(0.98, 0.8, 0.52, 0.55);
+      } else if (v.z < 0.0 && length(v.xy) < uPla.w * uScale) s = 0.0; // hidden behind the planet
+      if (k != 0.0 && mot.x < 10.5) {                          // the dish is solid: it covers what is behind it
+        vec3 w = vec3(0.0, 0.0, 1.0) * R, o = uBP[0].xyz + uHome * uDish.x - local;
+        float t = dot(o, uHome) / dot(w, uHome);
+        if (t > 0.0) s *= 0.06 + 0.94 * smoothstep(0.94, 1.02, length(w * t - o) / uDish.y);
+      }
+      if (mot.x > 8.5 && mot.x < 9.5) {
+        float d = dot(q, uHome);
+        if (d < 0.0 && length(q - uHome * d) < uPla.w) s *= 0.06;      // the planet's shadow falls on the rings
+        s *= 0.95;
+        vTint = vec4(0.98, 0.86, 0.66, 0.45);
+        if (uSpoke.z > 0.001) {                                // the line of light winds up as the inner parts get ahead
+          vec3 u1 = normalize(cross(uPlaA, vec3(0.0, 0.0, 1.0))), u2 = cross(uPlaA, u1);
+          float da = atan(dot(q, u2), dot(q, u1)) - uSpoke.x - ringRate(q) * uSpoke.y;
+          da = abs(fract(da / PI + 0.5) - 0.5) * PI;           // two spokes, opposite each other
+          float hit = uSpoke.z * exp(-da * da * 90.0);
+          s *= 1.0 + 3.6 * hit; b += 0.12 * hit;
+        }
+      } else if (mot.x > 10.5) {                               // the signal: pulses on their way home, and a message sent by a click
+        float g = fract(mot.y * 3.2 - uAnim * 0.42), z = (mot.y - uBurst.x) / 0.05;
+        s *= 0.06 + 2.4 * pow(g, 10.0) * (1.0 - 0.45 * mot.y) + uBurst.y * exp(-z * z);
+      } else if (mot.x > 9.5) {
+        float f = starAt(em < 0.5 ? position : aTo, mot.y);
+        s *= smoothstep(0.0, 0.15, f) * smoothstep(1.0, 0.85, f) * (0.75 + 0.55 * sin(uTime * (0.6 + r2 * 1.6) + mot.y * 40.0)) * 2.6;
+      } else if (k >= 0.0) {
+        s *= uBP[int(k)].w;
+        if (k == 0.0) { s *= 1.35; if (part > 4.5) vTint = vec4(1.0, 0.76, 0.32, 0.85); }
+        else if (k == 2.0) { s *= 0.25 + 1.1 * smoothstep(-0.1, 0.7, sun); vTint = vec4(0.98, 0.72, 0.4, 0.6); }
+        else if (k == 3.0) vTint = vec4(0.62, 0.84, 0.95, 0.6);
+        else if (k > 3.5 && k < 11.5) s *= 0.3 + 1.15 * smoothstep(-0.1, 0.7, sun);
+        else if (k > 11.5) { s *= 1.5 + 0.35 * sin(uTime * 1.7) + 2.5 * uBurst.y * smoothstep(0.9, 1.0, uBurst.x); vTint = vec4(0.5, 0.76, 1.0, 0.9); }
+      }
+      fine = k == 0.0 ? 0.76 : (k == 1.0 || (mot.x > 8.5 && mot.x < 9.5) ? 0.7 : (mot.x > 9.5 && mot.x < 10.5 && ridge > 0.5 ? 1.25 : 0.85));
+      b *= s * (k == 1.0 || mot.x > 8.5 ? 1.45 : 1.25);
     }
     // Lensed light (kinds 5 and 6, the black hole). Each point of the arcs over and under the hole is an image of
     // the far side of the disk, at the same position along the disk's long axis; the clumps of hot gas there orbit
@@ -520,7 +562,7 @@ const dotsVertex = /* glsl */ `
     vShine = max(max(shine * 0.45, rainHead * rF), max(hi * 0.55, min(ripple, 1.0) * 0.8));
     vGlint = glint;
     vLens = max(max(isLens, rainTrail * rF * 0.8), arrowW * 0.8); // the spin arrow takes the blue tint too
-    gl_PointSize = uSize * (0.45 + r2 * r2 * 1.3) * (1.0 + shine * 0.08) / -mv.z;
+    gl_PointSize = uSize * fine * (0.45 + r2 * r2 * 1.3) * (1.0 + shine * 0.08) / -mv.z;
   }
 `;
 
@@ -633,19 +675,45 @@ function start(shapes) {
     uSpinF: { value: new THREE.Vector4() }, uSpinT: { value: new THREE.Vector4() },
     uSpinFC: { value: new THREE.Vector3() }, uSpinTC: { value: new THREE.Vector3() },
     uOrb0: { value: new THREE.Vector4() }, uOrb1: { value: new THREE.Vector4() }, uOrb2: { value: new THREE.Vector4() },
-    uHi: { value: 0 }, uFlow: { value: 0.8 }, uFlowM: { value: new THREE.Matrix3() }, uGwS: { value: new THREE.Vector3() }, uGwN: { value: new THREE.Vector3(0, 1, 0) }, uGwR: { value: 1.45 }, uTurned: { value: 0 }, uView: { value: new THREE.Matrix3() }, uLensV: { value: new THREE.Vector3(1, 0, 1) },
+    uHi: { value: 0 }, uFlow: { value: 0.8 }, uFlowM: { value: new THREE.Matrix3() }, uBC: { value: Array.from({ length: BODIES }, () => new THREE.Vector3()) }, uBP: { value: Array.from({ length: BODIES }, () => new THREE.Vector4()) }, uBR: { value: Array.from({ length: BODIES }, () => new THREE.Matrix3()) }, uPla: { value: new THREE.Vector4(0, 0, 0, 1) }, uPlaA: { value: new THREE.Vector3(0, 1, 0) }, uHome: { value: new THREE.Vector3(0, 0, 1) }, uSpoke: { value: new THREE.Vector3() }, uDish: { value: new THREE.Vector2() }, uTurned: { value: 0 }, uView: { value: new THREE.Matrix3() }, uLensV: { value: new THREE.Vector3(1, 0, 1) },
     uInk: { value: vec('#c9d4b8') }, uBlue: { value: vec('#7fa8a3') }, uCream: { value: vec('#f0e5c8') },
   };
   const atomShape = shapes.find((sh) => sh.orb);
   if (atomShape) atomShape.orb.forEach((o, k) => U['uOrb' + k].value.fromArray(o));
   const flowShape = shapes.find((sh) => sh.flow);
   if (flowShape) { U.uFlow.value = flowShape.flow; U.uFlowM.value.fromArray(flowShape.flowM); }
-  const gwShape = shapes.find((sh) => sh.gw);
+  const space = shapes.find((sh) => sh.space)?.space;
   const rainShape = shapes.find((sh) => sh.rainH);
   if (rainShape) U.uRainH.value = rainShape.rainH;
   const knotShape = shapes.find((sh) => sh.knotM);
   if (knotShape) U.uKnotM.value.set(...knotShape.knotM.flat());
-  if (gwShape) { U.uGwS.value.fromArray(gwShape.gw.star); U.uGwN.value.fromArray(gwShape.gw.normal); U.uGwR.value = gwShape.gw.R; }
+  if (space) {
+    if (space.bodies.length !== BODIES) throw new Error(`The Voyager scene has ${space.bodies.length} bodies, not ${BODIES}`);
+    space.bodies.forEach((B, k) => { U.uBC.value[k].fromArray(B.c); B.kick = 0; B.ang = 0; });
+    U.uPla.value.fromArray(space.planet); U.uPlaA.value.fromArray(space.axis); U.uHome.value.fromArray(space.home); U.uDish.value.fromArray(space.dish);
+  }
+  // Where every body of the Voyager scene is at time t. The spacecraft rolls slowly about its dish, which keeps
+  // pointing at Earth; Saturn turns; Titan orbits; the rocks tumble and drift by, fading in and out at their ends.
+  const spaceV = new THREE.Vector3(), spaceA = new THREE.Vector3(), spaceM = new THREE.Matrix4();
+  function stepSpace(t, dt) {
+    space.bodies.forEach((B, k) => {
+      const P = U.uBP.value[k];
+      let a = 0, w = 1;
+      spaceV.fromArray(B.c);
+      if (B.type === 'craft') { a = t * 0.13; spaceV.y += 0.022 * Math.sin(t * 0.7); spaceV.x += 0.014 * Math.sin(t * 0.43); }
+      else if (B.type === 'planet') a = t * 0.24;
+      else if (B.type === 'moon') { const o = B.about; spaceV.set(B.c[0] - o[0], B.c[1] - o[1], B.c[2] - o[2]).applyAxisAngle(spaceA.fromArray(B.axis), 2.5 + t * 0.11); spaceV.x += o[0]; spaceV.y += o[1]; spaceV.z += o[2]; }
+      else if (B.type === 'drift') {
+        const u = (B.start + t * B.speed) % 1, d = (u - 0.5) * B.len;
+        spaceV.x += B.dir[0] * d; spaceV.y += B.dir[1] * d; spaceV.z += B.dir[2] * d;
+        w = smooth(0, 0.14, u) * (1 - smooth(0.86, 1, u));
+        if (B.rock) { B.ang += dt * B.kick; a = t * B.turn + B.ang; }
+      }
+      P.set(spaceV.x, spaceV.y, spaceV.z, w);
+      if (B.axis) U.uBR.value[k].setFromMatrix4(spaceM.makeRotationAxis(spaceA.fromArray(B.axis), a));
+    });
+  }
+  if (space) stepSpace(0, 0);
   const dots = new THREE.Points(geo, new THREE.ShaderMaterial({ uniforms: U, vertexShader: dotsVertex, fragmentShader: dotsFragment, ...pointsOpts }));
   dots.frustumCulled = false;
   scene.add(dots);
@@ -879,6 +947,7 @@ function start(shapes) {
       const part = kind === 2 ? G.param : kind === 1 ? G.param - 1 : -1; // a ring of the atom (0 to 2), or its nucleus (3)
       if (part >= 0 && play.orbK[part] > 0.001) { const f = 1 + (part > 2 ? 1 : 0.2) * play.orbK[part]; x *= f; y *= f; z *= f; }
       if (kind === 2) { const M = RO[Math.round(G.param)], a = x, b = y, c = z; x = M[0] * a + M[1] * b + M[2] * c; y = M[3] * a + M[4] * b + M[5] * c; z = M[6] * a + M[7] * b + M[8] * c; }
+      if (kind === 7 || kind === 11) { const b = kind === 7 ? G.param : 0, M = U.uBR.value[b].elements, C = U.uBC.value[b], Q = U.uBP.value[b], a = x - C.x, d = y - C.y, c = z - C.z; x = Q.x + M[0] * a + M[3] * d + M[6] * c; y = Q.y + M[1] * a + M[4] * d + M[7] * c; z = Q.z + M[2] * a + M[5] * d + M[8] * c; }
       if (kind === 1 || kind === 2 || kind === 4) { const a = x - scx, b = y - scy, c = z - scz; x = RS[0] * a + RS[1] * b + RS[2] * c + scx; y = RS[3] * a + RS[4] * b + RS[5] * c + scy; z = RS[6] * a + RS[7] * b + RS[8] * c + scz; }
       // scale, turn toward the light (rotX, then rotY), shift, project
       x *= S; y *= S; z *= S;
@@ -895,7 +964,7 @@ function start(shapes) {
     sampleAll();
     const gs = target.groups;
     if (!gs) return;
-    for (let k = 0; k < sampN; k++) { const g = sampG[k], G = gs[g]; fn(g, G, sampXYZ[k * 3], sampXYZ[k * 3 + 1], sampXYZ[k * 3 + 2], G.pts, sampI[k]); }
+    for (let k = 0; k < sampN; k++) { const g = sampG[k], G = gs[g]; if (G.kind === 7 && U.uBP.value[G.param].w < 0.3) continue; fn(g, G, sampXYZ[k * 3], sampXYZ[k * 3 + 1], sampXYZ[k * 3 + 2], G.pts, sampI[k]); }
   }
   function pick() {
     const lim = (narrow ? 30 : 24) ** 2;
@@ -1304,7 +1373,7 @@ function start(shapes) {
     2: [['ring oxygen', 'ring oxygen', 150], ['anomeric', 'C1  anomeric carbon', 330], ['hydroxyl oxygen', 'OH  hydroxyl', 35]],
     3: [['^Spin', 'spin  ω', 140], ['Magnus force', 'Magnus lift', 90], ['Airflow over', 'faster air · lower pressure', 28], ['Airflow under', 'slower air · higher pressure', 330]],
     4: [['^Crossing', 'crossing', 30], ['Trefoil knot', 'trefoil  3₁', 210]],
-    5: [['Neutron star', 'neutron star', 40], ['Gravitational waves', 'gravitational waves', 330], ['^Spacetime', 'spacetime', 205]],
+    5: [['^Earth', 'Earth  1 light-day', 118, 0.92], ['^Voyager 1', 'Voyager 1', 82, 0.72], ['^Saturn$', 'Saturn', 330]],
   };
   const figEl = document.createElement('div');
   figEl.className = 'figs';
@@ -1326,6 +1395,7 @@ function start(shapes) {
     if (capLow.has(activeScene)) return capLow.get(activeScene);
     const gs = target.groups;
     if (!gs) return null;
+    if (target.reach) return target.reach;
     const sp = U.uSpinT.value, sc = U.uSpinTC.value, spins = Math.abs(sp.w) > 1e-6;
     const A = [sp.x, sp.y, sp.z], off = Math.sqrt(Math.max(0, 1 - A[1] * A[1]));
     let low = Infinity, far = 0;
@@ -1340,7 +1410,6 @@ function start(shapes) {
           const q0 = P[i] - sc.x, q1 = P[i + 1] - sc.y, q2 = P[i + 2] - sc.z, a = q0 * A[0] + q1 * A[1] + q2 * A[2];
           y = sc.y + a * A[1] - Math.hypot(q0 - a * A[0], q1 - a * A[1], q2 - a * A[2]) * off;
         }
-        if (G.kind === 7) y -= 0.08; // the spacetime sheet dips a little under the stars
         low = Math.min(low, y);
         far = Math.max(far, Math.hypot(P[i], P[i + 1], P[i + 2]));
       }
@@ -1357,7 +1426,7 @@ function start(shapes) {
   function buildFigs(i) {
     figScene = i;
     figSvg.innerHTML = ''; figTags.innerHTML = '';
-    figItems = (CALLOUTS[i] || []).map(([re, text, ang]) => {
+    figItems = (CALLOUTS[i] || []).map(([re, text, ang, near = 1]) => {
       const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
       const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
       dot.setAttribute('r', '2');
@@ -1365,7 +1434,7 @@ function start(shapes) {
       const tag = document.createElement('span');
       tag.textContent = text;
       figTags.appendChild(tag);
-      return { re: new RegExp(re), ang: (ang * Math.PI) / 180, line, dot, tag, ex: null, ey: null, w: 0 };
+      return { re: new RegExp(re), near, ang: (ang * Math.PI) / 180, line, dot, tag, ex: null, ey: null, w: 0 };
     });
     buildCap(i);
     capH = 0;
@@ -1410,7 +1479,7 @@ function start(shapes) {
     // on a phone the text scrolls up beneath the shape: step aside before it gets there
     if (narrow && panel && panelRects.length) { const f = panelRects[0]; figBlocked = f.top < cy + R + 16; } else figBlocked = false;
     for (const it of (armsOn < 0.01 ? [] : figItems)) { // hidden while the visitor hovers: no need to move them
-      const r = R * 0.98 + (narrow ? 14 : 30);
+      const r = (R * 0.98 + (narrow ? 14 : 30)) * it.near;
       let tx = cx + Math.cos(it.ang) * r, ty = cy - Math.sin(it.ang) * r;
       const right = Math.cos(it.ang) >= 0;
       const w = it.w || (it.w = it.tag.offsetWidth);
@@ -1458,12 +1527,12 @@ function start(shapes) {
   // Every trick shows something true about the shape. They run only when asked, on a finished shape.
   const RPM = 2300; // about what a big-league four-seam fastball spins at
   const TRY = touchFirst
-    ? { 1: 'Swipe to turn · tap a ring, or the nucleus', 2: 'Swipe it sideways to turn · tap an atom to light its bonds', 3: 'Tap or swipe around the ball to move the wind', 4: 'Tap to color it · hold to pull it tight', 5: 'Swipe it sideways to turn · tap to send out a wave' }
-    : { 1: 'Drag to turn it · click a ring, or the nucleus', 2: 'Drag to turn it · click an atom to light its bonds', 3: 'Click or drag around the ball to move the wind', 4: 'Click to color it · hold to pull it tight', 5: 'Drag to turn it · click to send out a wave' };
+    ? { 1: 'Swipe to turn · tap a ring, or the nucleus', 2: 'Swipe it sideways to turn · tap an atom to light its bonds', 3: 'Tap or swipe around the ball to move the wind', 4: 'Tap to color it · hold to pull it tight', 5: 'Tap the ship, a rock or the rings' }
+    : { 1: 'Drag to turn it · click a ring, or the nucleus', 2: 'Drag to turn it · click an atom to light its bonds', 3: 'Click or drag around the ball to move the wind', 4: 'Click to color it · hold to pull it tight', 5: 'Drag to look around · click the ship, a rock or the rings' };
   const used = new Set();
   const play = {
     down: null, turn: new THREE.Quaternion(), vx: 0, vy: 0, last: -1e9, // the visitor's own turn, and its coasting speed
-    k: 0, goal: 0, until: 0, spin: 1, spinGoal: 1, orbT: [-1, -1, -1, -1], orbK: [0, 0, 0, 0], tri: -1, triK: 0, triFrom: 0, lap: -1, lapFrom: 0, burst: -1,
+    k: 0, goal: 0, until: 0, spin: 1, spinGoal: 1, orbT: [-1, -1, -1, -1], orbK: [0, 0, 0, 0], tri: -1, triK: 0, triFrom: 0, lap: -1, lapFrom: 0, burst: -1, spoke: -1,
     side: 0, sideGoal: 0, yaw: 0, // the baseball's wind: which way it pushes the ball (radians from straight up, right positive)
     pl: -1, rip: -1, ptr: 0, note: '', noteUntil: 0,
   };
@@ -1554,8 +1623,17 @@ function start(shapes) {
       else { play.tri = 0; play.triFrom = from; }
       say('One lap, back where it began: a knot is one closed loop', 2600);
     }
-    // neutron stars: a stronger wave leaves them and crosses the sheet
-    if (activeScene === 5) { play.burst = 0; say(narrow ? 'A stronger wave of gravity crosses space' : 'On Earth it would move a detector less than a proton’s width', 4600); }
+    // Voyager: the nearest thing decides. A rock spins faster for good; a line of light winds round the rings;
+    // anything else sends a message home.
+    if (activeScene === 5) {
+      let hit = null, bd = (narrow ? 34 : 40) ** 2;
+      sampAt = -1;
+      eachSample((g, G, sx, sy) => { const d = (sx - x) ** 2 + (sy - y) ** 2; if (d < bd) { bd = d; hit = G; } });
+      const B = hit && hit.kind === 7 ? space.bodies[hit.param] : null;
+      if (B && B.rock) { B.kick = Math.max(-9, Math.min(9, B.kick + 3 * Math.sign(B.turn))); say(narrow ? 'Nothing out here will slow it down' : 'It keeps spinning: nothing out here will slow it down'); }
+      else if (hit && (hit.kind === 9 || (B && B.type === 'planet'))) { play.spoke = 0; say(narrow ? 'The inner rings orbit faster' : 'The inner rings orbit faster, so a straight line winds up', 4600); }
+      else { play.burst = 0; say(narrow ? 'Sent. Earth hears it tomorrow' : 'Sent. At the speed of light, it reaches Earth tomorrow', 4600); }
+    }
   }
   addEventListener('pointerdown', (e) => {
     if (!e.isPrimary || e.button > 0 || !onShape(e)) return;
@@ -1640,15 +1718,18 @@ function start(shapes) {
     if (activeScene === 3) {
       play.spin += (play.spinGoal - play.spin) * ease(dt, 6);
     } else { play.spin += (1 - play.spin) * ease(dt, 6); play.spinGoal = 1; }
-    if (!whole) { k = 0; play.lap = play.burst = play.tri = -1; play.goal = 0; play.noteUntil = Math.min(play.noteUntil, now); }
+    if (!whole) { k = 0; play.lap = play.burst = play.spoke = play.tri = -1; play.goal = 0; play.noteUntil = Math.min(play.noteUntil, now); }
     play.k = play.k + (k - play.k) * ease(dt, whole ? 4 : 12);
     U.uAltK.value = shapeNow === SCENES[3].shape ? 1 - play.spin : play.k;
     U.uNoSpin.value = shapeNow === SCENES[3].shape ? smooth(0.25, 0.9, 1 - play.spin) : 0;
-    // the lap of light round the knot, and the burst of waves
+    // the lap of light round the knot, the message to Earth, and the line of light on the rings
     if (play.lap >= 0) { play.lap += dt / 2.6; if (play.lap > 1.25) play.lap = -1; }
     U.uLap.value.set(play.lapFrom + Math.min(1, Math.max(0, play.lap)), play.lap >= 0 ? smooth(0, 0.06, play.lap) * (1 - smooth(1, 1.25, play.lap)) : 0);
     if (play.burst >= 0) { play.burst += dt; if (play.burst > 2.8) play.burst = -1; }
-    U.uBurst.value.set(Math.max(0, play.burst) * 0.62, play.burst >= 0 ? 2.6 * smooth(0, 0.25, play.burst) * (1 - smooth(2, 2.8, play.burst)) : 0);
+    U.uBurst.value.set(Math.max(0, play.burst) * 0.52, play.burst >= 0 ? 3 * (1 - smooth(2.1, 2.8, play.burst)) : 0);
+    if (play.spoke >= 0) { play.spoke += dt; if (play.spoke > 7) play.spoke = -1; }
+    U.uSpoke.value.set(0.4, Math.max(0, play.spoke) * ANIM_SPEED, play.spoke >= 0 ? smooth(0, 0.3, play.spoke) * (1 - smooth(4.5, 7, play.spoke)) : 0);
+    if (space && (trip.at.a === 5 || trip.at.b === 5)) stepSpace(U.uAnim.value, dt);
     // the knot's colors: painted on by the light in one lap, kept for a while, then they fade
     if (play.tri >= 0) {
       const was = play.tri; play.tri += dt;
@@ -1691,7 +1772,7 @@ function start(shapes) {
   // Meters across, and how that is said once the shape is whole. Between shapes the number runs from one to the next.
   const SIZES = [
     { m: 9.5e20 }, { m: 1e-10, say: 'About 0.1 nanometers across' }, { m: 9e-10, say: 'About 1 nanometer across' },
-    { m: 0.074, say: '7.4 centimeters across' }, { m: null, say: 'No size: pure math' }, { m: 2e4, say: 'Each star about 20 km across' }, null,
+    { m: 0.074, say: '7.4 centimeters across' }, { m: null, say: 'No size: pure math' }, { m: 3.7, say: 'Its dish is 3.7 meters across' }, null,
   ];
   const UNITS = [[9.461e15, 'light-years'], [1e3, 'km'], [1, 'm'], [1e-2, 'cm'], [1e-3, 'mm'], [1e-6, 'micrometers'], [1e-9, 'nanometers']];
   const sayMeters = (m) => {

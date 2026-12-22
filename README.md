@@ -5,19 +5,20 @@ with an accretion disk that turns by Kepler's law and Doppler beaming on the sid
 the viewer, at the centre of a turning Milky Way of about 150,000 more dots (galaxy.js), with the
 Sun, its inner planets, nearby stars and nebulae marked and labeled. As visitors scroll, the dots re-form into an atom for the SLAC
 internship, a glucose molecule for the Campus Nutrition Planner, airflow around a spinning ball
-(the Magnus effect) for Baseball Trends, a trefoil knot for the Lean proofs, and two orbiting neutron stars sending gravitational waves across a sheet of spacetime for contact.
+(the Magnus effect) for Baseball Trends, a trefoil knot for the Lean proofs, and Voyager 1 flying past Saturn, with Titan, a comet, asteroids and a distant Earth, for contact.
 The cursor is a small light that the shapes turn toward.
 
 Shapes can be played with. The dots under the pointer glow, and a click sends a small shockwave through them (a
 bright front and a very slight shake). Drag to turn a shape, and click for something true about each one: each ring of the atom grows as its
 electron absorbs light and jumps, and the nucleus comes apart and is pulled back together; energy spreads along the bonds of the glucose; the wind moves round the baseball, with its spin and break worked
 out live and named after the closest big-league pitch; a light runs one lap of the knot and
-paints it in three colors that all meet at every crossing, the classic proof that it cannot be untied; the neutron stars send out a
-stronger wave. Each project has a slight tint of its own.
+paints it in three colors that all meet at every crossing, the classic proof that it cannot be untied; in the Voyager scene, a click sends a
+radio message to Earth, spins an asteroid, or lays a line of light across the rings that winds up as the inner ones get ahead. Each project has a slight tint of its own.
 
 Each section is reached in its own way (`travel` in the dots' vertex shader): everything spirals into the black hole and
 comes out as an atom; loose atoms join into glucose; a gust carries the dots off and the ball flies in; the dots are wound
-into one thread that ties itself into the knot; two spiral arms spread into gravitational waves; the sheet falls as code.
+into one thread that ties itself into the knot; the dots rush past like stars and the Voyager scene grows out of the distance;
+the scene falls as code.
 
 The pitch names use 2026 average movement for eight pitch types from Baseball Savant's pitch movement leaderboard, weighted
 by pitches thrown (`PITCHES` in `main.js`), and compare movement only, not speed.
