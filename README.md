@@ -5,14 +5,14 @@ with an accretion disk that turns by Kepler's law and Doppler beaming on the sid
 the viewer, at the centre of a turning Milky Way of about 150,000 more dots (galaxy.js), with the
 Sun, its inner planets, nearby stars and nebulae marked and labeled. As visitors scroll, the dots re-form into an atom for the SLAC
 internship, a glucose molecule for the Campus Nutrition Planner, airflow around a spinning ball
-(the Magnus effect) for Baseball Trends, a trefoil knot for the Lean proofs, and Voyager 1 flying past Saturn, with Titan, a comet, asteroids and a distant Earth, for contact.
+(the Magnus effect) for Baseball Trends, a trefoil knot for the Lean proofs, and Voyager 1 flying past Saturn, with Titan, a comet, asteroids and a distant Earth, for contact. Saturn is drawn as big as it looked from the ship at its closest, 126,000 km above the clouds.
 The cursor is a small light that the shapes turn toward.
 
 Shapes can be played with. The dots under the pointer glow, and a click sends a small shockwave through them (a
 bright front and a very slight shake). Drag to turn a shape, and click for something true about each one: each ring of the atom grows as its
-electron absorbs light and jumps, and the nucleus comes apart and is pulled back together; energy spreads along the bonds of the glucose; the wind moves round the baseball, with its spin and break worked
+electron absorbs light and jumps, and the nucleus comes apart and is pulled back together; energy spreads along the bonds of the glucose; the push on the baseball is dragged by the tip of its arrow, seen from behind the plate, with its spin and break worked
 out live and named after the closest big-league pitch; a light runs one lap of the knot and
-paints it in three colors that all meet at every crossing, the classic proof that it cannot be untied; in the Voyager scene, a click sends a
+paints it in three colors that all meet at every crossing, the classic proof that it cannot be untied (a second click takes them off); in the Voyager scene, a click sends a
 radio message to Earth, spins an asteroid, or lays a line of light across the rings that winds up as the inner ones get ahead. Each project has a slight tint of its own.
 
 Each section is reached in its own way (`travel` in the dots' vertex shader): everything spirals into the black hole and
@@ -91,7 +91,7 @@ and the site goes live at https://teranupchurch.github.io/.
 
 ## Keeping it current
 
-The numbers are written into `index.html`: 19 proofs (39,739 lines of Lean), rank #226 of 6,898, 27 merged bsd-further pull requests, 800+ SLAC devices, 27 universities, 10,900 player profiles and the Baseball Trends results. Those are for the two models on the live site, each year predicted from earlier years only. Trades: `research/deadline.py` over 2022-26 found 93 of 449 traded players in its yearly top 100 lists (17, 20, 18, 18, 20), against 33.9 for random picks and 36 for the player-only version. Signings: the Combined model had the new club in its top 5 for 24.78% of 460 players who changed teams, against 17.24% at random (`docs/research-baseline.md`). Don't quote the 16.5% first-pick rate on all 552 signings: always guessing the old team scores 16.7%. All as of 2026-12-21.
+The numbers are written into `index.html`: 19 proofs (39,739 lines of Lean), rank #226 of 6,898, 800+ SLAC devices, 27 universities, 10,900 player profiles and the Baseball Trends results. Those are for the two models on the live site, each year predicted from earlier years only. Trades: `research/deadline.py` over 2022-26 found 93 of 449 traded players in its yearly top 100 lists (17, 20, 18, 18, 20), against 33.9 for random picks and 36 for the player-only version. Signings: the Combined model had the new club in its top 5 for 24.78% of 460 players who changed teams, against 17.24% at random (`docs/research-baseline.md`). Don't quote the 16.5% first-pick rate on all 552 signings: always guessing the old team scores 16.7%. All as of 2026-12-21.
 Update them there.
 
 ## Case study and logo options

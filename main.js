@@ -1,6 +1,6 @@
 import { makeGalaxy } from './galaxy.js?v=a0d9b30d';
-import { makeJourney } from './journey.js?v=be214f0b';
-import { N, MARK_PA, buildMark, buildGlucose, buildMagnus, buildTrefoil, buildAtom, buildRain, buildSpace } from './shapes.js?v=1a2fa072';
+import { makeJourney } from './journey.js?v=55e3f9f9';
+import { N, MARK_PA, buildMark, buildGlucose, buildMagnus, buildTrefoil, buildAtom, buildRain, buildSpace } from './shapes.js?v=43ecaaa2';
 
 // three.js is loaded only when the dots are shown, so Plain view never downloads it.
 let THREE;
@@ -171,6 +171,7 @@ const dotsVertex = /* glsl */ `
   // Play (see the tricks below): how far each dot is toward its other place, the visitor's own turn,
   // the pointer's glow (xy, strength) and a shockwave of light (xy, radius, strength).
   uniform float uAltK, uNoSpin;
+  uniform vec3 uPin; // moves the baseball's push arrow into the plane of the ball's middle
   uniform vec4 uAtomK;        // the atom: how far each ring (x, y, z) has grown, and how far the nucleus (w) has come apart
   uniform vec3 uTri;          // the knot's three colors: where the painting began, how far round it is, how strong
   uniform vec3 uPlC, uPtr;
@@ -316,7 +317,9 @@ const dotsVertex = /* glsl */ `
   void main() {
     float r2 = fract(sin(aRand * 91.7) * 43758.5453);
 
-    vec3 pT = moveP(grown(mix(aTo, aAlt, aToM.x > 0.5 && aToM.x < 1.5 && aToM.y > 3.5 ? uAtomK.w : uAltK), aToM), aToM, uSpinT, uSpinTC), local = pT;
+    vec3 pT = moveP(grown(mix(aTo, aAlt, aToM.x > 0.5 && aToM.x < 1.5 && aToM.y > 3.5 ? uAtomK.w : uAltK), aToM), aToM, uSpinT, uSpinTC), local;
+    if (aToM.x < 0.5 && aToI.z > 3.5 && aToI.z < 4.5) pT += uPin;
+    local = pT;
     vec3 n = moveN(aToN, aToM, uSpinT);
     float em = 1.0, path = 0.0, seen = 1.0;
     if (uMorph < 1.0) { // a finished shape skips the work of the one it came from
@@ -665,7 +668,7 @@ function start(shapes) {
   geo.setAttribute('aRand', new THREE.BufferAttribute(rand, 1));
 
   const U = {
-    uAnim: { value: 0 }, uTime: { value: 0 }, uAssemble: { value: reduce ? 1 : 0 }, uMorph: { value: 1 }, uAltK: { value: 0 }, uAtomK: { value: new THREE.Vector4() }, uTri: { value: new THREE.Vector3() }, uMode: { value: 1 }, uKeep: { value: 1 }, uHiK: { value: 0 }, uKnotM: { value: new THREE.Matrix3() },  uNoSpin: { value: 0 }, uLap: { value: new THREE.Vector2() }, uBurst: { value: new THREE.Vector2() }, uRainH: { value: 4.8 }, uGap: { value: new THREE.Vector4(-9, -9, -9, -9) }, uGapDim: { value: 0.16 }, uPlC: { value: new THREE.Vector3() }, uPl: { value: new THREE.Vector2() },
+    uAnim: { value: 0 }, uTime: { value: 0 }, uAssemble: { value: reduce ? 1 : 0 }, uMorph: { value: 1 }, uAltK: { value: 0 }, uPin: { value: new THREE.Vector3() }, uAtomK: { value: new THREE.Vector4() }, uTri: { value: new THREE.Vector3() }, uMode: { value: 1 }, uKeep: { value: 1 }, uHiK: { value: 0 }, uKnotM: { value: new THREE.Matrix3() },  uNoSpin: { value: 0 }, uLap: { value: new THREE.Vector2() }, uBurst: { value: new THREE.Vector2() }, uRainH: { value: 4.8 }, uGap: { value: new THREE.Vector4(-9, -9, -9, -9) }, uGapDim: { value: 0.16 }, uPlC: { value: new THREE.Vector3() }, uPl: { value: new THREE.Vector2() },
     uPtr: { value: new THREE.Vector3() }, uRip: { value: new THREE.Vector4() }, uGrab: { value: new THREE.Matrix3() },
     uSize: { value: 30 * dpr }, uGlint: { value: -9 }, uShine: { value: 99 },
     uHead: { value: new THREE.Vector2() }, uLight: { value: new THREE.Vector3(0, 1.3, 2.6) },
@@ -1373,7 +1376,7 @@ function start(shapes) {
     2: [['ring oxygen', 'ring oxygen', 150], ['anomeric', 'C1  anomeric carbon', 330], ['hydroxyl oxygen', 'OH  hydroxyl', 35]],
     3: [['^Spin', 'spin  ω', 140], ['Magnus force', 'Magnus lift', 90], ['Airflow over', 'faster air · lower pressure', 28], ['Airflow under', 'slower air · higher pressure', 330]],
     4: [['^Crossing', 'crossing', 30], ['Trefoil knot', 'trefoil  3₁', 210]],
-    5: [['^Earth', 'Earth  1 light-day', 118, 0.92], ['^Voyager 1', 'Voyager 1', 82, 0.72], ['^Saturn$', 'Saturn', 330]],
+    5: [['^Earth', 'Earth  now 1 light-day', 118, 0.92], ['^Voyager 1', 'Voyager 1', 82, 0.72], ['^Saturn$', 'Saturn', 330]],
   };
   const figEl = document.createElement('div');
   figEl.className = 'figs';
@@ -1511,7 +1514,7 @@ function start(shapes) {
       if (!b.width) continue;
       if (b.left + b.width / 2 < midX) cL = Math.max(cL, b.right + 24); else cR = Math.min(cR, b.left - 24);
     }
-    pv.set(sh.x, (activeScene === 3 ? layoutFor(3).y : sh.y) + low.low * S, // (the ball can rise; its caption stays)
+    pv.set(sh.x, (activeScene === 3 ? layoutFor(3).y : sh.y) + low.low * (activeScene === 3 ? layoutFor(3).s : S), // (the ball can rise; its caption stays)
        sh.z + low.far * S).project(camera); // nearest depth: the lowest it can look
     const bottom = ((1 - pv.y) / 2) * VH;
     const cw = Math.max(180, Math.min(narrow ? innerWidth - 40 : 340, (cR - cL) - 20));
@@ -1527,13 +1530,13 @@ function start(shapes) {
   // Every trick shows something true about the shape. They run only when asked, on a finished shape.
   const RPM = 2300; // about what a big-league four-seam fastball spins at
   const TRY = touchFirst
-    ? { 1: 'Swipe to turn · tap a ring, or the nucleus', 2: 'Swipe it sideways to turn · tap an atom to light its bonds', 3: 'Tap or swipe around the ball to move the wind', 4: 'Tap to color it · hold to pull it tight', 5: 'Tap the ship, a rock or the rings' }
-    : { 1: 'Drag to turn it · click a ring, or the nucleus', 2: 'Drag to turn it · click an atom to light its bonds', 3: 'Click or drag around the ball to move the wind', 4: 'Click to color it · hold to pull it tight', 5: 'Drag to look around · click the ship, a rock or the rings' };
+    ? { 1: 'Swipe to turn · tap a ring, or the nucleus', 2: 'Swipe it sideways to turn · tap an atom to light its bonds', 3: 'Swipe or tap to aim the push', 4: 'Tap to color it, again to undo · hold to tighten', 5: 'Tap the ship, a rock or the rings' }
+    : { 1: 'Drag to turn it · click a ring, or the nucleus', 2: 'Drag to turn it · click an atom to light its bonds', 3: 'Drag the arrow anywhere around the ball', 4: 'Click to color it, again to undo · hold to pull it tight', 5: 'Drag to look around · click the ship, a rock or the rings' };
   const used = new Set();
   const play = {
     down: null, turn: new THREE.Quaternion(), vx: 0, vy: 0, last: -1e9, // the visitor's own turn, and its coasting speed
-    k: 0, goal: 0, until: 0, spin: 1, spinGoal: 1, orbT: [-1, -1, -1, -1], orbK: [0, 0, 0, 0], tri: -1, triK: 0, triFrom: 0, lap: -1, lapFrom: 0, burst: -1, spoke: -1,
-    side: 0, sideGoal: 0, yaw: 0, // the baseball's wind: which way it pushes the ball (radians from straight up, right positive)
+    k: 0, goal: 0, until: 0, spin: 1, orbT: [-1, -1, -1, -1], orbK: [0, 0, 0, 0], tri: -1, triK: 0, triFrom: 0, lap: -1, lapFrom: 0, burst: -1, spoke: -1,
+    side: 0, yaw: 0, mx: 0, my: 1, gx: 0, gy: 1, aim: null, grip: null, // the baseball's push: right and up, 1 = a normal fastball's spin; its goal; where the pointer wants the arrow's tip
     pl: -1, rip: -1, ptr: 0, note: '', noteUntil: 0,
   };
   const phase = shapes.map(() => 0); // how far each shape has turned, so its speed can change without a jump
@@ -1550,13 +1553,37 @@ function start(shapes) {
   const ring = (x, y, amp = 1, far = 1.05) => { U.uRip.value.set(x, y, 0.02, amp); play.rip = 0; play.ripAmp = amp; play.ripFar = far; };
   const F0 = flowShape ? new THREE.Vector3(...flowShape.flight).normalize() : new THREE.Vector3(1, 0, 0); // the way the air flows, at rest
   const FAZ = Math.atan2(-F0.z, F0.x), qw = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), RIGHT = new THREE.Vector3(1, 0, 0), q3 = new THREE.Quaternion();
-  // Where the pointer is around the ball decides where the fast air is, and so which way the ball is pushed;
-  // how far out it is decides how fast the ball spins.
+  // The arrow's tip goes where the pointer is: which way decides where the fast air is, and how far out decides the
+  // spin. The first touch swings the view round behind the plate, and it stays there, so left on the screen is
+  // always left and a small move is always a small change.
+  const flow = { M: new THREE.Matrix3(), v: new THREE.Vector3(), q: new THREE.Quaternion(), a: new THREE.Quaternion(), b: new THREE.Quaternion() };
+  if (flowShape) flow.M.fromArray(flowShape.flowM).transpose(); // (rows to columns)
+  const RMAX = 1.3, TIP0 = 0.5, TIP1 = 0.86; // the arrow's length without spin, and what one unit of spin adds
+  const viewQ = (side, yaw, out) => out.setFromAxisAngle(RIGHT, 0.46 * yaw).multiply(flow.a.setFromAxisAngle(UP, (1.35 - FAZ) * yaw)).multiply(flow.b.setFromAxisAngle(F0, side));
+  const windLay = () => { const l = layoutFor(3); return { x: l.x, y: l.y + (narrow ? 0.02 : 0.2), s: l.s * (land ? 0.86 : narrow ? 1.1 : 0.94) }; }; // room all round for the arrow
+  // Where the tip is on the screen, for a push of k toward `side`, seen from where the view is (q) or will be.
+  function tipAt(side, k, q, lay, hx, hy) {
+    const v = flow.v.set(0, TIP0 + TIP1 * k, (0.07 + 0.25 * k) * (q ? 1 - play.yaw : 0)).applyMatrix3(flow.M).multiplyScalar(lay.s);
+    const cX = Math.cos(hy), sX = Math.sin(hy), cY = Math.cos(hx), sY = Math.sin(hx), y1 = cX * v.y - sX * v.z, z1 = sX * v.y + cX * v.z;
+    v.set(cY * v.x + sY * z1, y1, -sY * v.x + cY * z1).applyQuaternion(q || viewQ(side, 1, flow.q));
+    v.x += lay.x; v.y += lay.y; v.project(camera);
+    return [((v.x + 1) / 2) * innerWidth, ((1 - v.y) / 2) * VH];
+  }
+  // The other way round: which push puts the tip at this point of the screen.
+  function pushAt(x, y) {
+    const lay = windLay(), at = (a) => tipAt(a, 1, null, lay, 0, 0), H = Math.PI / 2, u = at(0), d = at(2 * H), rt = at(H), l = at(-H), L = 2 * (TIP0 + TIP1);
+    const cx = (u[0] + d[0] + rt[0] + l[0]) / 4, cy = (u[1] + d[1] + rt[1] + l[1]) / 4;
+    const ax = (rt[0] - l[0]) / L, ay = (rt[1] - l[1]) / L, bx = (u[0] - d[0]) / L, by = (u[1] - d[1]) / L, det = ax * by - bx * ay;
+    const px = ((x - cx) * by - bx * (y - cy)) / det, py = (ax * (y - cy) - ay * (x - cx)) / det, len = Math.hypot(px, py);
+    const k = Math.min(RMAX, Math.max(0, (len - TIP0) / TIP1));
+    return len < 1e-4 ? [0, 0] : [(px / len) * k, (py / len) * k];
+  }
   function windTo(x, y) {
-    const [wx, wy] = world(x, y), dx = (wx - U.uShift.value.x) / U.uScale.value, dy = (wy - U.uShift.value.y) / U.uScale.value;
-    play.spinGoal = 1.3 * Math.min(1, Math.max(0, (Math.hypot(dx, dy) - 0.16) / 1.2));
-    if (play.spinGoal > 0.02) play.sideGoal = Math.atan2(dx, dy);
-    play.last = performance.now(); play.wind = true;
+    play.aim = [x, y]; play.last = performance.now(); play.wind = true;
+    // close to a real pitch, the arrow settles on it
+    let near = null, bd = narrow ? 15 : 13;
+    for (const p of pitchMarks) { const d = Math.hypot(p.x - x, p.y - y); if (p.x && d < bd) { bd = d; near = p; } }
+    [play.gx, play.gy] = near ? near.push : pushAt(x, y);
   }
   // How far that pushes a pitch. Lift coefficient from the spin factor S = r·ω/v (Alan Nathan's fit to
   // Hawk-Eye tracking data, 2021: 0.336 · (1 − e^(−6.041 S))), all of it useful spin, for a 94 mph fastball over the last 50 feet, as pitch-tracking systems report it.
@@ -1574,6 +1601,45 @@ function start(shapes) {
     ['sweeper', 13.6, 0.9], ['curveball', 8.9, -10.3], ['changeup', -14.1, 4.1], ['splitter', -11.1, 3.0],
   ];
   let like = null;
+  // The same pitches as marks around the ball, each where the arrow's tip has to be to throw it.
+  const marksEl = document.createElement('div');
+  marksEl.className = 'marks';
+  marksEl.setAttribute('aria-hidden', 'true');
+  page.appendChild(marksEl);
+  const pitchMarks = PITCHES.map(([name, h, v]) => {
+    const want = Math.hypot(h, v);
+    let lo = 0, hi = RMAX;
+    for (let i = 0; i < 30; i++) { const q = (lo + hi) / 2; if (breakInches(q * RPM) < want) lo = q; else hi = q; }
+    const el = document.createElement('span');
+    el.innerHTML = '<i></i><b></b>';
+    el.lastChild.textContent = name.replace(' fastball', '').replace(/^./, (c) => c.toUpperCase());
+    if (h < 0) el.className = 'l';
+    el.lastChild.style.marginTop = ({ sinker: -4, changeup: -4, splitter: 6 }[name] || 0) + 'px'; // these three sit close together
+    marksEl.appendChild(el);
+    return { name, el, push: [(h / want) * lo, (v / want) * lo], x: 0, y: 0, tf: '' };
+  });
+  const gripEl = document.createElement('i');
+  gripEl.className = 'grip';
+  page.appendChild(gripEl);
+  let gripTf = '', gripOp = '', marksOn = false;
+  function stepMarks() {
+    const on = activeScene === 3 && trip.whole && !ex.active && !isPlain() && ready && !reduce, show = on && play.wind;
+    if (show !== marksOn) { marksOn = show; marksEl.classList.toggle('on', show); gripOp = ''; }
+    const op = on ? smooth(0.6, 0.95, U.uDim.value).toFixed(2) : '0'; // they fade with the shape when text scrolls over it
+    if (op !== gripOp) { gripEl.style.opacity = op; marksEl.style.opacity = show ? op : ''; gripOp = op; }
+    if (!on) return;
+    const g = play.grip = tipAt(0, Math.hypot(play.mx, play.my), q2, { x: U.uShift.value.x, y: U.uShift.value.y, s: U.uScale.value }, U.uHead.value.x, U.uHead.value.y);
+    const tf = `translate(${g[0].toFixed(1)}px, ${g[1].toFixed(1)}px)`;
+    if (tf !== gripTf) { gripEl.style.transform = tf; gripTf = tf; }
+    gripEl.classList.toggle('held', !!play.wind);
+    const lay = windLay(), now = like && like.hand > 0 && play.spin > 0.11 ? like.name : '';
+    for (const p of pitchMarks) {
+      const [x, y] = tipAt(Math.atan2(p.push[0], p.push[1]), Math.hypot(...p.push), null, lay, 0, 0), t = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+      p.x = x; p.y = y;
+      if (t !== p.tf) { p.el.style.transform = t; p.tf = t; }
+      p.el.classList.toggle('now', show && p.name === now);
+    }
+  }
   function closestPitch(hb, ivb) {
     let best = null, bd = Infinity;
     for (const hand of [1, -1]) for (const [name, h, v] of PITCHES) {
@@ -1610,7 +1676,11 @@ function start(shapes) {
         play.pl = 0; say(narrow ? 'Calories count the energy in these bonds' : 'Calories count the energy your body gets from bonds like these');
       }
     }
-    if (activeScene === 3) windTo(x, y);
+    if (activeScene === 3) {
+      // a pitch's name works as well as its mark
+      const p = play.wind && pitchMarks.find((q) => { const b = q.el.lastChild.getBoundingClientRect(); return x > b.left - 8 && x < b.right + 8 && y > b.top - 6 && y < b.bottom + 6; });
+      if (p) windTo(p.x, p.y); else windTo(x, y);
+    }
     if (activeScene === 4) {
       // knot: a light sets off from where it was clicked and comes back to where it started
       let best = null, bd = Infinity;
@@ -1618,9 +1688,8 @@ function start(shapes) {
       eachSample((g, G, sx, sy, z, pts, i) => { const d = (sx - x) ** 2 + (sy - y) ** 2; if (d < bd) { bd = d; best = [pts[i], pts[i + 1], pts[i + 2]]; } });
       const P = target.pos, M = target.mot; let from = 0, nd = Infinity;
       if (best) for (let i = 0; i < N; i += 3) { const d = (P[i * 3] - best[0]) ** 2 + (P[i * 3 + 1] - best[1]) ** 2 + (P[i * 3 + 2] - best[2]) ** 2; if (d < nd) { nd = d; from = M[i * 3 + 1]; } }
-      play.lap = 0; play.lapFrom = from;
-      if (play.tri >= 0 && play.tri > 2.6) play.tri = 2.61; // already painted: another lap of light, and the colors stay longer
-      else { play.tri = 0; play.triFrom = from; }
+      if (play.tri >= 0) { play.tri = play.lap = -1; say('Back to one color', 1600); return; } // a second click takes the colors off again
+      play.lap = play.tri = 0; play.lapFrom = play.triFrom = from;
       say('One lap, back where it began: a knot is one closed loop', 2600);
     }
     // Voyager: the nearest thing decides. A rock spins faster for good; a line of light winds round the rings;
@@ -1649,9 +1718,14 @@ function start(shapes) {
       if (d.touch ? !(ax > 12 && ax > 1.6 * ay) : ax + ay < 5) return; // a finger must go clearly sideways
       d.moved = true; markUsed();
       if (d.touch) touchAt = -1e9; // a swipe is not a request for a label
+      // Grabbed near its tip, or with a finger (which would cover it), the arrow moves by as much as the hand does.
+      if (activeScene === 3 && play.grip) {
+        const g = play.wind ? play.grip : tipAt(0, 1, null, windLay(), 0, 0), ox = g[0] - d.x0, oy = g[1] - d.y0;
+        d.off = d.touch || Math.hypot(play.grip[0] - d.x0, play.grip[1] - d.y0) < 34 ? [ox, oy] : [0, 0];
+      }
     }
     d.x = e.clientX; d.y = e.clientY; play.last = performance.now();
-    if (activeScene === 3) windTo(e.clientX, e.clientY);
+    if (activeScene === 3) { const o = d.off || [0, 0]; if (!d.touch) { o[0] *= 0.93; o[1] *= 0.93; } windTo(e.clientX + o[0], e.clientY + o[1]); }
     else { const g = 0.0075; turnShape(dx * g, d.touch ? 0 : dy * g); play.vx = dx * g * 60; play.vy = d.touch ? 0 : dy * g * 60; }
   }, { passive: true });
   const letGo = (e) => {
@@ -1690,13 +1764,16 @@ function start(shapes) {
     // baseball: the whole picture turns about the line of flight, so the fast air is where it was put; and the view
     // swings up and round behind the plate as the push goes sideways, or it would point into the screen
     if (activeScene === 3) {
-      if (!d && now - play.last > 9000) { play.spinGoal = 1; play.sideGoal = 0; play.wind = false; }
-      const turnTo = Math.atan2(Math.sin(play.sideGoal - play.side), Math.cos(play.sideGoal - play.side));
-      play.side += turnTo * ease(dt, 6);
-      const swing = smooth(0.1, 0.9, Math.abs(Math.sin(play.side)));
-      play.yaw += (swing - play.yaw) * ease(dt, 5);
-      q2.setFromAxisAngle(RIGHT, 0.46 * play.yaw).multiply(q3.setFromAxisAngle(UP, (1.35 - FAZ) * play.yaw)).multiply(qw.setFromAxisAngle(F0, play.side));
-    } else { play.side = play.sideGoal = play.yaw = 0; play.wind = false; q2.copy(play.turn); }
+      if (!d && now - play.last > 30000) { play.wind = false; play.aim = null; play.gx = 0; play.gy = 1; }
+      // The push itself is eased, not its angle, so passing over the ball shrinks the arrow instead of whipping it round.
+      const f = ease(dt, d ? 16 : 7);
+      play.mx += (play.gx - play.mx) * f; play.my += (play.gy - play.my) * f;
+      if (Math.hypot(play.mx, play.my) > 0.015) play.side = Math.atan2(play.mx, play.my);
+      play.yaw += ((play.wind ? 1 : 0) - play.yaw) * ease(dt, play.wind ? 5 : 2.5);
+      viewQ(play.side, play.yaw, q2);
+      // seen from behind the plate, the arrow starts at the ball's middle (at rest it is drawn in front of the airflow)
+      U.uPin.value.set(0, 0, -(0.07 + 0.25 * play.spin) * play.yaw).applyMatrix3(flow.M);
+    } else { play.side = play.yaw = play.mx = play.gx = 0; play.my = play.gy = 1; play.aim = null; play.wind = false; U.uPin.value.set(0, 0, 0); q2.copy(play.turn); }
     U.uGrab.value.setFromMatrix4(qm.makeRotationFromQuaternion(q2));
     // knot: held
     if (d && !d.moved && activeScene === 4 && now - d.t > 180) { play.goal = 1; play.until = now + 250; markUsed(); say('Pulled tight, it still will not come undone', 2600); }
@@ -1716,8 +1793,8 @@ function start(shapes) {
     U.uAtomK.value.fromArray(play.orbK);
     // baseball: the spin decides how the air bends
     if (activeScene === 3) {
-      play.spin += (play.spinGoal - play.spin) * ease(dt, 6);
-    } else { play.spin += (1 - play.spin) * ease(dt, 6); play.spinGoal = 1; }
+      play.spin = Math.hypot(play.mx, play.my);
+    } else play.spin += (1 - play.spin) * ease(dt, 6);
     if (!whole) { k = 0; play.lap = play.burst = play.spoke = play.tri = -1; play.goal = 0; play.noteUntil = Math.min(play.noteUntil, now); }
     play.k = play.k + (k - play.k) * ease(dt, whole ? 4 : 12);
     U.uAltK.value = shapeNow === SCENES[3].shape ? 1 - play.spin : play.k;
@@ -1734,12 +1811,11 @@ function start(shapes) {
     if (play.tri >= 0) {
       const was = play.tri; play.tri += dt;
       if (was < 2.6 && play.tri >= 2.6) say(narrow ? 'Three colors at every crossing:\nproof that it cannot be untied' : 'All three colors meet at every crossing: proof that it cannot be untied', 4600);
-      if (play.tri > 7) play.tri = -1;
-      else U.uTri.value.set(play.triFrom, Math.min(1, play.tri / 2.6), 0);
+      U.uTri.value.set(play.triFrom, Math.min(1, play.tri / 2.6), 0);
     }
     play.triK += ((play.tri >= 0 ? 0.85 : 0) - play.triK) * ease(dt, whole ? (play.tri >= 0 ? 8 : 1.8) : 12);
     U.uTri.value.z = play.triK < 0.002 ? 0 : play.triK;
-    if (Math.max(...play.orbK) > 0.05 || play.triK > 0.3 || Math.abs(U.uAltK.value) > 0.05 || Math.abs(play.side) > 0.12) armsHideUntil = now + 500; // the labels wait until the shape is back
+    if (Math.max(...play.orbK) > 0.05 || (play.triK > 0.3 && play.tri < 7) || Math.abs(U.uAltK.value) > 0.05 || play.yaw > 0.04) armsHideUntil = now + 500; // the labels wait until the shape is back
     // glucose: energy spreads along the bonds from the atom that was clicked
     if (play.pl >= 0) { play.pl += dt; if (play.pl > 2.4 || !whole) play.pl = -1; }
     U.uPl.value.set(Math.max(0, play.pl) * 1.15, play.pl >= 0 ? 1.7 * smooth(0, 0.15, play.pl) * (1 - smooth(1.2, 2.4, play.pl)) : 0);
@@ -1801,6 +1877,7 @@ function start(shapes) {
       ivbAvg: play.wind && p ? `IVB · average ${inches(p.v)}` : 'vertical break (IVB)', hbAvg: play.wind && p ? `HB · average ${hbText(p.h)}` : 'horizontal break (HB)' };
   }
   function stepPitch() {
+    stepMarks();
     const on = activeScene === 3 && trip.whole && !ex.active && !isPlain() && !narrow && innerHeight >= 560;
     const op = (on ? Math.min(1, figOn * 1.5) : 0).toFixed(2);
     if (op !== ptOp) { pitchEl.style.opacity = op; ptOp = op; }
@@ -1836,7 +1913,7 @@ function start(shapes) {
     if (o !== scOp) { scaleEl.style.opacity = o; scOp = o; }
     if (op) {
       const x = ((U.uShift.value.x / halfW + 1) / 2) * innerWidth;
-      const tf = `translate(-50%, 0) translate(${Math.round(x)}px, ${Math.round((capY || VH * 0.76) + (narrow && note && activeScene === 1 ? 18 : 0))}px)`;
+      const tf = `translate(-50%, 0) translate(${Math.round(x)}px, ${Math.round((capY || VH * 0.76) + (narrow && note && activeScene === 1 ? 18 : narrow && !land && play.wind ? 30 : 0))}px)`;
       if (tf !== scTf) { scaleEl.style.transform = tf; scTf = tf; }
     }
     // The side line fills as the page advances and names the section being travelled to.
@@ -1961,7 +2038,7 @@ function start(shapes) {
       const up = introP * introH * ((2 * halfH) / VH), room = b.y - a.y;
       L = { x: a.x + (b.x - a.x) * q, y: a.y + (room > 0 ? Math.min(up, room) : room * q), s: a.s + (b.s - a.s) * q };
     }
-    if (activeScene === 3 && trip.whole && play.wind) L = { ...L, y: L.y + (narrow ? 0.16 : 0.58) * Math.max(0, -Math.cos(play.side)) * Math.min(1.2, play.spin) }; // room for a downward arrow
+    if (activeScene === 3 && trip.whole && play.wind) L = windLay(); // room for the arrow on every side
     // Phones: the thread runs through the gap between two sections, and rides up with the next one.
     if (narrow && !land && !trip.whole && !ex.active && sceneBoxes[trip.at.b]) {
       const top = Math.min(0.62, Math.max(0, sceneBoxes[trip.at.b].top / VH));
@@ -2014,6 +2091,7 @@ function start(shapes) {
       hx = 0.35 * Math.sin(0.45 * tt) * calm; hy = 0.12 * Math.cos(0.33 * tt) * calm; hr = 1.5;
       U.uLight.value.lerp(lightTarget, reduce ? 1 : ease(dt, 5));
     }
+    if (play.wind) { hx = 0; hy = 0; hr = 5; } // the ball holds still while the push is being set
     if (ex.active) { hx = 0; hy = 0; hr = 4; } // explore mode is steered by dragging instead
     if (!reduce) {
       head.x += (hx - head.x) * ease(dt, hr);

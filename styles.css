@@ -1409,3 +1409,43 @@ html.exploring, html.exploring body { overflow: hidden; overscroll-behavior: non
   .page[data-down] .to-top { opacity: 0; visibility: hidden; translate: 0 8px; } }
 html:not(.js) .to-top { display: none; }
 @media print { .to-top { display: none !important; } }
+
+/* LinkedIn, GitHub and email in the top bar: words where there is room, their marks on phones */
+.tl-ic svg { display: none; width: 17px; height: 17px; fill: currentColor; }
+@media (max-width: 1023px) { .status { display: none; } }
+@media (max-width: 700px) {
+  .tl-ic { display: inline-flex; padding: 9px 6px; margin: -9px -6px; }
+  .tl-ic svg { display: block; }
+  .tl-ic span, .plain-toggle span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media print { .tl-ic svg { display: none !important; } }
+
+/* The math section's main number */
+.stats.hero { grid-template-columns: 1fr 1fr; gap: 16px 18px !important; }
+.stats.hero > :first-child { grid-column: 1 / -1; }
+.page .stats.hero > :first-child dd { font-size: clamp(58px, 5.4vw, 80px) !important; line-height: 0.95; letter-spacing: -0.035em; color: color-mix(in srgb, #c9b8ff 60%, var(--color-paper)); }
+.stats.hero > :first-child dt { font-size: 11px; color: var(--color-paper); }
+.stats.hero em { display: block; margin-top: 3px; font-style: normal; font-size: 10px; letter-spacing: 0.04em; text-transform: none; color: var(--color-muted); }
+@media print { .page .stats.hero > :first-child dd { color: #111 !important; } }
+
+/* Steering the pitch: a grip on the arrow's tip, and a mark where each real pitch would put it */
+.grip { position: fixed; left: -15px; top: -15px; z-index: 3; width: 30px; height: 30px; border-radius: 50%; pointer-events: none; opacity: 0; transition: opacity 0.3s; }
+.grip::before, .grip::after { content: ""; position: absolute; inset: 0; border: 1.5px solid #f0c3a2; border-radius: 50%; }
+.grip::before { background: rgb(240 195 162 / 0.12); }
+.grip::after { animation: grip-ping 2.8s ease-out infinite; }
+.grip.held::after { animation: none; opacity: 0; }
+@keyframes grip-ping { 0% { transform: scale(1); opacity: 0.8; } 60%, 100% { transform: scale(1.9); opacity: 0; } }
+.marks { position: fixed; inset: 0; z-index: 3; pointer-events: none; opacity: 0; transition: opacity 0.35s; }
+.marks.on { opacity: 1; }
+.marks > span { position: absolute; left: 0; top: 0; font: 10px/1 var(--font-mono); letter-spacing: 0.02em; color: var(--color-dots); white-space: nowrap; }
+.marks i { position: absolute; left: -3px; top: -3px; width: 6px; height: 6px; border-radius: 50%; background: #f0c3a2; box-shadow: 0 0 0 3px rgb(15 17 13 / 0.7); }
+.marks b { position: absolute; left: 11px; top: -8px; padding: 3px 4px; border-radius: 4px; font-weight: 400; background: rgb(15 17 13 / 0.62); }
+.marks .l b { left: auto; right: 11px; }
+.marks .now { color: var(--color-paper); }
+.marks .now b { background: color-mix(in srgb, #dc9468 45%, #0f110d); }
+.page[data-mode="plain"] :is(.marks, .grip), html:not(.js) :is(.marks, .grip) { display: none; }
+@media print { .marks, .grip { display: none; } }
+
+/* Phones: the four contact buttons share a row */
+@media (max-width: 480px) { #contact .links { gap: 6px; } #contact .links .btn { padding: 9px 9px; font-size: 11.5px; letter-spacing: 0; } }
+:is(html:not(.js) .page, .page[data-mode="plain"]) .glance::before { display: none; } /* it is wider than the page */

@@ -660,18 +660,21 @@ export function buildSpace(seed = 211) {
   // whole scene: where the signal goes, where the light comes from, and which way the rocks and stars drift past.
   const home = norm([-0.66, 0.42, 0.6]);
 
+  // The picture is to scale the way a photograph is. At its closest, Voyager 1 was 126,000 km above Saturn's clouds,
+  // so the planet filled 38 degrees of its sky. Here Saturn is 1.24 across, which puts the eye 1.8 away, and at
+  // that distance the 3.7 m dish is as big as it would look from about 10 meters behind the spacecraft.
   // ---- Voyager 1
-  const V = body('craft', [-0.36, 0.3, 0.45], { axis: home }), K = 0.86;
+  const V = body('craft', [-0.74, 0.5, 0.55], { axis: home }), K = 0.6;
   const e1 = norm(cross(home, [0, 0, 1])), e2 = cross(home, e1);
   const at = (x, y, z) => add(V, scale(add(scale(e1, x), add(scale(home, y), scale(e2, z))), K));
   const F = 0.42, dishR = 0.56, bowl = (r) => 0.1 + (r * r) / (4 * F);
   c.group('High-gain antenna', 'A dish 3.7 meters across that always points back at Earth');
-  lathe(c, rand, V, home, (t) => [dishR * t * K, bowl(dishR * t) * K], 7600, { ribs: 24, rings: 6, fill: 0.42, hi: 0.35, lo: -0.35 });
-  lathe(c, rand, V, home, () => [dishR * K, bowl(dishR) * K], 1100, { fill: 1, lo: 0.9 });
-  for (let k = 0; k < 3; k++) { const a = (k * TAU) / 3 + 0.5; seg(c, rand, at(0.4 * Math.cos(a), bowl(0.4), 0.4 * Math.sin(a)), at(0, 0.5, 0), 260, 0.004, 0, 0.5, 0.3); }
-  lathe(c, rand, at(0, 0.5, 0), home, (t) => [0.07 * t * K, 0.02 * t * K], 420, { fill: 1, lo: 0.8 });
+  lathe(c, rand, V, home, (t) => [dishR * t * K, bowl(dishR * t) * K], 5200, { ribs: 24, rings: 6, fill: 0.42, hi: 0.35, lo: -0.35 });
+  lathe(c, rand, V, home, () => [dishR * K, bowl(dishR) * K], 900, { fill: 1, lo: 0.9 });
+  for (let k = 0; k < 3; k++) { const a = (k * TAU) / 3 + 0.5; seg(c, rand, at(0.4 * Math.cos(a), bowl(0.4), 0.4 * Math.sin(a)), at(0, 0.5, 0), 150, 0.002, 0, 0.5, 0.3); }
+  lathe(c, rand, at(0, 0.5, 0), home, (t) => [0.07 * t * K, 0.02 * t * K], 240, { fill: 1, lo: 0.8 });
   c.group('Voyager 1', 'Launched in 1977. In November 2026 it became the first spacecraft to be a full light-day from Earth.');
-  for (let i = 0; i < 3400; i++) { // the ten-sided body
+  for (let i = 0; i < 2500; i++) { // the ten-sided body
     const s = Math.floor(rand() * 10), q = rand(), a0 = (s / 10) * TAU, a1 = ((s + 1) / 10) * TAU, edge = rand() < 0.45;
     let u = rand(), y = rand();
     if (edge) { if (q < 0.5) u = 0; else y = q < 0.75 ? 0 : 1; }
@@ -685,26 +688,26 @@ export function buildSpace(seed = 211) {
     for (let i = 0; i < k; i++) for (let j = 0; j < 3; j++) seg(c, rand, add(p(i / k), L[j]), add(p((i + 1) / k), L[(j + 1) % 3]), Math.round(n / k), 0.002, 0, 0.1, 0.5);
   };
   c.group('Magnetometer boom', '13 meters long, to keep the instrument away from the spacecraft’s own magnetism');
-  truss(at(-0.18, 0, 0), at(-1.3, -0.14, 0.2), 0.017, 26, 300);
+  truss(at(-0.18, 0, 0), at(-1.3, -0.14, 0.2), 0.017, 20, 190);
   c.group('Science instruments', 'The cameras rode on this arm. They took the last picture of Earth from here, the Pale Blue Dot, in 1990.');
-  truss(at(0, 0, -0.18), at(0.3, -0.3, -0.62), 0.016, 7, 170);
-  sphere(c, rand, at(0.3, -0.3, -0.62), 0.06, 700, 0, 0.5);
+  truss(at(0, 0, -0.18), at(0.3, -0.3, -0.62), 0.016, 7, 100);
+  sphere(c, rand, at(0.3, -0.3, -0.62), 0.06 * K, 360, 0, 0.5);
   c.group('Power source', 'Heat from decaying plutonium makes its electricity: this far out, sunlight is too weak');
-  truss(at(0.18, 0, 0), at(0.62, -0.1, 0.06), 0.02, 6, 260);
-  for (let k = 0; k < 3; k++) lathe(c, rand, at(0.62 + k * 0.17, -0.1 - k * 0.03, 0.06 + k * 0.02), sub(at(1, -0.18, 0.12), at(0, 0, 0)), (t) => [0.05, 0.13 * t], 760, { ribs: 6, rings: 2, fill: 0.4, hi: 0.6 });
+  truss(at(0.18, 0, 0), at(0.62, -0.1, 0.06), 0.02, 6, 140);
+  for (let k = 0; k < 3; k++) lathe(c, rand, at(0.62 + k * 0.17, -0.1 - k * 0.03, 0.06 + k * 0.02), sub(at(1, -0.18, 0.12), at(0, 0, 0)), (t) => [0.05, 0.13 * t], 430, { ribs: 6, rings: 2, fill: 0.4, hi: 0.6 });
   c.group('Antennas', 'Two 10-meter antennas that listen to the thin gas between the stars');
-  for (const z of [1, -1]) seg(c, rand, at(0, -0.1, 0.1 * z), at(-0.42, -0.55, 0.6 * z), 330, 0.003, 0, 0.4, 0.4);
+  for (const z of [1, -1]) seg(c, rand, at(0, -0.1, 0.1 * z), at(-0.42, -0.55, 0.6 * z), 200, 0.002, 0, 0.4, 0.4);
   c.group('Golden Record', 'Greetings in 55 languages, music and sounds from Earth, for anyone who finds it (drawn larger than life)');
   const ra = 0.75, rn = norm(sub(at(Math.cos(ra), 0, Math.sin(ra)), at(0, 0, 0))), fr = add(at(0.2 * Math.cos(ra), -0.02, 0.2 * Math.sin(ra)), scale(rn, 0.012)), g1 = norm(cross(rn, home)), g2 = cross(rn, g1);
-  for (let i = 0; i < 1500; i++) { const r = 0.125 * Math.sqrt(rand()), k = rand() < 0.75 ? Math.round(r / 0.0125) * 0.0125 : r, a = rand() * TAU; c.add(...add(fr, add(scale(g1, k * Math.cos(a)), scale(g2, k * Math.sin(a)))), ...rn, k > 0.118 || k < 0.02 ? 1 : 0.6, 0.2, 5); }
+  for (let i = 0; i < 700; i++) { const r = 0.125 * K * Math.sqrt(rand()), k = rand() < 0.75 ? Math.round(r / 0.0085) * 0.0085 : r, a = rand() * TAU; c.add(...add(fr, add(scale(g1, k * Math.cos(a)), scale(g2, k * Math.sin(a)))), ...rn, k > 0.118 * K || k < 0.02 * K ? 1 : 0.6, 0.2, 5); }
 
   // ---- Saturn, its rings to their real proportions, and Titan
-  const PR = 0.5, axis = norm([0.3, 0.8, 0.5]), P = body('planet', [0.66, -0.4, -0.8], { axis });
+  const PR = 0.62, axis = norm([0.3, 0.8, 0.5]), P = body('planet', [0.4, -0.3, -0.75], { axis });
   const p1 = norm(cross(axis, [0, 0, 1])), p2 = cross(axis, p1), ringAt = (r, a) => add(P, scale(add(scale(p1, Math.cos(a)), scale(p2, Math.sin(a))), PR * r));
   // extra places to point at, spread evenly over the planet and round its rings
-  c.group('Saturn', 'Voyager 1 flew past in November 1980, about 126,000 km away', Array.from({ length: 90 }, (_, i) => { const y = 1 - (2 * (i + 0.5)) / 90, q = Math.sqrt(1 - y * y), a = i * 2.39996; return add(P, [PR * q * Math.cos(a), PR * y, PR * q * Math.sin(a)]); }));
+  c.group('Saturn', 'Voyager 1 flew past in November 1980, about 126,000 km from its clouds. Drawn as big as it looked from there.', Array.from({ length: 90 }, (_, i) => { const y = 1 - (2 * (i + 0.5)) / 90, q = Math.sqrt(1 - y * y), a = i * 2.39996; return add(P, [PR * q * Math.cos(a), PR * y, PR * q * Math.sin(a)]); }));
   const storms = Array.from({ length: 9 }, () => [rand() * TAU, (rand() - 0.5) * 1.3, 0.05 + rand() * 0.07]);
-  for (let i = 0; i < 15500; ) {
+  for (let i = 0; i < 21500; ) {
     const la = Math.asin(rand() * 2 - 1), lo = rand() * TAU, band = Math.sin(la * 17 + 0.35 * Math.sin(lo * 3)) * 0.5 + Math.sin(la * 7 + 1) * 0.5;
     let st = 0;
     for (const [a, b, s] of storms) { const d = Math.hypot(Math.atan2(Math.sin(lo - a), Math.cos(lo - a)) * Math.cos(la) * 0.5, la - b); st = Math.max(st, Math.exp(-((d / s - 0.7) ** 2) * 9)); }
@@ -715,26 +718,26 @@ export function buildSpace(seed = 211) {
   }
   c.motion(9);
   c.group('Saturn’s rings', 'Mostly water ice, from dust grains to pieces the size of a house. The inner parts orbit faster.', [1.4, 1.75, 2.1].flatMap((r) => Array.from({ length: 34 }, (_, i) => ringAt(r, ((i + r) / 34) * TAU))));
-  for (let i = 0; i < 13500; ) { // C, B, the Cassini Division, A with the Encke Gap
+  for (let i = 0; i < 19000; ) { // C, B, the Cassini Division, A with the Encke Gap
     const r = 1.24 + 1.03 * rand(), dens = r < 1.53 ? 0.22 : r < 1.95 ? 1 : r < 2.025 ? 0.07 : Math.abs(r - 2.21) < 0.012 ? 0 : 0.62;
     if (rand() > dens * (0.72 + 0.28 * Math.sin(r * 95) * Math.sin(r * 41))) continue;
     i++;
     const a = rand() * TAU;
     c.add(...add(P, scale(add(scale(p1, Math.cos(a)), scale(p2, Math.sin(a))), PR * r)), ...axis, r > 1.53 && r < 1.95 ? 0.6 : 0.1, 0.5, 0);
   }
-  const tR = 1.36, T = body('moon', add(P, add(scale(p1, tR), [0, 0, 0])), { axis, about: P });
-  c.group('Titan', 'Saturn’s largest moon. Its gravity bent Voyager 1 up and out of the plane of the planets.');
-  sphere(c, rand, T, 0.06, 900, 0, 0.5);
+  const tR = 1.66, T = body('moon', add(P, add(scale(p1, tR), [0, 0, 0])), { axis, about: P });
+  c.group('Titan', 'Saturn’s largest moon. Its gravity bent Voyager 1 up and out of the plane of the planets. Really almost eight times farther out than drawn here.');
+  sphere(c, rand, T, 0.62 * 0.0427, 420, 0, 0.6); // a 23rd of Saturn's width
 
   // ---- a comet, its tail pointing away from the Sun
-  const C0 = body('drift', [0.95, 0.86, -0.7], { dir: norm([-0.8, -0.32, 0.1]), len: 1.5, speed: 0.024, start: 0.45 });
+  const C0 = body('drift', [0.98, 0.9, -0.7], { dir: norm([-0.8, -0.32, 0.1]), len: 1.5, speed: 0.024, start: 0.45 });
   c.group('Comet', 'Ice and dust. Its tail always points away from the Sun, whichever way it is moving.');
-  sphere(c, rand, C0, 0.017, 420, 2, 1);
+  sphere(c, rand, C0, 0.011, 320, 2, 1);
   const away = scale(home, -1), a1 = norm(cross(away, [0, 0, 1])), a2 = cross(away, a1);
-  for (let i = 0; i < 2300; i++) { const h = Math.pow(rand(), 1.7), a = rand() * TAU, r = (0.012 + 0.085 * h) * Math.sqrt(rand()), bend = 0.1 * h * h; c.add(...add(C0, add(scale(away, 0.62 * h), add(scale(a1, r * Math.cos(a) + bend), scale(a2, r * Math.sin(a))))), ...home, 0.6 - 1.4 * h, 0.4, 4); }
+  for (let i = 0; i < 2300; i++) { const h = Math.pow(rand(), 1.7), a = rand() * TAU, r = (0.008 + 0.06 * h) * Math.sqrt(rand()), bend = 0.1 * h * h; c.add(...add(C0, add(scale(away, 0.5 * h), add(scale(a1, r * Math.cos(a) + bend), scale(a2, r * Math.sin(a))))), ...home, 0.6 - 1.4 * h, 0.4, 4); }
 
   // ---- asteroids: lumpy, cratered, each tumbling its own way
-  const rocks = [[-1.05, -0.62, 0.35, 0.155], [-0.42, -0.86, 0.1, 0.075], [0.25, 0.92, -0.1, 0.105], [1.3, 0.3, 0.2, 0.09], [-1.15, -0.05, -0.5, 0.055], [0.62, -1.0, 0.5, 0.12], [-0.7, 0.98, -0.6, 0.05], [1.2, -0.85, -0.2, 0.05]];
+  const rocks = [[-1.05, -0.62, 0.45, 0.085], [-0.5, -0.9, 0.2, 0.04], [0.2, 0.86, 0.1, 0.05], [1.36, 0.36, 0.2, 0.045], [-1.25, 0.0, -0.3, 0.03], [0.7, -1.02, 0.5, 0.06], [-0.75, 1.0, -0.5, 0.03], [1.3, -0.8, -0.1, 0.03]];
   const A2 = rocks.reduce((s, r) => s + r[3] ** 1.5, 0);
   for (const [x, y, z, r0] of rocks) {
     const O = body('drift', [x, y, z], { dir: norm(add(scale(home, 0.9), [(rand() - 0.5) * 0.5, (rand() - 0.5) * 0.4, -0.45])), len: 1.0 + rand() * 0.5, speed: 0.016 + rand() * 0.014, start: 0.3 + rand() * 0.4, rock: true, axis: norm([rand() - 0.5, rand() - 0.5, rand() - 0.5]), turn: (0.35 + rand() * 0.5) * (rand() < 0.5 ? -1 : 1) });
@@ -744,7 +747,7 @@ export function buildSpace(seed = 211) {
     const sx = [1.25, 0.9, 0.8 + rand() * 0.25], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
     const R = (n) => { let r = 1; for (const [d, f, ph, a] of w) r += a * Math.sin(f * 2 * dot(n, d) + ph); for (const [d, s] of cr) { const q = Math.acos(clamp(dot(n, d), -1, 1)) / s; if (q < 1.4) r += q < 1 ? -0.16 * s * 2 * (1 - q * q) : 0.05 * (1.4 - q); } return r; };
     const at3 = (n) => { const r = R(n) * r0; return [n[0] * r * sx[0], n[1] * r * sx[1], n[2] * r * sx[2]]; };
-    for (let i = 0, m = Math.round((8800 * r0 ** 1.5) / A2); i < m; i++) {
+    for (let i = 0, m = Math.round((5000 * r0 ** 1.5) / A2); i < m; i++) {
       const u = rand() * 2 - 1, a = rand() * TAU, q = Math.sqrt(1 - u * u), n = [q * Math.cos(a), q * Math.sin(a), u];
       const t1 = norm(cross(n, Math.abs(n[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0])), t2 = cross(n, t1), p = at3(n);
       const nn = norm(cross(sub(at3(norm(add(n, scale(t1, 0.05)))), p), sub(at3(norm(add(n, scale(t2, 0.05)))), p)));
@@ -755,15 +758,15 @@ export function buildSpace(seed = 211) {
   }
 
   // ---- Earth, and the signal on its way there
-  const L = 1.62, E = body('earth', add(V, scale(home, L)));
+  const L = 1.0, E = body('earth', add(V, scale(home, L)));
   c.group('Earth', 'A radio signal takes about 24 hours to get from here to Voyager 1');
-  sphere(c, rand, E, 0.026, 700, 2, 1);
+  sphere(c, rand, E, 0.012, 420, 2, 1);
   c.motion(0);
   c.group('Radio signal', 'It travels at the speed of light, and still needs a full day to get home');
-  for (let i = 0; i < 5200; i++) {
-    const h = Math.pow(rand(), 0.8), a = rand() * TAU, r = (0.05 + 0.16 * Math.sin(Math.PI * Math.min(1, h * 1.02))) * (rand() < 0.5 ? 1 : Math.sqrt(rand())) * (h > 0.85 ? 1 - ((h - 0.85) / 0.15) * 0.75 : 1), q = 0.5 * K + h * (L - 0.5 * K - 0.03);
+  for (let i = 0; i < 3000; i++) {
+    const h = Math.pow(rand(), 0.8), a = rand() * TAU, r = (0.03 + 0.08 * Math.sin(Math.PI * Math.min(1, h * 1.02))) * (rand() < 0.5 ? 1 : Math.sqrt(rand())) * (h > 0.85 ? 1 - ((h - 0.85) / 0.15) * 0.75 : 1), q = 0.5 * K + h * (L - 0.5 * K - 0.015);
     c.motion(11, h);
-    c.add(...add(V, add(scale(home, q - r * r * 1.2), add(scale(e1, r * Math.cos(a)), scale(e2, r * Math.sin(a))))), ...home, 0.3, 0.4, 4);
+    c.add(...add(V, add(scale(home, q - r * r * 2.2), add(scale(e1, r * Math.cos(a)), scale(e2, r * Math.sin(a))))), ...home, 0.3, 0.4, 4);
   }
 
   // ---- stars
@@ -775,6 +778,6 @@ export function buildSpace(seed = 211) {
   }
   const res = c.finish(rand);
   res.space = { bodies, home, planet: [...P, PR], axis, dish: [K * bowl(dishR), K * dishR] };
-  res.reach = { low: -1.12, far: 1.75 }; // where the caption goes: the rocks and booms never hang lower for long
+  res.reach = { low: -1.3, far: 1.75 }; // where the caption goes: the rocks and booms never hang lower for long
   return res;
 }

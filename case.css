@@ -57,3 +57,4 @@
   .case-sec > p, .lede, .cards p, .note { color: #333 !important; }
   .case-head h1, .case-sec h2, .cards h3 { color: #111 !important; }
 }
+@media (max-width: 400px) { .cn-w { display: none; } .case-nav > :first-child { font-size: 16px; line-height: 11px; padding: 9px; margin: -9px; } }

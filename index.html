@@ -26,9 +26,9 @@
   <link rel="preload" href="https://fonts.gstatic.com/s/instrumentserif/v5/jizBRFtNs2ka5fXjeivQ4LroWlx-6zUTjg.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="https://fonts.gstatic.com/s/geist/v5/gyByhwUxId8gMEwcGFU.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="https://fonts.gstatic.com/s/geistmono/v6/or3nQ6H-1_WfwkMZI_qYFrcdmg.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="modulepreload" href="main.js?v=0a6137ad">
-  <link rel="modulepreload" href="shapes.js?v=1a2fa072">
-  <link rel="stylesheet" href="styles.css?v=b585859c">
+  <link rel="modulepreload" href="main.js?v=893fe35f">
+  <link rel="modulepreload" href="shapes.js?v=43ecaaa2">
+  <link rel="stylesheet" href="styles.css?v=6720c603">
   <script>for (const n of ['pointermove', 'pointerover']) addEventListener(n, (e) => { if (!window.pointerReady && e.pointerType === 'mouse') window.firstPointer = e; }, { capture: true, passive: true });</script>
   <script type="importmap">
   {
@@ -93,8 +93,10 @@
 
     <div class="topbar">
       <span class="status"><i aria-hidden="true"></i>Open to software engineering roles</span>
-      <button class="toplink plain-toggle" type="button" aria-pressed="false">Plain view</button>
-      <a class="toplink" href="mailto:teranupchurch@gmail.com">Email</a>
+      <button class="toplink plain-toggle" type="button" aria-pressed="false">Plain<span> view</span></button>
+      <a class="toplink tl-ic" href="https://www.linkedin.com/in/teran-upchurch-8a46a62ba"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M0 1.15C0 .51.53 0 1.18 0h13.65C15.47 0 16 .51 16 1.15v13.7c0 .64-.53 1.15-1.17 1.15H1.18C.53 16 0 15.49 0 14.85V1.15zm4.94 12.24V6.17h-2.4v7.22h2.4zM3.74 5.18c.84 0 1.36-.55 1.36-1.25-.02-.7-.52-1.24-1.34-1.24s-1.36.54-1.36 1.24c0 .7.52 1.25 1.33 1.25h.01zm4.91 8.21V9.36c0-.22.02-.43.08-.59.17-.43.57-.87 1.23-.87.87 0 1.22.66 1.22 1.63v3.86h2.4V9.25c0-2.22-1.19-3.25-2.77-3.25-1.27 0-1.84.7-2.16 1.19V6.17h-2.4c.03.68 0 7.22 0 7.22h2.4z"/></svg><span>LinkedIn</span></a>
+      <a class="toplink tl-ic" href="https://github.com/TeranUpchurch"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a>
+      <a class="toplink tl-ic" href="mailto:teranupchurch@gmail.com"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.6 2.5h12.8c.88 0 1.6.72 1.6 1.6v.35L8 9.3 0 4.45V4.1c0-.88.72-1.6 1.6-1.6zM0 6.2l8 4.85 8-4.85v5.7c0 .88-.72 1.6-1.6 1.6H1.6A1.6 1.6 0 0 1 0 11.9V6.2z"/></svg><span>Email</span></a>
       <a class="toplink" href="resume.pdf">Résumé</a>
     </div>
 
@@ -275,25 +277,24 @@
           <dl class="psr">
             <div><dt>Problem</dt><dd>AI can write a convincing proof that is wrong. Lean&nbsp;4 accepts one only if every step checks, so it is a hard test of whether AI-written work is correct.</dd></div>
             <div><dt>Built</dt><dd>A workflow for directing several AI agents at once on research-level questions from Left to Solve: each in its own git worktree, checked by Lean, then reviewed and repaired by me.</dd></div>
-            <div><dt>Result</dt><dd>19 proofs accepted by the checker since December 5, 39,739 lines of Lean in all. That ranks #226 of 6,898 contributors, the top 4%.</dd></div>
+            <div><dt>Result</dt><dd>39,739 lines of proof accepted by the checker since December 5, across 19 problems. That ranks #226 of 6,898 contributors, the top 4%.</dd></div>
           </dl>
           <p class="stack">Lean 4 · Mathlib · SAT solvers · Python · Git worktrees · AI agents</p>
           <div class="links">
-            <a class="btn solid" href="https://lefttosolve.com/a/TeranUpchurch">Public profile ↗</a>
-            <a class="btn" href="https://github.com/1337isnot1337/bsd-further/pulls?q=is%3Apr+author%3ATeranUpchurch+is%3Amerged">Merged pull requests ↗</a>
+            <a class="btn solid" href="https://lefttosolve.com/a/TeranUpchurch">My Left to Solve profile ↗</a>
           </div>
         </div>
         <div class="evidence">  
-          <dl class="stats">
+          <dl class="stats hero">
+            <div><dt>lines of machine-checked proof<em>one for every dot on this page’s shapes</em></dt><dd>39,739</dd></div>
             <div><dt>proofs accepted by Lean</dt><dd><a class="src" href="https://lefttosolve.com/a/TeranUpchurch" title="Source: the public Left to Solve profile, Dec 21, 2026">19</a></dd></div>
             <div><dt>of 6,898 · top 4%</dt><dd><a class="src" href="https://lefttosolve.com/a/TeranUpchurch" title="Source: the public Left to Solve leaderboard position, Dec 21, 2026">#226</a></dd></div>
-            <div><dt>merged pull requests, bsd-further</dt><dd><a class="src" href="https://github.com/1337isnot1337/bsd-further/pulls?q=is%3Apr+author%3ATeranUpchurch+is%3Amerged" title="Source: merged pull requests on GitHub, Dec 21, 2026">27</a></dd></div>
           </dl>
           <div class="highlights">
             <p class="hl-title">Highlights</p>
             <ul>
               <li><b>Projective planes of order 12</b> (Erdős Problem 723): my step toward the open question was merged, and Lean accepted my 7,204-line proof of one of its cases.</li>
-              <li><b>A large shared codebase:</b> bsd-further is a public effort to simplify OpenAI's 2-million-line Lean proof about elliptic curves. My 27 merged pull requests removed more than 4,500 lines, net.</li>
+              <li><b>A wide range of math:</b> the 19 proofs run from combinatorics to algebraic geometry, category theory and stochastic equations.</li>
               <li><b>20 minutes to seconds:</b> I sped up slow finite checks by handing them to Lean's kernel and packing lookup tables into single numbers.</li>
               <li><b>New extremal graphs</b> on 23 to 48 vertices for Erdős Problem 813, found with SAT solvers and symmetry breaking, and published as research notes.</li>
             </ul>
@@ -304,7 +305,7 @@
     </section>
 
     <!-- 5 · back to the mark -->
-    <section class="scene" id="contact" data-fig="Fig. 5 · Voyager 1 passing Saturn (not to scale). Launched in 1977, it is the farthest thing people have ever sent out: a radio message takes a full day to reach it." data-scene="5">
+    <section class="scene" id="contact" data-fig="Fig. 5 · Voyager 1 passing Saturn in 1980, with the planet as big as it looked from there. Today a radio message takes a full day to reach it." data-scene="5">
       <div class="panel split">
         <p class="kicker">05 · Contact</p>
         <h2>Let's talk</h2>
@@ -445,7 +446,7 @@
       function setPlain(on, save) {
         page.dataset.mode = on ? 'plain' : 'dots';
         btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-        btn.textContent = on ? 'Dot view' : 'Plain view';
+        btn.innerHTML = (on ? 'Dot' : 'Plain') + '<span> view</span>';
         if (save) { try { localStorage.setItem('plain', on ? '1' : '0'); } catch (e) {} }
         window.dispatchEvent(new Event('modechange'));
       }
@@ -473,8 +474,8 @@
       addEventListener('afterprint', function () { closed.forEach(function (d) { d.open = false; }); });
     })();
   </script>
-  <script type="module" src="main.js?v=0a6137ad"></script>
-  <script type="module" src="glide.js?v=e732f0f3"></script>
-  <script type="module" src="play.js?v=7de753de"></script>
+  <script type="module" src="main.js?v=893fe35f"></script>
+  <script type="module" src="glide.js?v=58fa5308"></script>
+  <script type="module" src="play.js?v=815267c7"></script>
 </body>
 </html>
