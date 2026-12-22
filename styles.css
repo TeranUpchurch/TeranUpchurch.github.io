@@ -1182,6 +1182,8 @@ html.exploring, html.exploring body { overflow: hidden; overscroll-behavior: non
   .glance { isolation: isolate; }
   .glance::before { content: ""; position: absolute; z-index: -1; inset: -40px calc(-1 * var(--edge)) -36px; pointer-events: none; background: linear-gradient(to bottom, rgb(15 17 13 / 0), rgb(15 17 13 / 0.86) 32%, rgb(15 17 13 / 0.86) 72%, rgb(15 17 13 / 0)); }
 }
+/* Narrow phones: the two bottom buttons stay apart. */
+@media (max-width: 379px) { .pill, .explore-btn { font-size: 10px !important; padding: 6px 7px !important; letter-spacing: 0 !important; } .pill { right: 8px; } .explore-btn { left: 8px; } }
 /* The smallest phones (320–359px): a tighter top bar and bottom buttons so nothing touches. */
 @media (max-width: 359px) {
   .logo { font-size: 22px; gap: 8px; }

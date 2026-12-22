@@ -390,7 +390,7 @@ export function makeGalaxy(THREE, dpr, U) {
     const W = innerWidth, H = viewH, f = 1 / Math.tan((15 * Math.PI) / 180);
     const ci = Math.cos(BASE_INC), si = Math.sin(BASE_INC), cp = Math.cos(BASE_PA), sp = Math.sin(BASE_PA);
     const mx = ((holeX + 1) / 2) * W, my = ((1 - holeY) / 2) * H, pad = 32 * HOME_SYS[narrow ? 1 : 0];
-    markPx = Math.max(markPx, (0.75 * H * f) / (2 * dist)); // clear of the bright middle, not only of the hole
+    markPx = Math.max(markPx, ((narrow ? 0.52 : 0.7) * H * f) / (2 * dist)); // clear of the bright middle, not only of the hole
     let best = 0, bs = Infinity;
     for (let i = 0; i < 180; i++) {
       const ph = (i / 180) * Math.PI * 2, th = SUN_TH + ph + GU.uAnim.value * omega(SUN_R);
@@ -398,11 +398,12 @@ export function makeGalaxy(THREE, dpr, U) {
       const X = x * cp - y * sp, Y = x * sp + y * cp, w = dist - z;
       const sx = (((X * f) / (w * aspect) + holeX + 1) / 2) * W, sy = ((1 - (Y * f) / w - holeY) / 2) * H;
       let s = Math.hypot(sx - W / 2, sy - H / 2) / Math.min(W, H);
-      const dm = Math.hypot(sx - mx, sy - my) - markPx - pad;
-      if (dm < 0) s += 1 - dm / markPx;
-      if (z < 0) s += 0.25; // the near side of the disk: nothing in front of it
-      if (sx < pad || sx > W - pad || sy < 60 + pad || sy > H - pad) s += 3;
-      for (const b of boxes) if (b.width && sx > b.left - pad && sx < b.right + pad && sy > b.top - pad && sy < b.bottom + pad) s += 0.8;
+      const dm = Math.hypot(sx - mx, sy - my) - markPx - 0.45 * pad;
+      if (dm < 0) s -= (1.8 * dm) / markPx;
+      if (sx > W - 112) s += 1.5; // the "you are here" tag needs room beside it
+      if (z < 0) s += 0.35; // the near side of the disk: nothing in front of it
+      if (sx < 30 || sx > W - 30 || sy < 60 + pad || sy > H - pad) s += 3;
+      for (const b of boxes) if (b.width && sx > b.left - 0.6 * pad && sx < b.right + 0.6 * pad && sy > b.top - 0.5 * pad && sy < b.bottom + 0.5 * pad) s += 0.8;
       if (s < bs) { bs = s; best = ph; }
     }
     sunWant = best;
@@ -417,7 +418,7 @@ export function makeGalaxy(THREE, dpr, U) {
     // k, kp: easing factors this frame (fade, pointer). visible: 0 to 1. hole: the mark's centre in screen coordinates.
     // view: null for the intro (camera fixed, centred on the mark), or explore mode's camera { tx, ty, tz, dist, tilt, spin }.
     update(k, kp, ndc, hasPointer, aspect, visible, holeX, holeY, narrow, markR, view, fadeX, fadeY) {
-      GU.uMarkR.value = markR; GU.uGain.value = this.land ? 0.26 : narrow ? 0.62 : 1;
+      GU.uMarkR.value = markR; GU.uGain.value = this.land ? 0.26 : (narrow ? 0.62 : 1) * Math.min(1, Math.pow(viewH / 720, 1.6)); // short screens squeeze the same stars closer together
       const dist = view ? view.dist : this.homeDist(narrow);
       if (sunWant !== null) {
         const d = Math.atan2(Math.sin(sunWant - phase0), Math.cos(sunWant - phase0));

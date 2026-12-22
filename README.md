@@ -13,8 +13,10 @@ its electron jumps; a glucose bond stretches and springs back; the wind moves ro
 break worked out live; a light runs one lap of the knot; the neutron stars send out a stronger wave. Each project has a
 slight tint of its own.
 
-The baseball's numbers: lift coefficient 1 / (2.32 + 0.4 / S), where S is the spin factor r·ω/v (Alan Nathan's fit to
-measured pitches), for a 94 mph pitch over its last 50 feet. A 2,300 rpm fastball comes out at 18 inches of ride.
+The baseball's numbers: lift coefficient 0.336 · (1 − e^(−6.041 S)), where S is the spin factor r·ω/v ([Alan Nathan's fit
+to Hawk-Eye data](https://baseball.physics.illinois.edu/HawkeyeSpinAnalysis-Part%20I-rev1.pdf)), for a 94 mph pitch over
+its last 50 feet with all of its spin useful. A 2,300 rpm fastball comes out at 19 inches of ride; the league average,
+where some spin is wasted, is 16.
 
 "Explore the galaxy" turns any way round (a quaternion, no stops). Leave with the button, Esc, the browser's back
 button, the logo, or by zooming all the way out and carrying on. On the front page the disk is turned so that the Sun

@@ -1,6 +1,6 @@
-import { makeGalaxy } from './galaxy.js?v=b6594d8e';
-import { makeJourney } from './journey.js?v=cef0a0c3';
-import { N, MARK_PA, buildMark, buildGlucose, buildMagnus, buildTrefoil, buildAtom, buildRain, buildGWaves } from './shapes.js?v=be26a48b';
+import { makeGalaxy } from './galaxy.js?v=88327daf';
+import { makeJourney } from './journey.js?v=acb6486d';
+import { N, MARK_PA, buildMark, buildGlucose, buildMagnus, buildTrefoil, buildAtom, buildRain, buildGWaves } from './shapes.js?v=72e9577e';
 
 // three.js is loaded only when the dots are shown, so Plain view never downloads it.
 let THREE;
@@ -1369,11 +1369,11 @@ function start(shapes) {
     if (play.spinGoal > 0.02) play.sideGoal = Math.atan2(dx, dy);
     play.last = performance.now(); play.wind = true;
   }
-  // How far that pushes a pitch. Lift coefficient from the spin factor S = r·ω/v (Alan Nathan's fit to measured
-  // pitches: 1 / (2.32 + 0.4 / S)), for a 94 mph fastball over the last 50 feet, as pitch-tracking systems report it.
+  // How far that pushes a pitch. Lift coefficient from the spin factor S = r·ω/v (Alan Nathan's fit to
+  // Hawk-Eye tracking data, 2021: 0.336 · (1 − e^(−6.041 S))), all of it useful spin, for a 94 mph fastball over the last 50 feet, as pitch-tracking systems report it.
   function breakInches(rpm) {
     if (rpm < 1) return 0;
-    const v = 40.4, S = (0.0368 * rpm * 2 * Math.PI) / 60 / v, cl = 1 / (2.32 + 0.4 / S);
+    const v = 40.4, S = (0.0368 * rpm * 2 * Math.PI) / 60 / v, cl = 0.336 * (1 - Math.exp(-6.041 * S));
     const acc = (0.5 * 1.2 * 0.00426 * cl * v * v) / 0.1453, t = 14.8 / v;
     return (0.5 * acc * t * t) / 0.0254;
   }
@@ -1716,7 +1716,7 @@ function start(shapes) {
     U.uShift.value.x += (L.x - U.uShift.value.x) * k;
     U.uShift.value.y += (L.y - U.uShift.value.y) * k;
     U.uScale.value += (L.s - U.uScale.value) * k;
-    const dimOf = (i) => (narrow ? SCENES[i].mob.dim : SCENES[i].desk.dim) ?? (land && i === 0 ? 0.5 : 1);
+    const dimOf = (i) => (narrow ? SCENES[i].mob.dim : SCENES[i].desk.dim) ?? (i ? 1 : land ? 0.5 : Math.min(1, Math.pow(VH / 700, 1.4)));
     const dim = scrub ? 1 - 0.75 * smooth(0.22, 0.42, introP) * (1 - smooth(0.72, 0.95, introP)) : dimOf(trip.at.a) + (dimOf(trip.at.b) - dimOf(trip.at.a)) * mixP;
     U.uDim.value += (dim - U.uDim.value) * k;
 
