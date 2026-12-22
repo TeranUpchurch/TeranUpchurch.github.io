@@ -26,9 +26,10 @@
   <link rel="preload" href="https://fonts.gstatic.com/s/instrumentserif/v5/jizBRFtNs2ka5fXjeivQ4LroWlx-6zUTjg.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="https://fonts.gstatic.com/s/geist/v5/gyByhwUxId8gMEwcGFU.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="https://fonts.gstatic.com/s/geistmono/v6/or3nQ6H-1_WfwkMZI_qYFrcdmg.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="modulepreload" href="main.js?v=33d87e18">
-  <link rel="modulepreload" href="shapes.js?v=798ae3ee">
-  <link rel="stylesheet" href="styles.css?v=75569b11">
+  <link rel="modulepreload" href="main.js?v=81afb888">
+  <link rel="modulepreload" href="shapes.js?v=be26a48b">
+  <link rel="stylesheet" href="styles.css?v=e71556ce">
+  <script>for (const n of ['pointermove', 'pointerover']) addEventListener(n, (e) => { if (!window.pointerReady && e.pointerType === 'mouse') window.firstPointer = e; }, { capture: true, passive: true });</script>
   <script type="importmap">
   {
     "imports": {
@@ -335,9 +336,21 @@
       <div class="panel">
         <p class="kicker">Colophon</p>
         <h2>How this page was made</h2>
-        <p class="desc">Prefer a plain page? Use <b>Plain view</b> at the top. It stops all motion, skips the 3D library entirely and is remembered on this device. It also prints cleanly.</p>
-        <p class="desc">Every shape is 39,739 dots, one for each line of checker-verified Lean in my 19 accepted proofs. Your browser computes all of them when the page loads (the loader counts that work), and three.js draws them with custom shaders. As you scroll, each dot flies to its place in the next shape, and every shape moves by its physics. The black hole’s disk turns faster near the middle, as Kepler’s law says, and gas coming toward you glows brighter. Gravity bends the disk’s far side into view, and hot spots flow across it with the gas. The electrons orbit inside a slowly turning atom, and the glucose molecule tumbles. Each puff of air around the baseball moves at the speed computed for that point, and the ball spins at the rate that makes that flow. Two neutron stars at the end send spiral gravitational waves across a sheet of spacetime. Point at any part to see what it is.</p>
-        <p class="desc">The intro’s Milky Way is about 150,000 more dots, with inner stars orbiting faster than outer ones. It has a dust lane, real landmarks placed by their distance and direction from the Sun, and the black hole at its centre, where Sagittarius A* sits in ours. “Explore the galaxy” opens it full screen to turn, zoom and fly to any landmark. Your cursor is the light: each dot’s brightness comes from its angle and distance to it. If your device struggles, the page lowers its resolution and dot count. Everything is hand-written HTML, CSS and JavaScript, with no framework, no build step and no tracking. It also respects reduced-motion settings.</p>
+        <p class="desc">By hand, in HTML, CSS and JavaScript, with three.js drawing the dots. No framework, no build step, no tracking.</p>
+        <dl class="made-nums">
+          <div><dd>39,739</dd><dt>dots in every shape</dt></div>
+          <div><dd>150,000</dd><dt>more in the galaxy</dt></div>
+          <div><dd>7</dd><dt>shapes, all computed on load</dt></div>
+          <div class="live"><dd class="fps">60</dd><dt>frames a second, right now</dt></div>
+        </dl>
+        <ul class="made">
+          <li><b>One dot per line of proof</b><p>Each shape has 39,739 dots, one for every line of checker-verified Lean in my 19 accepted proofs. Your browser works out where all of them go as the page loads; no 3D models are downloaded.</p></li>
+          <li><b>Scrolling moves the dots</b><p>Between sections they leave one shape, run along a thread and wind into the next. Every dot’s place depends only on the scroll position, so scrolling back plays it in reverse.</p></li>
+          <li><b>The motion is physics</b><p>The black hole’s disk turns faster near the middle, as Kepler’s law says, and gravity bends its far side into view. Air passes the baseball at the speed computed for each point, and its break comes from measured lift coefficients.</p></li>
+          <li><b>A galaxy to fly through</b><p>The Milky Way has a dust lane, planets at their true relative speeds, and real landmarks placed by their distance and direction from the Sun. “Explore the galaxy” turns it any way round.</p></li>
+          <li><b>Works anywhere</b><p>On a slower device the page lowers its resolution and dot count. <b>Plain view</b>, at the top, stops all motion, skips the 3D library and prints cleanly. Reduced-motion settings are respected.</p></li>
+          <li><b>Your cursor is the light</b><p>Each dot’s brightness comes from its angle and distance to it. Here, it also makes the code pour brighter, and a click sends a ring of light through the rain.</p></li>
+        </ul>
       </div>
     </section>
 
@@ -459,8 +472,8 @@
       addEventListener('afterprint', function () { closed.forEach(function (d) { d.open = false; }); });
     })();
   </script>
-  <script type="module" src="main.js?v=33d87e18"></script>
-  <script type="module" src="glide.js?v=4cdc39a3"></script>
-  <script type="module" src="play.js?v=e67670d8"></script>
+  <script type="module" src="main.js?v=81afb888"></script>
+  <script type="module" src="glide.js?v=474d9db5"></script>
+  <script type="module" src="play.js?v=c22d7c59"></script>
 </body>
 </html>

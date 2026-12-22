@@ -15,21 +15,22 @@ let touching = false; // the last input was a finger
 let target = scrollY, current = scrollY, vel = 0, omega = 9, raf = 0, last = 0, written = -1, dir = 1, idle = 0;
 
 // Gravity: when the reader eases off near the start of a section, the page draws them the rest of the
-// way in. Only section tops within reach pull, so the middle of a long section is never disturbed.
+// way in, and not before: a short look past the end of a section is left alone. Only section tops within reach pull, so the middle of a long section is never disturbed.
 const scenes = [...document.querySelectorAll('section.scene')];
+const REACH = 0.32, FREE = 0.24; // screens from a section's start where the pull begins; how far past a section one can roam freely
 function wellFor(y) {
   const vh = innerHeight;
   let best = null;
   for (const s of scenes) {
     const d = s.getBoundingClientRect().top + scrollY - y; // section top relative to where we're headed
     // Mostly ahead in the direction of travel; only a section start just behind (a slight overshoot) pulls back.
-    const near = dir > 0 ? d > -0.06 * vh && d < 0.5 * vh : d < 0.06 * vh && d > -0.5 * vh;
+    const near = dir > 0 ? d > -0.03 * vh && d < REACH * vh : d < 0.03 * vh && d > -REACH * vh;
     if (near && (best === null || Math.abs(d) < Math.abs(best))) best = d;
   }
   return best === null ? null : y + best;
 }
 // At rest between two sections, the dots are halfway between shapes. Carry on to the section ahead, slowly
-// (or step back if the reader had barely left).
+// (or stay put if the reader has only peeked past the section they are on).
 function betweenFor(y) {
   const vh = innerHeight;
   for (let i = 1; i < scenes.length; i++) {
@@ -37,7 +38,7 @@ function betweenFor(y) {
     const lo = p.top + scrollY + Math.max(0, p.height - vh);
     if (y <= lo + 2 || y >= hi - 2) continue;
     const f = (y - lo) / (hi - lo);
-    return dir > 0 ? (f > 0.08 ? hi : lo) : (f < 0.92 ? lo : hi);
+    return dir > 0 ? (f > FREE ? hi : null) : (f < 1 - FREE ? lo : null);
   }
   return null;
 }
@@ -48,7 +49,7 @@ function pull() {
   if (w !== null && Math.abs(w - y) > 2) return go(w);
   // Farther out, wait a moment first: someone may be playing with the scroll.
   clearTimeout(idle);
-  idle = setTimeout(() => { if (off() || touching || held) return; const b = betweenFor(raf ? target : scrollY); if (b !== null && Math.abs(b - scrollY) > 2) go(b, 4.2); }, 420);
+  idle = setTimeout(() => { if (off() || touching || held) return; const b = betweenFor(raf ? target : scrollY); if (b !== null && Math.abs(b - scrollY) > 2) go(b, 4.2); }, 620);
 }
 
 function frame(now) {
@@ -96,7 +97,7 @@ addEventListener('wheel', (e) => {
   dir = e.deltaY > 0 ? 1 : -1;
   go((raf ? target : scrollY) + e.deltaY * unit);
   clearTimeout(idle);
-  idle = setTimeout(pull, 140); // the wheel has gone quiet: gravity takes over mid-glide, without a pause
+  idle = setTimeout(pull, 190); // the wheel has gone quiet: gravity takes over mid-glide, without a pause
 }, { passive: false });
 
 // Anything else that moves the page (keys, scrollbar, touch, find) takes over cleanly.

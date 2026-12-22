@@ -9,8 +9,8 @@ const NDISK = 112000, NSPUR = 6000, NBULGE = 24000, NFIELD = 6000;
 const BASE_INC = -1.3;            // ~74°, seen from above its plane like the black hole's disk, which shares this tilt
 const BASE_PA = Math.atan(0.5);   // the band climbs from lower left to upper right
 const LY = 1 / 13000;
-const PHONE_PHASE = 4.7;          // phones: the Sun starts just below the mark, where the narrow screen still shows it
-const SUN_R = 2.0, SUN_TH = -0.2;  // starts near the band's upper-right end, clear of the text, and drifts slowly up and over
+const HOME_SYS = [1.8, 1.7];      // how large the solar system is drawn on the front page: wide screens, phones
+const SUN_R = 2.0, SUN_TH = -0.2;  // placeSun() turns the whole disk so that it starts near the middle of the screen
 // Inner stars turn much faster than outer ones, so the core visibly swirls while the Sun drifts slowly.
 const omega = (r) => 0.003 + 0.045 / Math.pow(1 + 3 * r, 1.3); // rad per unit of shape time (uAnim)
 
@@ -20,6 +20,7 @@ const vertex = /* glsl */ `
   uniform float uAnim, uOn, uPx, uAspect, uInc, uPA, uPtrOn, uDist, uPhase, uMarkR, uGain, uSys, uZoom, uSky;
   uniform vec2 uHole, uPtr, uRes, uHead, uFade;
   uniform vec3 uSun; uniform float uWSun;
+  uniform mat3 uView;      // explore mode: how far the visitor has turned the galaxy, any way round
   mat3 rotY(float a) { float c = cos(a), s = sin(a); return mat3(c, 0., -s, 0., 1., 0., s, 0., c); }
   mat3 rotX(float a) { float c = cos(a), s = sin(a); return mat3(1., 0., 0., 0., c, s, 0., -s, c); }
   attribute vec3 aG;     // radius, starting angle, height (far sky: x, y, z)
@@ -35,7 +36,7 @@ const vertex = /* glsl */ `
     p = vec3(p.x, p.y * ci - p.z * si, p.y * si + p.z * ci);
     float cp = cos(uPA), sp = sin(uPA);
     p = vec3(p.x * cp - p.y * sp, p.x * sp + p.y * cp, p.z);
-    return rotY(uHead.x) * (rotX(uHead.y) * p);  // turns exactly as the black hole does, so its disk stays in the plane
+    return uView * (rotY(uHead.x) * (rotX(uHead.y) * p));  // turns exactly as the black hole does, so its disk stays in the plane
   }
   void main() {
     float kind = aS.x;
@@ -55,7 +56,8 @@ const vertex = /* glsl */ `
     if (kind > 3.5 && kind < 4.5) {
       // Planets and nearby stars sit at fixed pixel offsets around the Sun; planets go round (Kepler speeds).
       float a = aL.y + uAnim * aL.z;
-      vec2 off = vec2(cos(a), sin(a) * aS.z) * aL.x;
+      // the planets' orbits lie in one tipped plane that turns with the galaxy; the nearby stars stay spread out
+      vec2 off = (aS.z > 0.9 ? vec2(cos(a), sin(a)) : (uView * vec3(cos(a), sin(a) * aS.z, -sin(a) * sqrt(1.0 - aS.z * aS.z))).xy) * aL.x;
       // a ring around a planet (Saturn's): aG = (angle on the ring, ring radius in px), tilted a little
       if (aG.y > 0.0) { vec2 ro = vec2(cos(aG.x), sin(aG.x) * 0.36) * aG.y; off += vec2(ro.x * 0.96 - ro.y * 0.28, ro.x * 0.28 + ro.y * 0.96); }
       off *= uPx * uSys;  // uSys: the diagram grows as you fly in
@@ -63,6 +65,7 @@ const vertex = /* glsl */ `
     }
 
     float b = aS.y * (1.0 - 0.88 * lane) * uGain * (1.0 + 0.16 * log2(uZoom));  // flying in (explore mode) brightens the stars around you
+    if (kind > 2.5 && kind < 4.5) b /= uGain;   // the solar system and the landmarks stay as clear on a phone
     if (kind > 0.5 && kind < 1.5) b *= mix(1.0, 0.3, clamp(log2(uZoom) / 2.5, 0.0, 1.0)); // but the dense bulge must not burn out
     // stars right behind the black hole fade a little, so the mark stays readable (a soft fade, not a hole)
     vec2 h = (gl_Position.xy / gl_Position.w - uFade) * vec2(uAspect, 1.0);
@@ -179,7 +182,7 @@ export function makeGalaxy(THREE, dpr, U) {
     uAnim: U.uAnim, uHead: U.uHead, uOn: { value: 0 }, uPx: { value: dpr }, uAspect: { value: 1 }, uDist: { value: 9 },
     uInc: { value: BASE_INC }, uPA: { value: BASE_PA }, uPtrOn: { value: 0 }, uPhase: { value: 0 }, uMarkR: { value: 0.3 }, uGain: { value: 1 }, uSys: { value: 1 }, uZoom: { value: 1 }, uSky: { value: 0 }, uFade: { value: new THREE.Vector2() },
     uHole: { value: new THREE.Vector2() }, uPtr: { value: new THREE.Vector2() }, uRes: { value: new THREE.Vector2(1, 1) },
-    uSun: { value: new THREE.Vector3(SUN_R, SUN_TH, 0) }, uWSun: { value: omega(SUN_R) },
+    uView: U.uView, uSun: { value: new THREE.Vector3(SUN_R, SUN_TH, 0) }, uWSun: { value: omega(SUN_R) },
   };
 
   let rs = 20261219;
@@ -358,13 +361,16 @@ export function makeGalaxy(THREE, dpr, U) {
     const hx = GU.uHead.value.x, hy = GU.uHead.value.y, chy = Math.cos(hy), shy = Math.sin(hy), chx = Math.cos(hx), shx = Math.sin(hx);
     t = chy * y - shy * z; z = shy * y + chy * z; y = t;
     t = chx * x + shx * z; z = -shx * x + chx * z; x = t;
-    return out.set(x, y, z);
+    return out.set(x, y, z).applyMatrix3(GU.uView.value);
   };
   // Planets and nearby stars sit at a pixel offset from the Sun (CSS px, y down)
   const off = [0, 0];
   const pxOffset = (m) => {
     const a = m.ang + GU.uAnim.value * (m.w || 0), k = (m.px * GU.uPx.value * GU.uSys.value) / devicePixelRatio;
-    off[0] = Math.cos(a) * k; off[1] = -Math.sin(a) * m.flat * k;
+    const c = Math.cos(a), s = Math.sin(a);
+    if (m.flat > 0.9) { off[0] = c * k; off[1] = -s * k; return off; }
+    const V = GU.uView.value.elements, y = s * m.flat, z = -s * Math.sqrt(1 - m.flat * m.flat); // as in the shader
+    off[0] = (V[0] * c + V[3] * y + V[6] * z) * k; off[1] = -(V[1] * c + V[4] * y + V[7] * z) * k;
     return off;
   };
   const screenOf = (m, out) => {
@@ -377,6 +383,30 @@ export function makeGalaxy(THREE, dpr, U) {
 
   const ptr = new THREE.Vector2(), xy = [0, 0];
   const sunMark = marks.find((m) => m.sun);
+  // The turn of the whole disk. Any screen shape shows the Sun near the middle: try every turn, and keep the one
+  // that puts the Sun closest to the centre of the screen, clear of the black hole and of the text.
+  let phase0 = 0, sunWant = null;
+  function placeSun(narrow, aspect, holeX, holeY, markPx, boxes, dist) {
+    const W = innerWidth, H = viewH, f = 1 / Math.tan((15 * Math.PI) / 180);
+    const ci = Math.cos(BASE_INC), si = Math.sin(BASE_INC), cp = Math.cos(BASE_PA), sp = Math.sin(BASE_PA);
+    const mx = ((holeX + 1) / 2) * W, my = ((1 - holeY) / 2) * H, pad = 32 * HOME_SYS[narrow ? 1 : 0];
+    markPx = Math.max(markPx, (0.75 * H * f) / (2 * dist)); // clear of the bright middle, not only of the hole
+    let best = 0, bs = Infinity;
+    for (let i = 0; i < 180; i++) {
+      const ph = (i / 180) * Math.PI * 2, th = SUN_TH + ph + GU.uAnim.value * omega(SUN_R);
+      const x = SUN_R * Math.cos(th), y0 = SUN_R * Math.sin(th), y = y0 * ci, z = y0 * si;
+      const X = x * cp - y * sp, Y = x * sp + y * cp, w = dist - z;
+      const sx = (((X * f) / (w * aspect) + holeX + 1) / 2) * W, sy = ((1 - (Y * f) / w - holeY) / 2) * H;
+      let s = Math.hypot(sx - W / 2, sy - H / 2) / Math.min(W, H);
+      const dm = Math.hypot(sx - mx, sy - my) - markPx - pad;
+      if (dm < 0) s += 1 - dm / markPx;
+      if (z < 0) s += 0.25; // the near side of the disk: nothing in front of it
+      if (sx < pad || sx > W - pad || sy < 60 + pad || sy > H - pad) s += 3;
+      for (const b of boxes) if (b.width && sx > b.left - pad && sx < b.right + pad && sy > b.top - pad && sy < b.bottom + pad) s += 0.8;
+      if (s < bs) { bs = s; best = ph; }
+    }
+    sunWant = best;
+  }
   return {
     scene, camera,
     get on() { return Math.max(GU.uOn.value, GU.uSky.value); },
@@ -387,11 +417,14 @@ export function makeGalaxy(THREE, dpr, U) {
     // k, kp: easing factors this frame (fade, pointer). visible: 0 to 1. hole: the mark's centre in screen coordinates.
     // view: null for the intro (camera fixed, centred on the mark), or explore mode's camera { tx, ty, tz, dist, tilt, spin }.
     update(k, kp, ndc, hasPointer, aspect, visible, holeX, holeY, narrow, markR, view, fadeX, fadeY) {
-      GU.uMarkR.value = markR; GU.uGain.value = narrow ? 0.62 : 1;
+      GU.uMarkR.value = markR; GU.uGain.value = this.land ? 0.26 : narrow ? 0.62 : 1;
       const dist = view ? view.dist : this.homeDist(narrow);
-      GU.uPhase.value = (narrow ? PHONE_PHASE : 0) + (view ? view.spin : 0); // on a phone the galaxy starts turned so the Sun is on screen
-      GU.uInc.value = BASE_INC + (view ? view.tilt : 0);
-      GU.uSys.value = view ? Math.min(narrow ? 4.5 : 6, Math.max(1, this.homeDist(narrow) / view.dist)) : 1;
+      if (sunWant !== null) {
+        const d = Math.atan2(Math.sin(sunWant - phase0), Math.cos(sunWant - phase0));
+        phase0 += d * (GU.uOn.value < 0.02 ? 1 : k * 0.6); // out of sight it moves at once; in view it glides
+      }
+      GU.uPhase.value = phase0 + (view ? view.spin : 0);
+      GU.uSys.value = Math.max(HOME_SYS[narrow ? 1 : 0], view ? Math.min(narrow ? 4.5 : 6, this.homeDist(narrow) / view.dist) : 1);
       if (camera.aspect !== aspect) { camera.aspect = aspect; camera.updateProjectionMatrix(); }
       if (view) { camera.position.set(view.tx, view.ty, view.tz + dist); camera.lookAt(view.tx, view.ty, view.tz); holeX = 0; holeY = 0; }
       else { camera.position.set(0, 0, dist); camera.lookAt(0, 0, 0); }
@@ -410,12 +443,13 @@ export function makeGalaxy(THREE, dpr, U) {
       // The galaxy turns toward the pointer with the black hole (uHead, shared with main.js).
     },
     pixelRatio(px) { GU.uPx.value = px; },
-    homeDist: (narrow) => (narrow ? 11 : 5.6),
-    marks, worldOf, pxOffset,
+    land: false, // a phone on its side: a small picture, so it is drawn closer and dimmer
+    homeDist(narrow) { return this.land ? 8.5 : narrow ? 11 : 5.6; },
+    marks, worldOf, pxOffset, placeSun,
     // The spin that turns a neighbouring galaxy round to the near side of the Milky Way (a little off to one side),
     // so that flying there shows our galaxy behind it. Returns the value nearest cur.
-    spinToFront(m, cur, narrow) {
-      const want = -Math.PI / 2 + 0.3 - m.g[1] - (narrow ? PHONE_PHASE : 0) - GU.uAnim.value * omega(SUN_R);
+    spinToFront(m, cur) {
+      const want = -Math.PI / 2 + 0.3 - m.g[1] - phase0 - GU.uAnim.value * omega(SUN_R);
       return want + Math.round((cur - want) / (2 * Math.PI)) * 2 * Math.PI;
     },
     screenPos(m) { return screenOf(m, xy) ? [xy[0], xy[1]] : null; },

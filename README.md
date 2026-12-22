@@ -8,8 +8,17 @@ internship, a glucose molecule for the Campus Nutrition Planner, airflow around 
 (the Magnus effect) for Baseball Trends, a trefoil knot for the Lean proofs, and two orbiting neutron stars sending gravitational waves across a sheet of spacetime for contact.
 The cursor is a small light that the shapes turn toward.
 
-Shapes can be played with: drag to turn them, and most have a trick (excite an electron, pluck a bond, change the
-ball's spin, pull the knot tight; the neutron stars only turn). Each project has a slight tint of its own.
+Shapes can be played with. Drag to turn them, and click for something true about each one: the atom absorbs light and
+its electron jumps; a glucose bond stretches and springs back; the wind moves round the baseball, with its spin and
+break worked out live; a light runs one lap of the knot; the neutron stars send out a stronger wave. Each project has a
+slight tint of its own.
+
+The baseball's numbers: lift coefficient 1 / (2.32 + 0.4 / S), where S is the spin factor r·ω/v (Alan Nathan's fit to
+measured pitches), for a 94 mph pitch over its last 50 feet. A 2,300 rpm fastball comes out at 18 inches of ride.
+
+"Explore the galaxy" turns any way round (a quaternion, no stops). Leave with the button, Esc, the browser's back
+button, the logo, or by zooming all the way out and carrying on. On the front page the disk is turned so that the Sun
+sits near the middle, clear of the text, at any screen shape (`placeSun` in `galaxy.js`).
 
 ## Going back
 

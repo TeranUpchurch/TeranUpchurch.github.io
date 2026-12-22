@@ -23,7 +23,8 @@ export function makeJourney(count) {
       const b = boxes[i], prev = boxes[i - 1];
       if (!b || !prev) continue;
       const top = b.top / vh, gap = (b.top - prev.top - prev.height) / vh;
-      const from = narrow ? 0.7 : 0.96 + gap, to = Math.max(0.07, (b.top - left) / vh + 0.03); // the last sections may never reach the top;
+      const from = narrow ? 0.7 : 0.8 + gap, to = Math.max(narrow ? 0.07 : 0.2, // the shape stays whole while someone only peeks past it
+        (b.top - left) / vh + 0.03); // the last sections may never reach the top;
       // on phones the text covers the shape until then
       if (top >= from) continue;
       const p = (from - top) / (from - to);

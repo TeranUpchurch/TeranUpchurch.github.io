@@ -353,19 +353,20 @@ const GLYPHS = [
 
 // Code rain: scattered streaks of 5x7 code glyphs (no bounding block). The shader runs a light down
 // each column at its own speed, and the glyphs glow as it passes.
-export function buildRain(seed = 61) {
+export function buildRain(seed = 61, aspect = innerWidth / innerHeight) {
   const rand = mulberry32(seed);
   const c = new Cloud(BUILD);
-  const W = 4.4, H = 3.4, PX = 0.0145;
+  // It covers the whole screen; upright phones get fewer, larger characters.
+  const tall = aspect < 0.9, half = Math.max(2.35, 1.7 / aspect), H = half * 2.08, W = Math.min(11.5, H * aspect * 1.02), PX = tall ? 0.021 : 0.0185;
   const cellW = PX * 6.6, cellH = PX * 8.4;
   const cols = Math.floor(W / cellW), rows = Math.floor(H / cellH);
   const lit = [];
   for (let ci = 0; ci < cols; ci++) {
-    if (rand() < 0.35) continue; // many columns stay empty
+    if (rand() < (tall ? 0.22 : 0.3)) continue; // some columns stay empty
     const colSeed = rand() * 0.98, z = (rand() - 0.5) * 0.9;
-    const runs = 1 + (rand() < 0.35 ? 1 : 0);
+    const runs = 2 + (rand() < 0.5 ? 1 : 0);
     for (let r = 0; r < runs; r++) {
-      const len = 3 + Math.floor(rand() * 10), start = Math.floor(rand() * (rows - len));
+      const len = Math.min(rows - 1, 4 + Math.floor(rand() * rows * 0.42)), start = Math.floor(rand() * (rows - len));
       for (let ri = start; ri < start + len; ri++) {
         if (rand() < 0.12) continue;
         const g = GLYPHS[Math.floor(rand() * GLYPHS.length)];
@@ -380,7 +381,9 @@ export function buildRain(seed = 61) {
     const [x, y, z, part] = lit[i];
     for (let j = 0; j < n; j++) c.add(x + (rand() - 0.5) * PX * 0.25, y + (rand() - 0.5) * PX * 0.25, z, 0, 0, 1, 0, 0, part);
   }
-  return c.finish(rand);
+  const res = c.finish(rand);
+  res.rainH = H;
+  return res;
 }
 
 // ---------- section shapes: glucose (Nutrition), Magnus effect (Baseball), trefoil knot (proofs) ----------
@@ -519,7 +522,7 @@ export function buildMagnus(seed = 83) {
   }
   // spin arrow: a long clockwise arc just outside the ball, in front of it, with a bold head. Its dots carry the
   // angle travelled so the shader can send pulses along it at the ball's turning rate (kind 8).
-  c.group('Spin', 'Backspin: the top of the ball moves the same way as the air flowing past it');
+  c.group('Spin', 'On the fast side the ball’s surface moves the same way as the air flowing past it');
   const arrowFrom = c.n, AR = 0.63, T0 = 2.7, SPAN = 2.75, AZ = 0.3;
   const at = (t) => [AR * Math.cos(t), AR * Math.sin(t), AZ];
   for (let k = 0; k < 3200; k++) {
@@ -588,6 +591,7 @@ export function buildMagnus(seed = 83) {
   // clockwise in the flow plane = negative about the plane's normal
   res.spin = { axis: applyM(M, [0, 0, 1]), center: [0, 0, 0], omega: -omegaFlow * FLOW };
   res.flow = FLOW;
+  res.flight = applyM(M, [1, 0, 0]); // the way the air flows past the ball
   res.flowM = M; // rows of M; read column-major by three.js this is M's transpose, which takes the shape back to the flow plane
   return res;
 }
