@@ -34,7 +34,7 @@ if (!reduce && 'IntersectionObserver' in window) {
     io.unobserve(e.target);
     if (!plain()) countUp(e.target);
   }), { rootMargin: '0px 0px -12% 0px', threshold: 1 });
-  document.querySelectorAll('.stats dd').forEach((d) => io.observe(d));
+  document.querySelectorAll('.stats b').forEach((d) => io.observe(d));
 }
 
 // ---------- titles arrive large, then settle ----------
@@ -78,3 +78,22 @@ if (!reduce && 'IntersectionObserver' in window) {
     });
   }
 }
+
+// ---------- selecting text ----------
+// A drag that starts on empty space (between columns, beside the shape) would highlight everything in between.
+// So a selection may only start on words, or just beside them.
+const nearWords = (e) => {
+  const pos = document.caretPositionFromPoint ? document.caretPositionFromPoint(e.clientX, e.clientY) : null;
+  const n = pos ? pos.offsetNode : (document.caretRangeFromPoint && document.caretRangeFromPoint(e.clientX, e.clientY) || {}).startContainer;
+  if (!n || n.nodeType !== 3 || !n.data.trim()) return false;
+  const q = document.createRange();
+  q.selectNodeContents(n);
+  return [...q.getClientRects()].some((b) => e.clientX > b.left - 22 && e.clientX < b.right + 22 && e.clientY > b.top - 5 && e.clientY < b.bottom + 5);
+};
+addEventListener('mousedown', (e) => {
+  if (e.button || e.shiftKey || e.clientX >= document.documentElement.clientWidth) return;
+  if (e.target.closest('a, button, summary, input, textarea, select, [contenteditable], .explore') || nearWords(e)) return;
+  e.preventDefault(); // no selection starts here; an earlier one and any focus are let go, as a click elsewhere should
+  getSelection().removeAllRanges();
+  if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+});

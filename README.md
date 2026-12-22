@@ -48,7 +48,7 @@ Then commit and push.
 - Each project reads as Problem / Built / Result, followed by numbers, with technical depth under "How it's built".
 - **Plain view** (top bar) turns off WebGL and shows a plain document; it's remembered per device and used
   automatically when a browser has no WebGL.
-- Keyboard: a skip link, focus outlines, and native buttons and `<details>`.
+- Keyboard: a skip link, focus outlines, and native buttons and `<details>`. Space, Page Up/Down, Home, End and the arrow keys glide like the wheel does and never stop between two sections; Tab flows to each link.
 - `og.jpg` is the link preview card for LinkedIn, Slack and iMessage.
 - Real screenshots of both live apps sit beside their write-ups.
 - Plain view never downloads three.js. Slow devices drop to 1× resolution, then 60% of the dots.
@@ -61,7 +61,7 @@ Then commit and push.
 - `main.js`: renderer, shaders, loader, morphing, light, glint and shine
 - `shapes.js`: generates every shape in the browser (no 3D model is downloaded), and where each dot goes in its trick
 - `journey.js`: turns the scroll position into "between these two shapes, this far along", so the dots stream from one to the next and back
-- `glide.js`: smooth wheel scrolling that settles on sections
+- `glide.js`: smooth wheel and keyboard scrolling that settles on sections, and stays on them when the window is resized
 - `play.js`: numbers that count up, titles that settle, and evidence that answers when pointed at
 - `mark.svg`: the logo and favicon; `apple-touch-icon.png`, `icon-192.png`, `icon-512.png` and `site.webmanifest` for home screens
 - `og.jpg`: 1200×630 link preview image

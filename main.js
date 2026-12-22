@@ -1,5 +1,5 @@
 import { makeGalaxy } from './galaxy.js?v=a0d9b30d';
-import { makeJourney } from './journey.js?v=55e3f9f9';
+import { makeJourney } from './journey.js?v=9a195026';
 import { N, MARK_PA, buildMark, buildGlucose, buildMagnus, buildTrefoil, buildAtom, buildRain, buildSpace } from './shapes.js?v=43ecaaa2';
 
 // three.js is loaded only when the dots are shown, so Plain view never downloads it.
@@ -1742,6 +1742,7 @@ function start(shapes) {
   });
   addEventListener('pointerup', letGo, { passive: true });
   addEventListener('pointercancel', letGo, { passive: true });
+  addEventListener('blur', () => letGo()); // the window lost the mouse: a shape must not stay stuck to it
   // The evidence beside a shape can light a part of it (play.js).
   let lit = 0;
   addEventListener('shapelight', (e) => {
