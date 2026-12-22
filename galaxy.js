@@ -17,7 +17,7 @@ const omega = (r) => 0.003 + 0.045 / Math.pow(1 + 3 * r, 1.3); // rad per unit o
 // Kinds: 0 disk, 1 bulge, 2 far sky, 3 landmark (galaxy scale), 4 near the Sun (drawn at a fixed size on screen),
 // 5 neighbouring galaxies (they turn with the Sun, so they keep their true directions from it)
 const vertex = /* glsl */ `
-  uniform float uAnim, uOn, uPx, uAspect, uInc, uPA, uPtrOn, uDist, uPhase, uMarkR, uGain, uSys, uZoom, uSky;
+  uniform float uAnim, uOn, uPx, uAspect, uInc, uPA, uPtrOn, uDist, uPhase, uMarkR, uGain, uSys, uZoom, uSky, uSkip;
   uniform vec2 uHole, uPtr, uRes, uHead, uFade;
   uniform vec3 uSun; uniform float uWSun;
   uniform mat3 uView;      // explore mode: how far the visitor has turned the galaxy, any way round
@@ -85,6 +85,7 @@ const vertex = /* glsl */ `
       float s4 = aS.z > 0.9 ? (aS.y > 0.5 ? 5.0 : 3.0) : (aS.y > 0.5 ? 2.0 + 4.0 * aS.y : (aS.y < 0.25 ? 2.2 : 3.0));
       gl_PointSize = uPx * s4 * (1.0 + 0.25 * (uSys - 1.0));
     }
+    if (uSkip > 0.0 && kind < 0.5) b *= smoothstep(uSkip, uSkip + 9000.0, float(gl_VertexID)) * (1.0 + 0.3 * uSkip / 112000.0);
     vC = aC * b * (kind > 1.5 && kind < 2.5 ? max(uOn, uSky) : uOn);  // the far sky stays, faintly, behind the later sections
     vSpike = kind < 2.5 ? smoothstep(0.72, 1.0, aS.y) * (kind > 1.5 ? 1.0 : 0.8) : 0.0;
     vRing = kind > 2.5 && kind < 3.5 ? 1.0 : 0.0;
@@ -179,7 +180,7 @@ export function makeGalaxy(THREE, dpr, U) {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
   const GU = {
-    uAnim: U.uAnim, uHead: U.uHead, uOn: { value: 0 }, uPx: { value: dpr }, uAspect: { value: 1 }, uDist: { value: 9 },
+    uAnim: U.uAnim, uHead: U.uHead, uOn: { value: 0 }, uSkip: { value: 0 }, uPx: { value: dpr }, uAspect: { value: 1 }, uDist: { value: 9 },
     uInc: { value: BASE_INC }, uPA: { value: BASE_PA }, uPtrOn: { value: 0 }, uPhase: { value: 0 }, uMarkR: { value: 0.3 }, uGain: { value: 1 }, uSys: { value: 1 }, uZoom: { value: 1 }, uSky: { value: 0 }, uFade: { value: new THREE.Vector2() },
     uHole: { value: new THREE.Vector2() }, uPtr: { value: new THREE.Vector2() }, uRes: { value: new THREE.Vector2(1, 1) },
     uView: U.uView, uSun: { value: new THREE.Vector3(SUN_R, SUN_TH, 0) }, uWSun: { value: omega(SUN_R) },
@@ -344,7 +345,7 @@ export function makeGalaxy(THREE, dpr, U) {
   scene.add(stars);
   // Past the intro only the far sky is lit; the far-sky stars are one block of the buffer, so draw just those.
   const FIELD0 = NDISK + NSPUR + NBULGE;
-  let skyOnly = false;
+  let skyOnly = false, skipped = 0;
 
   // The black hole itself, so explore mode can fly to it.
   marks.push({ label: 'Sagittarius A*', detail: 'The black hole at the centre of the Milky Way: 4 million times the Sun’s mass, 26,000 light-years from Earth.', g: [0, 0, 0], px: 0, ang: 0, cat: 'centre' });
@@ -427,7 +428,7 @@ export function makeGalaxy(THREE, dpr, U) {
       GU.uPhase.value = phase0 + (view ? view.spin : 0);
       GU.uSys.value = Math.max(HOME_SYS[narrow ? 1 : 0], view ? Math.min(narrow ? 4.5 : 6, this.homeDist(narrow) / view.dist) : 1);
       if (camera.aspect !== aspect) { camera.aspect = aspect; camera.updateProjectionMatrix(); }
-      if (view) { camera.position.set(view.tx, view.ty, view.tz + dist); camera.lookAt(view.tx, view.ty, view.tz); holeX = 0; holeY = 0; }
+      if (view) { camera.position.set(view.tx, view.ty, view.tz + dist); camera.lookAt(view.tx, view.ty, view.tz); holeX = view.hx; holeY = view.hy; }
       else { camera.position.set(0, 0, dist); camera.lookAt(0, 0, 0); }
       GU.uFade.value.set(fadeX ?? holeX, fadeY ?? holeY);
       GU.uAspect.value = aspect; GU.uDist.value = this.homeDist(narrow);
@@ -436,7 +437,13 @@ export function makeGalaxy(THREE, dpr, U) {
       GU.uOn.value += (visible - GU.uOn.value) * k;
       GU.uSky.value += ((1 - visible) * this.sky - GU.uSky.value) * k;
       const only = GU.uOn.value < 2e-4;
-      if (only !== skyOnly) { skyOnly = only; if (only) geo.setDrawRange(FIELD0, NFIELD); else geo.setDrawRange(0, Infinity); }
+      // As the galaxy fades with the scroll, fewer and fewer of its disk stars are drawn (they are stored in random
+      // order, so it thins evenly); once it is gone, only the far sky is.
+      const f = Math.min(1, Math.max(0, (0.95 - GU.uOn.value) / 0.6)), skip = only || view ? 0 : Math.round(NDISK * 0.85 * f * f * (3 - 2 * f));
+      if (only !== skyOnly || skip !== skipped) {
+        skyOnly = only; skipped = skip; GU.uSkip.value = skip;
+        if (only) geo.setDrawRange(FIELD0, NFIELD); else geo.setDrawRange(skip, Infinity);
+      }
       GU.uHole.value.set(holeX, holeY);
       GU.uPtrOn.value += ((hasPointer ? 1 : 0) - GU.uPtrOn.value) * kp;
       if (hasPointer) ptr.copy(ndc);

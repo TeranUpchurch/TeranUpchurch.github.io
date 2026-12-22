@@ -35,7 +35,8 @@ export function makeJourney(count) {
   }
 
   // Follow the scroll. k: how much of the remaining distance to cover this frame; dt in seconds.
-  function step(k, dt) {
+  // cap: the most it may change per second (phones: a flick crosses a whole transition in a few frames).
+  function step(k, dt, cap = Infinity) {
     if (!started) { started = true; at.a = want.a; at.b = want.b; at.p = want.p; return; }
     // A finished shape can start any transition that leaves from it or arrives at it.
     if (at.a === at.b && want.a !== want.b) {
@@ -47,7 +48,7 @@ export function makeJourney(count) {
       const same = at.a === want.a && at.b === want.b;
       const goal = same ? want.p : want.a === want.b ? (want.a === at.b ? 1 : want.a === at.a ? 0 : at.p >= 0.5 ? 1 : 0)
         : want.a === at.b || want.b === at.b ? 1 : want.a === at.a || want.b === at.a ? 0 : at.p >= 0.5 ? 1 : 0;
-      at.p += (goal - at.p) * k;
+      { const d = (goal - at.p) * k, m = cap * dt; at.p += Math.min(m, Math.max(-m, d)); }
       if (!same) { // the page has moved on: finish this shape quickly, then follow
         const d = goal - at.p, m = Math.max(dt * 2.2, 0);
         at.p = Math.abs(d) <= m ? goal : at.p + Math.sign(d) * m;

@@ -1326,7 +1326,7 @@ html.exploring, html.exploring body { overflow: hidden; overscroll-behavior: non
 .can-grab, .can-grab .scene, .can-grab .panel { cursor: grab; }
 .grabbing, .grabbing * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
 @media (hover: none) { .js .page:not([data-mode="plain"]) .scene:not(.intro) { touch-action: pan-y pinch-zoom; } }
-.scale.note { color: var(--color-paper); }
+.scale.note { color: var(--color-paper); white-space: pre; text-align: center; }
 @media (max-width: 420px) { .scale { font-size: 10px; letter-spacing: 0; } }
 .fig-cap b { display: block; margin-top: 7px; font-weight: 400; color: var(--color-tech); }
 /* Evidence that answers when pointed at */
@@ -1396,3 +1396,9 @@ html.exploring, html.exploring body { overflow: hidden; overscroll-behavior: non
 @media (max-width: 900px) and (orientation: landscape) and (max-height: 520px) { .page:not([data-mode="plain"]) #colophon .panel { padding-top: 84px; } }
 :is(html:not(.js) .page, .page[data-mode="plain"]) #colophon .panel > .made-nums { margin-top: 26px !important; max-width: none; }
 :is(html:not(.js) .page, .page[data-mode="plain"]) #colophon .panel > .made { margin-top: 28px !important; max-width: none; }
+
+/* A click's shockwave: a thin ring of light, sized and faded by main.js. */
+.shock { position: fixed; left: -100px; top: -100px; z-index: 1; width: 200px; height: 200px; border-radius: 50%; opacity: 0; pointer-events: none; will-change: transform, opacity;
+  background: radial-gradient(closest-side, transparent 80%, color-mix(in srgb, var(--color-paper) 14%, transparent) 95%, color-mix(in srgb, var(--color-paper) 70%, transparent) 99%, transparent 100%); }
+.page[data-mode="plain"] .shock, html:not(.js) .shock { display: none; }
+@media print { .shock { display: none; } }

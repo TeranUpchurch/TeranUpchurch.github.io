@@ -1,6 +1,6 @@
-import { makeGalaxy } from './galaxy.js?v=88327daf';
-import { makeJourney } from './journey.js?v=acb6486d';
-import { N, MARK_PA, buildMark, buildGlucose, buildMagnus, buildTrefoil, buildAtom, buildRain, buildGWaves } from './shapes.js?v=72e9577e';
+import { makeGalaxy } from './galaxy.js?v=a0d9b30d';
+import { makeJourney } from './journey.js?v=fe825942';
+import { N, MARK_PA, buildMark, buildGlucose, buildMagnus, buildTrefoil, buildAtom, buildRain, buildGWaves } from './shapes.js?v=a607e1f0';
 
 // three.js is loaded only when the dots are shown, so Plain view never downloads it.
 let THREE;
@@ -99,6 +99,8 @@ async function main() {
     shapes.push(builders[k]());
     loader.set(0.2 + (0.8 * (k + 1)) / builders.length);
   }
+  // The text's final size decides where the galaxy sits, so wait for the fonts (the loading ring is still up).
+  if (document.fonts) await Promise.race([document.fonts.ready, sleep(1500)]);
   if (!reduce) await sleep(380);
   start(shapes);
 }
@@ -128,6 +130,7 @@ const EASE = /* glsl */ `
 `;
 
 const dotsVertex = /* glsl */ `
+  #define DOTS ${N}.0
   // uAnim: the shapes' own clock (orbits, airflow, spin, disk, code rain), slower than the dots' fly-in.
   uniform float uAnim;
   uniform float uTime, uAssemble, uMorph, uSize, uGlint, uShine, uScale, uRingRadius, uDim;
@@ -148,10 +151,14 @@ const dotsVertex = /* glsl */ `
   uniform vec3 uLensV; // and its lensed images: turn on screen (cos, sin), and how edge-on the disk is seen (0 to 1)
   attribute vec3 aFromN, aTo, aToN, aFromM, aToM;
   attribute vec4 aFromI, aToI;
-  // Play (see the tricks below): how far each dot is toward its other place, a plucked atom, the visitor's own turn,
-  // the pointer (xy, strength) and a ripple (xy, radius, strength).
+  // Play (see the tricks below): how far each dot is toward its other place, the visitor's own turn,
+  // the pointer's glow (xy, strength) and a shockwave of light (xy, radius, strength).
   uniform float uAltK, uNoSpin;
-  uniform vec3 uPlC, uPl, uPtr;
+  uniform vec3 uPlC, uPtr;
+  uniform vec2 uPl;           // glucose: energy spreading along the bonds from uPlC (radius, strength)
+  uniform int uMode;          // which section the dots are travelling to: each has its own way of arriving
+  uniform float uKeep, uHiK;  // the share of dots drawn (phones draw fewer in mid-flight); how lit the hovered part is
+  uniform mat3 uKnotM;
   uniform vec4 uRip;
   uniform vec2 uLap, uBurst;  // the knot's lap of light (place, strength); a burst of waves (radius, strength)
   uniform float uRainH;       // the code rain's height
@@ -196,34 +203,100 @@ const dotsVertex = /* glsl */ `
     return n;
   }
 
-  // The thread the dots travel along between shapes: a fine figure of eight. u runs 0 to 1 from one shape to the
-  // next; off is the dot's place across it.
-  vec3 ribbon(float u, vec2 off) {
-    float a = 2.0 * PI * u;
-    return vec3(1.7 * sin(a), 0.7 * sin(2.0 * a) + sin(uTime * 0.35 + u * 5.0) * 0.04, 0.4 * cos(a))
-      + vec3(off.x, off.y, off.x * off.y) * (0.02 + 0.05 * abs(off.x));
+  // The knot's centre line, and the straight end of thread (s < 0) that is still to be pulled into it.
+  vec3 knotLine(float s) {
+    float t = 2.0 * PI * max(s, 0.0), q = min(s, 0.0);
+    return vec3(sin(t) + 2.0 * sin(2.0 * t), cos(t) - 2.0 * cos(2.0 * t), -sin(3.0 * t)) * 0.36 + vec3(2.1 * q, -0.55 * q * q, -1.2 * q);
+  }
+  // Between two shapes. Every section is reached in its own way, and always from uMorph alone (the scroll
+  // position), so scrolling back plays it in reverse. Out: the place, how far the dot has changed from one shape's
+  // kind to the other's (em), how much it takes the soft tone of a moving stream (path), and how visible it is.
+  vec3 travel(vec3 pF, vec3 pT, float r2, out float em, out float path, out float seen) {
+    seen = 1.0;
+    vec3 p;
+    if (uMode <= 1) {
+      // Atom: everything spirals into the black hole, innermost first, and comes out again as one atom.
+      float w = clamp((uMorph - (min(length(pF) / 1.3, 1.0) * 0.7 + r2 * 0.3) * 0.4) / 0.6, 0.0, 1.0);
+      if (w < 0.5) { float f = w * 2.0; p = uFxC + rotA(pF - uFxC, uFxA, 4.5 * f * f) * (1.0 - 0.97 * f * f * (3.0 - 2.0 * f)); }
+      else { float s = 1.0 - pow(2.0 - w * 2.0, 3.0); p = uFxC * (1.0 - s) + rotA(pT, vec3(0.0, 0.0, 1.0), 2.4 * (1.0 - s)) * (0.03 + 0.97 * s); }
+      em = smoothstep(0.42, 0.62, w);
+      path = smoothstep(0.05, 0.4, w) * (1.0 - smoothstep(0.62, 1.0, w));
+      seen = mix(1.0, clamp(length(p - uFxC) / 0.5, 0.06, 1.0), path); // so many dots in one place would burn out
+    } else if (uMode == 2) {
+      // Glucose: the dots gather into loose atoms and bonds, which then join up, each piece in one move.
+      float h = fract(sin(aToM.z * 12.9898) * 43758.5453), a = h * 6.2832, k = fract(h * 17.31);
+      float s1 = smoothstep(0.0, 1.0, (uMorph - r2 * 0.22 - aOrder * 0.1) / 0.36);
+      float s2 = smoothstep(0.48 + 0.18 * k, 0.8 + 0.2 * k, uMorph);
+      vec3 piece = vec3(cos(a), sin(a) * 0.8, k - 0.5) * (0.4 + 0.45 * k);
+      p = mix(rotA(pF, vec3(0.0, 0.0, 1.0), s1 * 1.2), pT + piece * (1.0 - s2), s1);
+      em = smoothstep(0.3, 0.75, s1);
+      path = 3.0 * s1 * (1.0 - s1);
+    } else if (uMode == 3) {
+      // Baseball: a gust carries the dots away downwind; then the air streams in from the left, and the ball
+      // flies in against it, already spinning.
+      vec3 fwd = vec3(uFlowM[0][0], uFlowM[1][0], uFlowM[2][0]);
+      // Dots change over at different times, so the last are still leaving as the first arrive: never an empty screen.
+      bool air = aToM.x > 2.5 && aToM.x < 3.5;
+      float turn = 0.2 + 0.27 * (air ? r2 * 0.85 : 0.25 + 0.75 * r2);
+      if (uMorph < turn) {
+        float w = clamp((uMorph - turn + 0.2) / 0.2, 0.0, 1.0);
+        p = pF + fwd * (2.2 * w * w); p.y += (sin(w * 5.0 + pF.y * 4.0) * 0.16 - pF.y * 0.25) * w;
+        em = 0.0; path = 0.0; seen = (1.0 + 0.8 * w) * (1.0 - smoothstep(0.72, 1.0, w));
+      } else {
+        float o = air ? 1.0 - clamp((dot(pT, fwd) + 1.6) / 3.2, 0.0, 1.0) : 0.35 * r2 * r2;
+        float w = clamp((uMorph - turn - o * 0.18) / 0.34, 0.0, 1.0), g = pow(1.0 - w, 2.4);
+        p = pT + fwd * (air ? -1.9 : 2.3) * g;
+        em = 1.0; path = 0.0; seen = smoothstep(0.0, 0.18, w) * (1.0 + 1.8 * (1.0 - w));
+      }
+    } else if (uMode == 4) {
+      // Knot: the dots are wound off into one thread, and the thread is pulled along the knot's own line
+      // until its two ends meet.
+      float u = aToM.y, s = u - 1.0 + smoothstep(0.08, 1.0, uMorph);
+      float e = smoothstep(0.0, 1.0, (uMorph - (1.0 - u) * 0.3 - r2 * 0.06) / 0.24);
+      vec3 q = uKnotM * knotLine(s) + (aTo - uKnotM * knotLine(u)) * mix(0.32, 1.0, smoothstep(0.55, 1.0, uMorph));
+      p = mix(rotA(pF, vec3(0.0, 0.0, 1.0), -2.2 * e), moveP(q, aToM, uSpinT, uSpinTC), e);
+      em = smoothstep(0.25, 0.8, e);
+      path = e * (1.0 - smoothstep(0.7, 1.0, uMorph));
+      seen = mix(1.0, (1.0 - smoothstep(0.35, 0.85, -s)) * (s < 0.0 ? 0.45 : 1.0) * mix(0.34, 1.0, smoothstep(0.5, 1.0, uMorph)), e); // a thin thread is a crowded one: dimmer
+    } else if (uMode == 5) {
+      // Neutron stars: the dots wind into the two arms of a gravitational wave, which spread into the sheet from
+      // the middle outward.
+      float w = clamp((uMorph - (min(length(pT) / 1.45, 1.0) * 0.65 + r2 * 0.35) * 0.38) / 0.62, 0.0, 1.0);
+      float h = fract(sin(aRand * 417.3) * 24634.63), rad = 0.12 + 1.25 * sqrt(h);
+      vec3 e1 = normalize(uGwS), e2 = cross(uGwN, e1) * sign(uSpinT.w + 1e-6);
+      float phi = 3.14159265 * step(0.5, aRand) - 3.4 * rad + 3.2 * w + (r2 - 0.5) * 0.24;
+      vec3 arm = (cos(phi) * e1 + sin(phi) * e2) * rad;
+      p = mix(mix(pF, arm, smoothstep(0.0, 0.5, w)), pT, smoothstep(0.45, 1.0, w));
+      em = smoothstep(0.4, 0.8, w);
+      path = smoothstep(0.0, 0.35, w) * (1.0 - smoothstep(0.65, 1.0, w));
+    } else {
+      // Code rain: the sheet lets go and falls; whole columns of code fall into place behind it.
+      float col = fract(aToI.z), turn = 0.2 + 0.24 * fract(col * 91.7);
+      if (uMorph < turn) {
+        float w = clamp((uMorph - turn + 0.2) / 0.2, 0.0, 1.0);
+        p = pF - vec3(0.0, 2.4 * w * w, 0.0);
+        em = 0.0; seen = 1.0 - smoothstep(0.5, 1.0, w);
+      } else {
+        float w = clamp((uMorph - turn - fract(col * 57.31) * 0.2) / 0.34, 0.0, 1.0);
+        p = pT + vec3(0.0, uRainH * 0.6 * (1.0 - w) * (1.0 - w), 0.0);
+        em = 1.0; seen = smoothstep(0.0, 0.25, w);
+      }
+      path = 0.0;
+    }
+    return p;
   }
 
   void main() {
     float r2 = fract(sin(aRand * 91.7) * 43758.5453);
 
-    // Between two shapes the dots leave the first from its top, stream along a ribbon, and wind into the second.
-    // Every dot's place depends only on uMorph (the scroll position), so scrolling back plays it in reverse.
-    float order = aOrder * 0.86 + r2 * 0.14;
-    float w = clamp((uMorph - order * 0.52) / 0.48, 0.0, 1.0);
-    float em = smoothstep(0.42, 0.96, w);
-    float onRib = smoothstep(0.0, 0.34, w) * (1.0 - smoothstep(0.66, 1.0, w));
-    vec3 pF = moveP(position, aFromM, uSpinF, uSpinFC), toP = mix(aTo, aAlt, uAltK);
-    vec3 pd = toP - uPlC;
-    toP += uPl * exp(-dot(pd, pd) / 0.055);
-    vec3 pT = moveP(toP, aToM, uSpinT, uSpinTC);
-    vec3 n = normalize(mix(moveN(aFromN, aFromM, uSpinF), moveN(aToN, aToM, uSpinT), em) + vec3(0.0, 0.0, 1e-4));
-    vec3 local = mix(pF, pT, smoothstep(0.3, 0.7, w));
-    if (onRib > 0.0) {
-      vec2 off = vec2(aRand * 2.0 - 1.0, r2 * 2.0 - 1.0);
-      vec3 rib = ribbon(w + (aRand - 0.5) * 0.05, off);
-      local = mix(local, rib, onRib);
+    vec3 pT = moveP(mix(aTo, aAlt, uAltK), aToM, uSpinT, uSpinTC), local = pT;
+    vec3 n = moveN(aToN, aToM, uSpinT);
+    float em = 1.0, path = 0.0, seen = 1.0;
+    if (uMorph < 1.0) { // a finished shape skips the work of the one it came from
+      local = travel(moveP(position, aFromM, uSpinF, uSpinFC), pT, r2, em, path, seen);
+      n = mix(moveN(aFromN, aFromM, uSpinF), n, em);
     }
+    n = normalize(n + vec3(0.0, 0.0, 1e-4));
     vec3 mot = em < 0.5 ? aFromM : aToM;
     vec4 info = mix(aFromI, aToI, em);
     float part = em < 0.5 ? aFromI.z : aToI.z;
@@ -258,10 +331,13 @@ const dotsVertex = /* glsl */ `
     }
     lp += n * sin(uTime * 1.4 + aRand * 60.0) * 0.006;
     vec3 home = lp + uShift;
-    // Dots part a little around the pointer, like water. A ring of light (it moves nothing) can cross the shape.
-    float ripple = 0.0;
-    if (uPtr.z > 0.001) { vec2 d = home.xy - uPtr.xy; float r = length(d) + 1e-4; home.xy += d / r * uPtr.z * 0.05 * smoothstep(0.0, 0.1, r) * exp(-r * r / 0.05); }
-    if (uRip.w > 0.001) { vec2 d = home.xy - uRip.xy; float r = length(d) + 1e-4, q = (r - uRip.z) / 0.13; ripple = uRip.w * exp(-q * q); }
+    // The dots around the pointer glow, and a click sends a small shockwave of light across them. Nothing moves.
+    float ripple = 0.0, glow = 0.0;
+    if (uPtr.z > 0.001) { vec2 d = home.xy - uPtr.xy; glow = uPtr.z * exp(-dot(d, d) / 0.035); }
+    if (uRip.w > 0.001) { // a thin bright front with a short, fading tail behind it
+      float q = length(home.xy - uRip.xy) - uRip.z;
+      ripple = uRip.w * (q > 0.0 ? exp(-q * q * 900.0) : 0.7 * exp(-q * q * 260.0) + 0.3 * exp(q * 7.0));
+    }
 
     // Entrance: leave the loader ring in the order it filled, arc forward, land.
     float e = easeIO(clamp((uAssemble - aRand * 0.45) / 0.55, 0.0, 1.0));
@@ -368,15 +444,14 @@ const dotsVertex = /* glsl */ `
       b *= mix(1.0, lb, lensW);
     }
 
-    // On the ribbon: an even, soft tone with slow light moving down it.
-    if (onRib > 0.0) {
-      float g = fract(w * 2.0 - uTime * 0.08);
-      b = mix(b, 0.6 * (0.06 + 0.16 * pow(g, 3.0) + lit * 0.05) * (0.4 + r2 * 1.2), onRib);
-    }
+    // In flight: an even, soft tone, so a crowded stream doesn't burn out.
+    if (path > 0.0) b = mix(b, (0.085 + 0.1 * r2 + lit * 0.04) * (0.5 + r2 * 0.9), path * 0.85);
 
     // The part under the cursor lights up.
-    float hi = uHi > 0.5 && abs(mot.z - uHi) < 0.5 && em > 0.99 ? 1.0 : 0.0;
-    b *= 1.0 + hi * 1.3 + ripple * 1.1;
+    float hi = uHi > 0.5 && abs(mot.z - uHi) < 0.5 && em > 0.99 ? uHiK : 0.0;
+    b *= 1.0 + hi * 1.1 + glow * 1.15 + ripple * 1.7;
+    b += glow * 0.05 * r2;
+    if (uPl.y > 0.001) { float q = (length(aTo - uPlC) - uPl.x) / 0.16; b *= 1.0 + uPl.y * exp(-q * q); }
 
     // Code rain (part 7.x): each column's light falls at its own speed; glyphs glow as it passes.
     float rF = (aFromI.z > 6.9 ? 1.0 - em : 0.0) + (aToI.z > 6.9 ? em : 0.0);
@@ -407,7 +482,9 @@ const dotsVertex = /* glsl */ `
     float shine = exp(-band * band * 7.0 / (uScale * uScale)); // a narrow sheen, in proportion to the shape
     b *= 1.0 + shine * 0.55; // brightens each dot in proportion, so dense parts don't flash white
 
-    vB = b * uDim;
+    // Phones draw fewer dots in mid-flight; the last few fade out rather than vanish.
+    if (uKeep < 1.0) seen *= smoothstep(uKeep, uKeep - 0.08, float(gl_VertexID) / DOTS) / sqrt(uKeep);
+    vB = b * uDim * seen;
     vA = mix(0.75, 1.0, e);
     vShine = max(max(shine * 0.45, rainHead * rF), hi * 0.55);
     vGlint = glint;
@@ -513,7 +590,7 @@ function start(shapes) {
   geo.setAttribute('aRand', new THREE.BufferAttribute(rand, 1));
 
   const U = {
-    uAnim: { value: 0 }, uTime: { value: 0 }, uAssemble: { value: reduce ? 1 : 0 }, uMorph: { value: 1 }, uAltK: { value: 0 }, uNoSpin: { value: 0 }, uLap: { value: new THREE.Vector2() }, uBurst: { value: new THREE.Vector2() }, uRainH: { value: 4.8 }, uGap: { value: new THREE.Vector4(-9, -9, -9, -9) }, uGapDim: { value: 0.16 }, uPlC: { value: new THREE.Vector3() }, uPl: { value: new THREE.Vector3() },
+    uAnim: { value: 0 }, uTime: { value: 0 }, uAssemble: { value: reduce ? 1 : 0 }, uMorph: { value: 1 }, uAltK: { value: 0 }, uMode: { value: 1 }, uKeep: { value: 1 }, uHiK: { value: 0 }, uKnotM: { value: new THREE.Matrix3() },  uNoSpin: { value: 0 }, uLap: { value: new THREE.Vector2() }, uBurst: { value: new THREE.Vector2() }, uRainH: { value: 4.8 }, uGap: { value: new THREE.Vector4(-9, -9, -9, -9) }, uGapDim: { value: 0.16 }, uPlC: { value: new THREE.Vector3() }, uPl: { value: new THREE.Vector2() },
     uPtr: { value: new THREE.Vector3() }, uRip: { value: new THREE.Vector4() }, uGrab: { value: new THREE.Matrix3() },
     uSize: { value: 30 * dpr }, uGlint: { value: -9 }, uShine: { value: 99 },
     uHead: { value: new THREE.Vector2() }, uLight: { value: new THREE.Vector3(0, 1.3, 2.6) },
@@ -533,6 +610,8 @@ function start(shapes) {
   const gwShape = shapes.find((sh) => sh.gw);
   const rainShape = shapes.find((sh) => sh.rainH);
   if (rainShape) U.uRainH.value = rainShape.rainH;
+  const knotShape = shapes.find((sh) => sh.knotM);
+  if (knotShape) U.uKnotM.value.set(...knotShape.knotM.flat());
   if (gwShape) { U.uGwS.value.fromArray(gwShape.gw.star); U.uGwN.value.fromArray(gwShape.gw.normal); U.uGwR.value = gwShape.gw.R; }
   const dots = new THREE.Points(geo, new THREE.ShaderMaterial({ uniforms: U, vertexShader: dotsVertex, fragmentShader: dotsFragment, ...pointsOpts }));
   dots.frustumCulled = false;
@@ -676,6 +755,7 @@ function start(shapes) {
     if (a !== pairA || b !== pairB) {
       pairA = a; pairB = b;
       usePair(SCENES[a].shape, SCENES[b].shape);
+      U.uMode.value = b;
       setSpin(U.uSpinF.value, U.uSpinFC.value, shapes[SCENES[a].shape]);
       setSpin(U.uSpinT.value, U.uSpinTC.value, shapes[SCENES[b].shape]);
     }
@@ -789,7 +869,7 @@ function start(shapes) {
     return best;
   }
   // g: a part of the current shape (highlighted too), or info: a landmark in the galaxy.
-  let probeEm = '', probeW = 0, probeH = 0;
+  let probeEm = '', probeW = 0, probeH = 0, hiWant = 0;
   function showProbe(g, info) {
     const key = info || g;
     if (key !== shown) {
@@ -817,7 +897,7 @@ function start(shapes) {
       y = Math.min(innerHeight - h - 8, Math.max(8, y));
       probe.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
     }
-    U.uHi.value = info ? 0 : g;
+    hiWant = info ? 0 : g;
   }
 
   // ---------- explore mode: the galaxy full screen, to turn, zoom and fly through ----------
@@ -829,7 +909,8 @@ function start(shapes) {
   const touchUI = matchMedia('(hover: none)').matches;
   const ex = { active: false, closing: false, cur: null, to: null, follow: null, opener: null,
     q: new THREE.Quaternion(), qNow: new THREE.Quaternion(), vx: 0, vy: 0, atEdge: 0, over: 0 }; // q: how the galaxy is turned
-  const homeView = () => ({ tx: 0, ty: 0, tz: 0, dist: galaxy.homeDist(narrow), spin: 0 });
+  // hx, hy: where the galaxy's centre sits on screen (-1 to 1). The intro places it between the texts; exploring centres it.
+  const homeView = () => { const l = layoutFor(0); return { tx: 0, ty: 0, tz: 0, dist: galaxy.homeDist(narrow), spin: 0, hx: l.x / halfW, hy: l.y / halfH }; };
   const exEl = document.createElement('div');
   exEl.className = 'explore';
   exEl.hidden = true;
@@ -895,6 +976,7 @@ function start(shapes) {
 
   function flyTo(m) {
     ex.follow = m;
+    ex.flyAt = performance.now();
     ex.to.dist = (m.cat === 'galaxy' ? m.size * 11 : m.cat === 'far' ? 1.25 : m.cat === 'centre' ? 1.9 : 0.75) * (narrow ? 1.6 : 1);
     if (m.cat === 'galaxy') { ex.to.spin = galaxy.spinToFront(m, ex.to.spin); ex.q.set(0, 0, 0, 1); } // our galaxy shows behind it
     card.hidden = false;
@@ -904,11 +986,12 @@ function start(shapes) {
     if (m.btn) m.btn.scrollIntoView({ block: 'nearest', inline: 'center', behavior: reduce ? 'auto' : 'smooth' });
   }
   function resetView() {
+    ex.flyAt = performance.now();
     ex.follow = null;
     card.hidden = true;
     for (const x of galaxy.marks) if (x.btn) x.btn.setAttribute('aria-current', 'false');
     ex.q.set(0, 0, 0, 1); ex.vx = ex.vy = 0;
-    Object.assign(ex.to, homeView(), { dist: galaxy.homeDist(narrow) * 0.92, spin: ex.to.spin });
+    Object.assign(ex.to, homeView(), { dist: galaxy.homeDist(narrow) * 0.92, spin: ex.to.spin, hx: 0, hy: 0 });
   }
   function enterExplore(m) {
     if (ex.active || isPlain() || !ready) return;
@@ -916,7 +999,8 @@ function start(shapes) {
     ex.closing = false;
     ex.opener = document.activeElement !== document.body ? document.activeElement : exBtn;
     ex.cur = homeView();
-    ex.to = { ...homeView(), dist: galaxy.homeDist(narrow) * 0.92 };
+    ex.to = { ...homeView(), dist: galaxy.homeDist(narrow) * 0.92, hx: 0, hy: 0 };
+    ex.flyAt = performance.now();
     ex.q.set(0, 0, 0, 1); ex.qNow.copy(ex.q); ex.vx = ex.vy = 0; edgeZoom(0);
     page.dataset.explore = 'on';
     root.classList.add('exploring');
@@ -935,7 +1019,7 @@ function start(shapes) {
     ex.q.set(0, 0, 0, 1); ex.vx = ex.vy = 0; edgeZoom(0);
     Object.assign(ex.to, homeView(), { spin: Math.round(ex.cur.spin / (2 * Math.PI)) * 2 * Math.PI });
     exEl.classList.remove('on');
-    ex.closeAt = performance.now();
+    ex.closeAt = ex.flyAt = performance.now();
     page.dataset.explore = 'leaving';
     exEl.querySelector('.ex-close').blur();
   }
@@ -1125,7 +1209,8 @@ function start(shapes) {
       // planets and nearby stars are drawn at a pixel offset from the Sun: centre on the one picked, not on the Sun
       if (ex.follow.px) { const o = galaxy.pxOffset(ex.follow), k = (2 * T15e * ex.cur.dist) / VH; ex.to.tx += o[0] * k; ex.to.ty -= o[1] * k; }
     }
-    const now = performance.now(), slow = reduce ? 1 : ease(dt, ex.closing ? 3.6 : 3), fast = reduce ? 1 : ease(dt, 18);
+    const now = performance.now(), gently = smooth(-0.1, 0.55, (now - ex.flyAt) / 1000), // every flight starts softly, not at full speed
+      slow = reduce ? 1 : ease(dt, (ex.closing ? 4.6 : 3.4) * gently), fast = reduce ? 1 : ease(dt, 18);
     const turning = !ex.closing && now - lastTurn < 450, pinching = !ex.closing && now - lastPinch < 450;
     for (const key in ex.cur) {
       const at = key === 'tx' || key === 'ty' || key === 'tz';
@@ -1136,15 +1221,15 @@ function start(shapes) {
     turnView();
     if (ex.closing) {
       const c = ex.cur, h = ex.to;
-      const settled = Math.abs(c.dist - h.dist) < 0.01 && Math.abs(c.tx) + Math.abs(c.ty) + Math.abs(c.tz) < 0.005 && ex.qNow.angleTo(ex.q) < 0.004 && Math.abs(c.spin - h.spin) < 0.003;
-      if (settled || performance.now() - ex.closeAt > 1300) { Object.assign(c, h); finishExit(); } // never strand the page on a slow device
+      const settled = Math.abs(c.dist - h.dist) < 0.01 && Math.abs(c.tx) + Math.abs(c.ty) + Math.abs(c.tz) < 0.005 && ex.qNow.angleTo(ex.q) < 0.004 && Math.abs(c.spin - h.spin) < 0.003 && Math.abs(c.hx - h.hx) + Math.abs(c.hy - h.hy) < 0.004;
+      if (settled || performance.now() - ex.closeAt > 1600) { Object.assign(c, h); finishExit(); } // never strand the page on a slow device
     }
   }
   // While exploring, the black hole sits wherever the galaxy's centre is, sized by distance (gently, so it stays a mark).
   function placeMarkInGalaxy() {
     if (ex.active) {
       tmpV.set(0, 0, 0).project(galaxy.camera);
-      U.uShift.value.set(tmpV.x * halfW, tmpV.y * halfH, 0);
+      U.uShift.value.set((tmpV.x + ex.cur.hx) * halfW, (tmpV.y + ex.cur.hy) * halfH, 0);
       // sized by distance, gently up close; seen from a neighbouring galaxy it shrinks with ours
       const D = Math.max(galaxy.camera.position.length(), 0.05);
       U.uScale.value = layoutFor(0).s * Math.pow(galaxy.homeDist(narrow) / D, 0.45) * (D > 14 ? Math.pow(14 / D, 0.6) : 1) * (tmpV.z > 1 ? 0 : 1);
@@ -1338,14 +1423,14 @@ function start(shapes) {
   // Every trick shows something true about the shape. They run only when asked, on a finished shape.
   const RPM = 2300; // about what a big-league four-seam fastball spins at
   const TRY = touchFirst
-    ? { 1: 'Swipe it sideways to turn · tap to excite an electron', 2: 'Swipe it sideways to turn · tap an atom to pluck it', 3: 'Tap or swipe around the ball to move the wind', 4: 'Tap to send a light round it · hold to pull it tight', 5: 'Swipe it sideways to turn · tap to send out a wave' }
-    : { 1: 'Drag to turn it · click to excite an electron', 2: 'Drag to turn it · click an atom to pluck it', 3: 'Click or drag around the ball to move the wind', 4: 'Click to send a light round it · hold to pull it tight', 5: 'Drag to turn it · click to send out a wave' };
+    ? { 1: 'Swipe it sideways to turn · tap to excite an electron', 2: 'Swipe it sideways to turn · tap an atom to light its bonds', 3: 'Tap or swipe around the ball to move the wind', 4: 'Tap to send a light round it · hold to pull it tight', 5: 'Swipe it sideways to turn · tap to send out a wave' }
+    : { 1: 'Drag to turn it · click to excite an electron', 2: 'Drag to turn it · click an atom to light its bonds', 3: 'Click or drag around the ball to move the wind', 4: 'Click to send a light round it · hold to pull it tight', 5: 'Drag to turn it · click to send out a wave' };
   const used = new Set();
   const play = {
     down: null, turn: new THREE.Quaternion(), vx: 0, vy: 0, last: -1e9, // the visitor's own turn, and its coasting speed
     k: 0, goal: 0, until: 0, spin: 1, spinGoal: 1, jump: -1, lap: -1, lapFrom: 0, burst: -1,
     side: 0, sideGoal: 0, yaw: 0, // the baseball's wind: which way it pushes the ball (radians from straight up, right positive)
-    pl: 0, plV: 0, plDir: new THREE.Vector3(), rip: -1, ptr: 0, note: '', noteUntil: 0,
+    pl: -1, rip: -1, ptr: 0, note: '', noteUntil: 0,
   };
   const phase = shapes.map(() => 0); // how far each shape has turned, so its speed can change without a jump
   const say = (text, ms = 3600) => { play.note = text; play.noteUntil = performance.now() + ms; };
@@ -1357,8 +1442,12 @@ function start(shapes) {
     const [x, y] = world(e.clientX, e.clientY);
     return Math.hypot(x - U.uShift.value.x, y - U.uShift.value.y) < (e.pointerType === 'mouse' ? 1.45 : 2.5) * U.uScale.value; // fingers need more room
   };
-  // A ring of light: outward from a point, or (from > 0) closing in on it.
-  const ring = (x, y, amp = 1, from = 0) => { U.uRip.value.set(x, y, from, amp); play.rip = 0; play.ripFrom = from; };
+  // A shockwave of light: a thin ring that runs outward from a point, slowing and fading.
+  const ring = (x, y, amp = 1) => { U.uRip.value.set(x, y, 0.02, amp); play.rip = 0; play.ripAmp = amp; };
+  const shockEl = document.createElement('div'); // the same ring drawn faintly between the dots
+  shockEl.className = 'shock';
+  shockEl.setAttribute('aria-hidden', 'true');
+  page.appendChild(shockEl);
   const F0 = flowShape ? new THREE.Vector3(...flowShape.flight).normalize() : new THREE.Vector3(1, 0, 0); // the way the air flows, at rest
   const FAZ = Math.atan2(-F0.z, F0.x), qw = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), RIGHT = new THREE.Vector3(1, 0, 0), q3 = new THREE.Quaternion();
   // Where the pointer is around the ball decides where the fast air is, and so which way the ball is pushed;
@@ -1377,18 +1466,31 @@ function start(shapes) {
     const acc = (0.5 * 1.2 * 0.00426 * cl * v * v) / 0.1453, t = 14.8 / v;
     return (0.5 * acc * t * t) / 0.0254;
   }
-  const breaksLike = (rpm, a) => {
-    const d = Math.abs(a) * 180 / Math.PI;
-    return rpm < 250 ? 'Almost no spin, so no steady push: a knuckleball' : d < 28 ? 'Backspin holds it up, like a four-seam fastball'
-      : d < 65 ? 'Holds up and runs sideways, like a two-seam fastball' : d < 118 ? 'Slides sideways, like a sweeper' : 'Topspin pulls it down, like a curveball';
-  };
+  // The big-league pitch whose average break is nearest to this one. 2026 averages from Baseball Savant's pitch
+  // movement leaderboard, weighted by pitches thrown: [name, horizontal, vertical] in inches for a right-hander, seen
+  // from behind the plate (right positive). A left-hander's are the mirror image. Movement only: speed isn't compared.
+  const PITCHES = [
+    ['four-seam fastball', -7.9, 15.6], ['sinker', -15.1, 7.6], ['cutter', 2.5, 8.0], ['slider', 4.0, 1.4],
+    ['sweeper', 13.6, 0.9], ['curveball', 8.9, -10.3], ['changeup', -14.1, 4.1], ['splitter', -11.1, 3.0],
+  ];
+  let like = null;
+  function closestPitch(hb, ivb) {
+    let best = null, bd = Infinity;
+    for (const hand of [1, -1]) for (const [name, h, v] of PITCHES) {
+      // right-handers are more common: a left-hander's pitch must be clearly closer. And the last answer sticks a little.
+      const d = Math.hypot(h * hand - hb, v - ivb) + (hand < 0 ? 1.5 : 0) - (like && like.name === name && like.hand === hand ? 0.6 : 0);
+      if (d < bd) { bd = d; best = { name, hand, h: h * hand, v }; }
+    }
+    return (like = best);
+  }
   const qd = new THREE.Quaternion(), qe = new THREE.Euler(), qm = new THREE.Matrix4(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion();
   const turnShape = (dx, dy) => { qe.set(dy, dx, 0); play.turn.premultiply(qd.setFromEuler(qe)); };
   function trick(x, y) {
     markUsed();
     const now = performance.now(), c = U.uShift.value;
-    // atom: light closes in on the nucleus and is absorbed; the electron jumps
-    if (activeScene === 1 && play.jump < 0) { play.jump = 0; ring(c.x, c.y, 1.1, 1.5 * U.uScale.value); say('The electron absorbs light and jumps to a higher orbit'); }
+    // everywhere: a small shockwave of light from the click. Atom: its electron absorbs it and jumps
+    { const [wx, wy] = world(x, y); ring(wx, wy, narrow ? 0.8 : 1); }
+    if (activeScene === 1 && play.jump < 0) { play.jump = 0; say('The electron absorbs light and jumps to a higher orbit'); }
     if (activeScene === 2) {
       // the nearest part of the molecule under the click, in the shape's own resting coordinates
       let best = null, bd = 60 ** 2;
@@ -1396,8 +1498,7 @@ function start(shapes) {
       eachSample((g, G, sx, sy, z, pts, i) => { const d = (sx - x) ** 2 + (sy - y) ** 2; if (d < bd) { bd = d; best = [G.pts[i], G.pts[i + 1], G.pts[i + 2]]; } });
       if (best) {
         U.uPlC.value.fromArray(best);
-        play.plDir.fromArray(best).setLength(1);
-        play.plV = 3.4; say('Chemical bonds act like springs: stretched, they pull back');
+        play.pl = 0; say(narrow ? 'Calories count the energy in these bonds' : 'Calories count the energy your body gets from bonds like these');
       }
     }
     if (activeScene === 3) windTo(x, y);
@@ -1461,7 +1562,7 @@ function start(shapes) {
     if (!whole && d) letGo();
     // turn: follows the hand, coasts, then eases back to its best angle
     if (!d) {
-      if (Math.abs(play.vx) + Math.abs(play.vy) > 0.002) { turnShape(play.vx * dt, play.vy * dt); const f = Math.exp(-dt * 2.4); play.vx *= f; play.vy *= f; }
+      if (Math.abs(play.vx) + Math.abs(play.vy) > 0.002) { turnShape(play.vx * dt, play.vy * dt); const f = Math.exp(-dt * 3.6); play.vx *= f; play.vy *= f; }
       const wait = whole ? 1400 : 0;
       if (now - play.last > wait) { play.turn.slerp(q1, ease(dt, whole ? 1.5 : 7)); if (!whole) play.vx = play.vy = 0; }
     }
@@ -1484,14 +1585,14 @@ function start(shapes) {
     if (play.jump >= 0) {
       play.jump += dt;
       if (play.jump < 1.7) k = 1;
-      else { if (play.jump - dt < 1.7) { const c = U.uShift.value; ring(c.x, c.y, 1.5); say('It drops back and gives the energy off as light'); } if (play.jump > 2.6) play.jump = -1; }
+      else { if (play.jump - dt < 1.7) { const c = U.uShift.value; ring(c.x, c.y, 1.2); say('It drops back and gives the energy off as light'); } if (play.jump > 2.6) play.jump = -1; }
     }
     // baseball: the spin decides how the air bends
     if (activeScene === 3) {
       play.spin += (play.spinGoal - play.spin) * ease(dt, 6);
     } else { play.spin += (1 - play.spin) * ease(dt, 6); play.spinGoal = 1; }
     if (!whole) { k = 0; play.jump = play.lap = play.burst = -1; play.goal = 0; play.noteUntil = Math.min(play.noteUntil, now); }
-    play.k = play.k + (k - play.k) * ease(dt, whole ? 7 : 12);
+    play.k = play.k + (k - play.k) * ease(dt, whole ? 4 : 12);
     U.uAltK.value = shapeNow === SCENES[3].shape ? 1 - play.spin : play.k;
     U.uNoSpin.value = shapeNow === SCENES[3].shape ? smooth(0.25, 0.9, 1 - play.spin) : 0;
     // the lap of light round the knot, and the burst of waves
@@ -1500,22 +1601,22 @@ function start(shapes) {
     if (play.burst >= 0) { play.burst += dt; if (play.burst > 2.8) play.burst = -1; }
     U.uBurst.value.set(Math.max(0, play.burst) * 0.62, play.burst >= 0 ? 2.6 * smooth(0, 0.25, play.burst) * (1 - smooth(2, 2.8, play.burst)) : 0);
     if (Math.abs(U.uAltK.value) > 0.05 || Math.abs(play.side) > 0.12) armsHideUntil = now + 500; // the labels wait until the shape is back
-    // a plucked bond: a damped spring
-    if (play.pl || play.plV) {
-      const h = dt / 4;
-      for (let i = 0; i < 4; i++) { play.plV += (-190 * play.pl - 5 * play.plV) * h; play.pl += play.plV * h; }
-      if (Math.abs(play.pl) < 0.0008 && Math.abs(play.plV) < 0.01) play.pl = play.plV = 0;
-      U.uPl.value.copy(play.plDir).multiplyScalar(whole ? play.pl : 0);
+    // glucose: energy spreads along the bonds from the atom that was clicked
+    if (play.pl >= 0) { play.pl += dt; if (play.pl > 2.4 || !whole) play.pl = -1; }
+    U.uPl.value.set(Math.max(0, play.pl) * 1.15, play.pl >= 0 ? 1.7 * smooth(0, 0.15, play.pl) * (1 - smooth(1.2, 2.4, play.pl)) : 0);
+    if (play.rip >= 0) { play.rip += dt; const R = U.uRip.value; R.z = 0.02 + 1.5 * (1 - Math.exp(-play.rip * 1.5)); R.w = play.ripAmp * Math.exp(-play.rip * 2.1); if (R.w < 0.02) { R.w = 0; play.rip = -1; }
+      const px1 = VH / (2 * halfH);
+      shockEl.style.transform = `translate(${((R.x / halfW + 1) / 2) * innerWidth}px, ${((1 - R.y / halfH) / 2) * VH}px) scale(${(R.z * px1) / 100})`;
+      shockEl.style.opacity = (R.w * 0.4).toFixed(3);
     }
-    if (play.rip >= 0) { play.rip += dt; const R = U.uRip.value; R.z = play.ripFrom ? Math.max(0, play.ripFrom - play.rip * 2.6) : play.rip * 1.9; R.w = play.ripFrom && !R.z ? 0 : R.w * Math.exp(-dt * (play.ripFrom ? 0.5 : 1.9)); if (R.w < 0.02) { R.w = 0; play.rip = -1; } }
     // the code rain dims where the text is
     if (trip.at.a === 6 || trip.at.b === 6) {
       const sec = gapEls.map((el) => el.getBoundingClientRect()).filter((q) => q.bottom > 0 && q.top < VH), G = U.uGap.value;
       if (sec.length) { const a = world(Math.min(...sec.map((q) => q.left)), Math.max(...sec.map((q) => q.bottom))), b = world(Math.max(...sec.map((q) => q.right)), Math.min(...sec.map((q) => q.top))); G.set(a[0], b[0], a[1], b[1]); }
       else G.set(-9, -9, -9, -9);
     }
-    // the pointer parts the dots
-    const [wx, wy] = world(px, py), on = whole && activeScene > 0 && mode === 'mouse' && !overUI && !d ? 1 : 0;
+    // the dots around the pointer glow
+    const [wx, wy] = world(px, py), on = whole && mode === 'mouse' && !overUI ? 1 : 0;
     play.ptr += (on - play.ptr) * ease(dt, 5);
     const f = ease(dt, 14), P = U.uPtr.value;
     P.x += (wx - P.x) * f; P.y += (wy - P.y) * f; P.z = play.ptr;
@@ -1551,21 +1652,25 @@ function start(shapes) {
   pitchEl.setAttribute('aria-hidden', 'true');
   pitchEl.innerHTML = '<div><b></b><span>rpm of spin</span></div><div><b></b><span>vertical break (IVB)</span></div><div><b></b><span>horizontal break (HB)</span></div>';
   page.appendChild(pitchEl);
-  const pitchB = [...pitchEl.querySelectorAll('b')];
+  const pitchB = [...pitchEl.querySelectorAll('b')], pitchS = [...pitchEl.querySelectorAll('span')];
   let ptText = '', ptTf = '', ptOp = '';
   // Spin and movement of the pitch drawn above, from the wind as it is this moment.
+  const hbText = (side) => Math.abs(side) < 0.5 ? '0 in' : (side < 0 ? '← ' : '') + Math.round(Math.abs(side)) + ' in' + (side > 0 ? ' →' : '');
   function pitchNow() {
     const rpm = play.spin * RPM, tot = breakInches(rpm), up = tot * Math.cos(play.side), side = tot * Math.sin(play.side);
     const inches = (v) => (Math.abs(v) < 0.5 ? '0' : (v < 0 ? '−' : '') + Math.round(Math.abs(v))) + ' in';
-    return { rpm, spin: (Math.round(rpm / 50) * 50).toLocaleString('en-US'), ivb: inches(up), hb: Math.abs(side) < 0.5 ? '0 in' : (side < 0 ? '← ' : '') + Math.round(Math.abs(side)) + ' in' + (side > 0 ? ' →' : '') };
+    const p = rpm < 250 ? null : closestPitch(side, up);
+    return { rpm, spin: (Math.round(rpm / 50) * 50).toLocaleString('en-US'), ivb: inches(up), hb: hbText(side),
+      like: p ? 'Closest to a ' + (p.hand < 0 ? 'left-hander’s ' : '') + p.name : 'Almost no spin: a knuckleball',
+      ivbAvg: play.wind && p ? `IVB · average ${inches(p.v)}` : 'vertical break (IVB)', hbAvg: play.wind && p ? `HB · average ${hbText(p.h)}` : 'horizontal break (HB)' };
   }
   function stepPitch() {
     const on = activeScene === 3 && trip.whole && !ex.active && !isPlain() && !narrow && innerHeight >= 560;
     const op = (on ? Math.min(1, figOn * 1.5) : 0).toFixed(2);
     if (op !== ptOp) { pitchEl.style.opacity = op; ptOp = op; }
     if (!on) return;
-    const q = pitchNow(), t = q.spin + q.ivb + q.hb;
-    if (t !== ptText) { ptText = t; pitchB[0].textContent = q.spin; pitchB[1].textContent = q.ivb; pitchB[2].textContent = q.hb; }
+    const q = pitchNow(), t = q.spin + q.ivb + q.hb + q.ivbAvg + q.hbAvg;
+    if (t !== ptText) { ptText = t; pitchB[0].textContent = q.spin; pitchB[1].textContent = q.ivb; pitchB[2].textContent = q.hb; pitchS[1].textContent = q.ivbAvg; pitchS[2].textContent = q.hbAvg; }
     const x = ((U.uShift.value.x / halfW + 1) / 2) * innerWidth, tf = `translate(-50%, 0) translate(${Math.round(x)}px, ${Math.round(capY + 22)}px)`;
     if (tf !== ptTf) { pitchEl.style.transform = tf; ptTf = tf; }
   }
@@ -1574,7 +1679,7 @@ function start(shapes) {
   function stepScale() {
     if (activeScene === 3 && play.wind) {
       const q = pitchNow();
-      say(narrow ? `${q.spin} rpm · IVB ${q.ivb} · HB ${q.hb}` : breaksLike(q.rpm, play.side), 600);
+      say(narrow ? `${q.like}\n${q.spin} rpm · IVB ${q.ivb} · HB ${q.hb}` : q.like, 600);
     }
     stepPitch();
     const { a, b, p } = trip.at, A = SIZES[a], B = SIZES[b];
@@ -1595,7 +1700,7 @@ function start(shapes) {
     if (o !== scOp) { scaleEl.style.opacity = o; scOp = o; }
     if (op) {
       const x = ((U.uShift.value.x / halfW + 1) / 2) * innerWidth;
-      const tf = `translate(-50%, 0) translate(${Math.round(x)}px, ${Math.round(capY || VH * 0.76)}px)`;
+      const tf = `translate(-50%, 0) translate(${Math.round(x)}px, ${Math.round((capY || VH * 0.76) + (narrow && note && activeScene === 1 ? 18 : 0))}px)`;
       if (tf !== scTf) { scaleEl.style.transform = tf; scTf = tf; }
     }
     // The side line fills as the page advances and names the section being travelled to.
@@ -1617,25 +1722,35 @@ function start(shapes) {
   let nextGlint = 4.6, glintStart = null, gMin = 0, gMax = 0;
 
   // Adaptive quality: if a device can't keep up (average frame over ~2 s slower than 36 fps),
-  // first drop to 1x pixel ratio, then draw 60% of the dots a little larger. The look holds.
-  let level = 0, winStart = 0, winFrames = 0, winTime = 0;
+  // first lower the pixel ratio, then draw 60% of the dots a little larger. The look holds. Phones step sooner and in
+  // smaller steps: they are where a stutter shows most.
+  let share = 1, tried = 0, level = 0, winStart = 0, winFrames = 0, winTime = 0;
   // On tall monitors the shapes are drawn larger, so their dots grow a little too and the shapes stay as solid.
   const bigK = () => Math.pow(Math.max(1, VH / 1100), 0.8);
-  const sizes = () => { U.uSize.value = 30 * pr * bigK() * (level >= 2 ? 1.22 : 1) * (land ? 0.72 : 1); LU.uSize.value = 240 * pr; DU.uSize.value = 22 * pr; galaxy.pixelRatio(pr); };
+  const sizes = () => { U.uSize.value = 30 * pr * bigK() * (share < 1 ? 1.22 : 1) * (land ? 0.72 : 1); LU.uSize.value = 240 * pr; DU.uSize.value = 22 * pr; galaxy.pixelRatio(pr); };
   let pr = dpr;
   sizes();
   addEventListener('resize', sizes);
+  const STEPS = [...(dpr > 1.5 && touchFirst ? [[1.5, 1]] : []), ...(dpr > 1 ? [[touchFirst ? 1.25 : 1, 1]] : []), [touchFirst ? Math.min(dpr, 1.25) : 1, 0.6]]; // [pixel ratio, share of dots]
+  function setLevel(n) {
+    level = n;
+    const [ratio, part] = n ? STEPS[n - 1] : [dpr, 1];
+    share = part;
+    if (pr !== ratio) { pr = ratio; renderer.setPixelRatio(pr); renderer.setSize(innerWidth, VH); }
+    sizes();
+  }
   function adapt(raw, now) {
-    if (level >= 2 || raw > 0.25 || U.uAssemble.value < 1) { winStart = now; winFrames = 0; winTime = 0; return; }
+    if (level >= STEPS.length || raw > 0.25 || U.uAssemble.value < 1) { winStart = now; winFrames = 0; winTime = 0; return; }
     winFrames++; winTime += raw;
-    if (now - winStart < 2000) return;
+    if (now - winStart < (touchFirst ? 1200 : 2000)) return;
     const avg = winTime / winFrames;
     winStart = now; winFrames = 0; winTime = 0;
-    if (avg < 1 / 36) return;
-    level++;
-    if (level === 1 && pr > 1) { pr = 1; renderer.setPixelRatio(1); renderer.setSize(innerWidth, VH); }
-    else { level = 2; geo.setDrawRange(0, Math.round(N * 0.6)); }
-    sizes();
+    // If the last step didn't help, the screen itself is capped (a phone saving battery runs at 30): put it back and stop.
+    if (tried && avg > tried * 0.93) { setLevel(level - 1); level = STEPS.length; return; }
+    tried = 0;
+    if (avg < 1 / (touchFirst ? 48 : 36)) return;
+    tried = avg;
+    setLevel(level + 1);
   }
 
   let running = true;
@@ -1683,11 +1798,15 @@ function start(shapes) {
       trip.read(sceneBoxes, VH, narrow, scrollY);
       const was = trip.whole ? trip.scene : -1;
       if (reduce) { const i = trip.want.p >= 0.5 ? trip.want.b : trip.want.a; trip.at.a = trip.at.b = i; trip.at.p = 1; }
-      else trip.step(ease(dt, narrow ? 24 : 12), dt);
+      else trip.step(ease(dt, narrow ? 24 : 12), dt, narrow ? 2.4 : 4);
       const { a, b, p } = trip.at;
       showPair(a, b, trip.scene);
       setScene(trip.scene);
       U.uMorph.value = p;
+      // Phones draw fewer dots while they travel (nobody can count them in flight), and all of them once a shape is whole.
+      const keep = narrow && !trip.whole ? 1 - 0.45 * smooth(0.02, 0.22, p) * (1 - smooth(0.78, 0.98, p)) : 1;
+      U.uKeep.value = keep;
+      geo.setDrawRange(0, Math.round(N * Math.min(keep, share)));
       if (trip.whole && was !== trip.scene && !reduce) shineStart = t;
     }
 
@@ -1746,8 +1865,8 @@ function start(shapes) {
     if (hasPointer) {
       ray.set(ndc.x, ndc.y, 0.5).unproject(camera).sub(camera.position).normalize();
       lightTarget.copy(camera.position).addScaledVector(ray, (2.6 - camera.position.z) / ray.z);
-      const calm = activeScene === 0 ? 0.3 : 1; // the intro's black hole turns gently, together with its galaxy
-      hx = 0.5 * ndc.x * calm; hy = 0.18 * ndc.y * calm; hr = 4.5;
+      // (the intro's black hole turns less, together with its galaxy)
+      hx = 0.3 * ndc.x * (activeScene === 0 ? 0.5 : 1); hy = 0.11 * ndc.y * (activeScene === 0 ? 0.5 : 1); hr = 2.6;
       // The light stays right under the pointer (time constant ~45 ms); the head follows more slowly.
       const lk = reduce || lightSnap ? 1 : ease(dt, 22); // the first time, it appears right at the pointer
       lightSnap = false;
@@ -1773,7 +1892,10 @@ function start(shapes) {
     let hit = probing ? pick() : 0, sight = null;
     if (probing && !hit && activeScene === 0 && galaxy.on > 0.5) sight = galaxy.pick(px, py, narrow ? 22 : 14);
     showProbe(hit, sight);
-    if (!hit && lit && trip.whole) U.uHi.value = lit;
+    if (!hit && lit && trip.whole) hiWant = lit;
+    // the lit part fades out before the next one fades in
+    if (hiWant !== U.uHi.value) { U.uHiK.value *= 1 - ease(dt, 16); if (U.uHiK.value < 0.06 || !U.uHi.value) { U.uHi.value = hiWant; U.uHiK.value = 0; } }
+    else U.uHiK.value += ((hiWant ? 1 : 0) - U.uHiK.value) * ease(dt, 7);
     // "You are here" follows the Sun round the galaxy.
     const sunXY = ready && galaxy.disk > 0.3 ? galaxy.sunAt() : null;
     let hereOn = !!sunXY;
@@ -1793,12 +1915,14 @@ function start(shapes) {
     if (hop !== hereOp) { here.style.opacity = hop; hereOp = hop; }
 
 
-    // Place the Sun near the middle whenever the screen's shape changes, from where the intro's text really is.
-    const sunKey = ready && !ex.active && introP < 0.005 ? `${innerWidth}x${VH}` : sunFor;
+    // Place the Sun near the middle, from where the intro's text really is: before the galaxy first shows, so it opens
+    // in place, and again whenever the screen's shape changes.
+    const sunKey = !ex.active ? `${innerWidth}x${VH}` : sunFor;
     if (sunKey !== sunFor) {
       sunFor = sunKey;
       const l0 = layoutFor(0);
-      galaxy.placeSun(narrow, camera.aspect, l0.x / halfW, l0.y / halfH, ((1.12 * l0.s) / halfH) * VH * 0.5, boxRects, galaxy.homeDist(narrow));
+      galaxy.placeSun(narrow, camera.aspect, l0.x / halfW, l0.y / halfH, ((1.12 * l0.s) / halfH) * VH * 0.5,
+        boxRects.map((q, i) => (introEl && introEl.contains(textBoxes[i]) ? new DOMRect(q.x, q.y + introP * introH, q.width, q.height) : q)), galaxy.homeDist(narrow));
     }
     // The galaxy's centre is the black hole mark.
     stepExplore(dt);
@@ -1821,19 +1945,6 @@ function start(shapes) {
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
-}
-
-// ---------- magnetic buttons: they lean a few pixels toward the pointer ----------
-if (!reduce && matchMedia('(hover: hover) and (pointer: fine)').matches) {
-  for (const b of document.querySelectorAll('.btn:not(.is-soon)')) {
-    b.addEventListener('pointermove', (e) => {
-      const r = b.getBoundingClientRect();
-      const dx = (e.clientX - (r.left + r.width / 2)) / (r.width / 2);
-      const dy = (e.clientY - (r.top + r.height / 2)) / (r.height / 2);
-      b.style.translate = `${(dx * 4).toFixed(1)}px ${(dy * 3).toFixed(1)}px`;
-    });
-    b.addEventListener('pointerleave', () => { b.style.translate = ''; });
-  }
 }
 
 // Grow the scorecard bars when they scroll into view (and right away without IntersectionObserver).

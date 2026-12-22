@@ -623,6 +623,7 @@ export function buildTrefoil(seed = 139) {
   }
   c.transform(M);
   const res = c.finish(rand);
+  res.knotM = M; // for the thread that is pulled into this knot (main.js)
   res.spin = { axis: applyM(M, [0, 0, 1]), center: [0, 0, 0], omega: 0.16 };
   return res;
 }

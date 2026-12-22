@@ -8,10 +8,18 @@ internship, a glucose molecule for the Campus Nutrition Planner, airflow around 
 (the Magnus effect) for Baseball Trends, a trefoil knot for the Lean proofs, and two orbiting neutron stars sending gravitational waves across a sheet of spacetime for contact.
 The cursor is a small light that the shapes turn toward.
 
-Shapes can be played with. Drag to turn them, and click for something true about each one: the atom absorbs light and
-its electron jumps; a glucose bond stretches and springs back; the wind moves round the baseball, with its spin and
-break worked out live; a light runs one lap of the knot; the neutron stars send out a stronger wave. Each project has a
-slight tint of its own.
+Shapes can be played with. The dots under the pointer glow, and a click sends a small shockwave of light across them;
+nothing bounces. Drag to turn a shape, and click for something true about each one: the atom's electron absorbs light and
+jumps; energy spreads along the bonds of the glucose; the wind moves round the baseball, with its spin and break worked
+out live and named after the closest big-league pitch; a light runs one lap of the knot; the neutron stars send out a
+stronger wave. Each project has a slight tint of its own.
+
+Each section is reached in its own way (`travel` in the dots' vertex shader): everything spirals into the black hole and
+comes out as an atom; loose atoms join into glucose; a gust carries the dots off and the ball flies in; the dots are wound
+into one thread that ties itself into the knot; two spiral arms spread into gravitational waves; the sheet falls as code.
+
+The pitch names use 2026 average movement for eight pitch types from Baseball Savant's pitch movement leaderboard, weighted
+by pitches thrown (`PITCHES` in `main.js`), and compare movement only, not speed.
 
 The baseball's numbers: lift coefficient 0.336 · (1 − e^(−6.041 S)), where S is the spin factor r·ω/v ([Alan Nathan's fit
 to Hawk-Eye data](https://baseball.physics.illinois.edu/HawkeyeSpinAnalysis-Part%20I-rev1.pdf)), for a 94 mph pitch over
