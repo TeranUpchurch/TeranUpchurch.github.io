@@ -1266,6 +1266,10 @@ html.exploring, html.exploring body { overflow: hidden; overscroll-behavior: non
 }
 @media (max-width: 900px) {
   .js .page:not([data-mode="plain"]) .scene:not(.intro) { margin-top: 0; } /* phones already leave this room above each section */
+  .page[data-off] :is(.pill, .explore-btn) { opacity: 0; visibility: hidden; } /* the bottom buttons leave with the intro */
+}
+@media (max-width: 900px) and (min-height: 521px) and (prefers-reduced-motion: no-preference) {
+  .js .page:not([data-mode="plain"]) .scene:not(.intro) { margin-top: 14svh; } /* a little more, so a shape can change in the clear */
 }
 @media print { .js .page .scene:not(.intro) { margin-top: 0 !important; } }
 

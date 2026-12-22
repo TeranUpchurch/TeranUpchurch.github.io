@@ -1,5 +1,5 @@
 import { makeGalaxy, galaxyShaders } from './galaxy.js?v=74b46e25';
-import { makeJourney, phonePath, REST } from './journey.js?v=9c8194b0';
+import { makeJourney, phoneView, REST } from './journey.js?v=b7c102b6';
 import { N, MARK_PA, buildMark, buildGlucose, buildMagnus, buildTrefoil, buildAtom, buildRain, buildSpace } from './shapes.js?v=6ecced79';
 
 // three.js is loaded only when the dots are shown, so Plain view never downloads it.
@@ -790,6 +790,7 @@ function start(shapes, renderer) {
   // Layout reads happen at the start of a frame, before any style is written, and only when something could
   // have moved (a scroll, a resize, or every 0.3 s for transitions); the rest of the frame uses these copies.
   const panelOf = SCENES.map((_, i) => document.querySelector(`section.scene[data-scene="${i}"] .panel`));
+  const textOf = sections.map((el) => el.querySelector('.panel, .glance')); // phones: the shape fades where this text is
   let sunFor = '';
   let boxRects = [], panelRects = [], rectsFor = -1, rectsAt = -1e9, rectsDirty = true, sizesDirty = 0, sceneBoxes = [], introP = 0, introH = 1, galSeen = false; // introP: how far the intro has scrolled away, 0 to 1
   const introEl = sections.find((sc) => +sc.dataset.scene === 0);
@@ -799,7 +800,10 @@ function start(shapes, renderer) {
     if (!rectsDirty && rectsFor === activeScene && now - rectsAt < 300) return;
     rectsDirty = false; rectsFor = activeScene; rectsAt = now;
     boxRects = textBoxes.map((el) => el.getBoundingClientRect());
-    sceneBoxes = sections.map((el) => { const r = el.getBoundingClientRect(); return { top: r.top, height: r.height }; });
+    sceneBoxes = sections.map((el, i) => {
+      const r = el.getBoundingClientRect(), q = narrow && textOf[i] ? textOf[i].getBoundingClientRect() : r;
+      return { top: r.top, height: r.height, text: q.top, end: q.bottom };
+    });
     if (introEl) { const r = introEl.getBoundingClientRect(); introH = r.height; introP = Math.min(1, Math.max(0, -r.top / introH)); }
     const pn = panelOf[activeScene];
     panelRects = pn ? [...pn.children].map((el) => el.getBoundingClientRect()) : [];
@@ -1466,7 +1470,7 @@ function start(shapes, renderer) {
     capH = 0;
   }
   function stepFigs(dt) {
-    const want = ready && !ex.active && !isPlain() && trip.whole && figScene === activeScene && CALLOUTS[activeScene] && !figBlocked;
+    const want = ready && !ex.active && !isPlain() && trip.whole && figScene === activeScene && CALLOUTS[activeScene] && !figBlocked && !(narrow && U.uDim.value < 0.6);
     figOn += ((want ? 1 : 0) - figOn) * (reduce ? 1 : ease(dt, want ? 2.2 : 6));
     if (activeScene !== figScene && figOn < 0.02) buildFigs(activeScene);
     const op = figOn.toFixed(3);
@@ -1758,7 +1762,7 @@ function start(shapes, renderer) {
     play.down = null;
     document.documentElement.classList.remove('grabbing');
     if (performance.now() - play.last > 90) play.vx = play.vy = 0;
-    if (e && e.type === 'pointerup' && !d.moved && performance.now() - d.t < 400) trick(e.clientX, e.clientY);
+    if (e && e.type === 'pointerup' && !d.moved && performance.now() - d.t < 400 && !(narrow && activeScene < 6 && U.uDim.value < 0.35)) trick(e.clientX, e.clientY);
   };
   addEventListener('click', (e) => {
     if (activeScene !== 6 || !trip.whole || reduce || isPlain() || ex.active || e.target.closest('a, button, summary, .topbar')) return;
@@ -2036,7 +2040,7 @@ function start(shapes, renderer) {
       trip.read(sceneBoxes, VH, narrow, scrollY);
       const was = trip.whole ? trip.scene : -1;
       if (reduce) { const i = trip.want.p >= 0.5 ? trip.want.b : trip.want.a; trip.at.a = trip.at.b = i; trip.at.p = 1; }
-      else trip.step(ease(dt, narrow ? 24 : 12), dt, narrow ? 2.4 : 4);
+      else trip.step(ease(dt, narrow ? 24 : 12), dt, narrow ? 2.4 : 4, narrow ? 0.85 : 0);
       const { a, b, p } = trip.at;
       showPair(a, b, trip.scene);
       setScene(trip.scene);
@@ -2048,8 +2052,8 @@ function start(shapes, renderer) {
       if (trip.whole && was !== trip.scene && !reduce) shineStart = t;
     }
 
-    // Phones: the shape's height follows the scroll (phonePath in journey.js), and the black hole shrinks and dims
-    // while the work list passes over it. Everywhere else a shape eases to its section's place.
+    // Phones: the shape's height, and how much of it shows, follow the scroll (phoneView in journey.js), and the black
+    // hole shrinks while the work list passes over it. Everywhere else a shape eases to its section's place.
     const scrub = narrow && !ex.active && !trip.jumping && introP > 0 && introP < 1 && activeScene <= 1 && trip.at.b <= 1;
     const mixP = smooth(0.15, 0.85, trip.at.p); // between two sections, the place and size change with the scroll too
     let L = layoutFor(activeScene);
@@ -2058,12 +2062,15 @@ function start(shapes, renderer) {
       L = { x: a.x + (b.x - a.x) * mixP, y: a.y + (b.y - a.y) * mixP, s: a.s + (b.s - a.s) * mixP };
     }
     if (scrub) {
-      const a = layoutFor(0), b = layoutFor(1), q = smooth(0, 0.9, introP);
+      const a = layoutFor(0), b = layoutFor(1), q = smooth(0.05, 0.55, introP);
       L = { x: a.x + (b.x - a.x) * q, y: a.y + (b.y - a.y) * q, s: a.s + (b.s - a.s) * q };
     }
     const onPath = narrow && !land && !ex.active && !reduce && sceneBoxes.length === SCENES.length;
-    if (onPath && !trip.jumping) {
-      pathY = L.y = (1 - 2 * phonePath(sceneBoxes, VH, (1 - layoutFor(0).y / halfH) / 2, SCENES.length)) * halfH;
+    let shown = 1;
+    if (onPath) {
+      const v = phoneView(sceneBoxes, VH, (1 - layoutFor(0).y / halfH) / 2, SCENES.length), j = trip.jumpP;
+      shown = trip.jumping ? Math.min(v.show, 1 - smooth(0, 0.15, j) + smooth(0.7, 0.97, j)) : v.show; // a link passes over the sections between
+      pathY = trip.jumping ? null : (L.y = (1 - 2 * v.y) * halfH);
     } else pathY = null;
     if (trip.jumping || play.wind) gentleUntil = now + 500; // a link, or the push arrow, moves the shape: ease there
     if (activeScene === 3 && trip.whole && play.wind) L = windLay(); // room for the arrow on every side
@@ -2072,7 +2079,7 @@ function start(shapes, renderer) {
     U.uShift.value.y += (L.y - U.uShift.value.y) * k;
     U.uScale.value += (L.s - U.uScale.value) * k;
     const dimOf = (i) => (narrow ? SCENES[i].mob.dim : SCENES[i].desk.dim) ?? (i ? 1 : land ? 0.5 : Math.min(1, Math.pow(VH / 700, 1.4)));
-    const dim = scrub ? 1 - 0.75 * smooth(0.22, 0.42, introP) * (1 - smooth(0.72, 0.95, introP)) : dimOf(trip.at.a) + (dimOf(trip.at.b) - dimOf(trip.at.a)) * mixP;
+    const dim = shown * (dimOf(trip.at.a) + (dimOf(trip.at.b) - dimOf(trip.at.a)) * mixP);
     U.uDim.value += (dim - U.uDim.value) * k;
 
     { const A = tints[trip.at.a], B = tints[trip.at.b], q = ex.active ? 0 : mixP; U.uInk.value.lerpVectors(A[0], B[0], q); U.uBlue.value.lerpVectors(A[1], B[1], q); }
@@ -2124,7 +2131,7 @@ function start(shapes, renderer) {
     stepPlay(dt, now);
 
     // Hover label: a mouse over the shape, or a recent tap; only once the shape has fully formed.
-    const probing = ready && !play.down && !play.wind && now > play.noteUntil && // (not over an effect that is running)
+    const probing = ready && !(narrow && !ex.active && activeScene < 6 && U.uDim.value < 0.35) && !play.down && !play.wind && now > play.noteUntil && // (not over an effect that is running)
       Math.abs(U.uAltK.value) < 0.05 && trip.whole && !overUI && SCENES[activeScene].shape !== 5 && (mode === 'mouse' || (mode === 'touch' && now - touchAt < 2600));
     let hit = probing ? pick() : 0, sight = null;
     if (probing && !hit && activeScene === 0 && galaxy.on > 0.5) sight = galaxy.pick(px, py, narrow ? 22 : 14);
@@ -2147,8 +2154,8 @@ function start(shapes, renderer) {
     }
     // Phones: the hint leaves as soon as the page starts to move.
     const ho = narrow && introP > 0 ? (1 - smooth(0.02, 0.18, introP)).toFixed(2) : '';
-    if (ho !== hintOp) { hintEl.style.opacity = ho; hintOp = ho; }
-    const hop = hereOn ? (Math.min(1, galaxy.disk) * 0.85).toFixed(3) : '0';
+    if (ho !== hintOp) { hintEl.style.opacity = ho; hintOp = ho; page.toggleAttribute('data-off', narrow && introP > 0.1); }
+    const hop = hereOn ? (Math.min(1, galaxy.disk) * smooth(0.55, 0.95, ex.active ? 1 : galaxy.on) * 0.85).toFixed(3) : '0';
     if (hop !== hereOp) { here.style.opacity = hop; hereOp = hop; }
 
 
@@ -2167,7 +2174,7 @@ function start(shapes, renderer) {
     stepScale();
     // How much of the galaxy shows: on phones it fades with the scroll position itself; on wide screens it
     // comes back once a good part of the intro is on screen, quicker than it leaves.
-    const galWant = ex.active ? 1 : narrow ? 1 - smooth(0.06, 0.6, introP) : 1 - smooth(0.12, 0.62, introP);
+    const galWant = ex.active ? 1 : narrow ? 1 - smooth(0.05, 0.4, introP) : 1 - smooth(0.12, 0.62, introP);
     if (galaxy.on > 0.97) galSeen = true; // the first time, it fades in slowly
     const galK = reduce ? 1 : ease(dt, galSeen && !ex.active ? 12 : galWant && galaxy.on < 0.98 ? 3.2 : 1.4);
     galaxy.update(galK, reduce ? 1 : ease(dt, 4), ndc, hasPointer && !ex.active, camera.aspect,

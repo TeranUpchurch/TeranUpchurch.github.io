@@ -5,6 +5,7 @@ const plain = () => page.dataset.mode === 'plain';
 
 // ---------- numbers count up, once ----------
 // The real value is always in the HTML; only the digits are replaced while it runs, and it ends on the original text.
+// countUp puts the starting value in place and returns the function that runs it.
 function countUp(el) {
   const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
   let node = null;
@@ -15,26 +16,36 @@ function countUp(el) {
   if (end < 2) return;
   const start = m[1].includes('#') ? end * 4 : 0; // a rank climbs down to its place
   const fmt = (v) => { const s = v.toFixed(dec); return m[2].includes(',') ? Number(s).toLocaleString('en-US') : s; };
-  const t0 = performance.now(), ms = 900;
-  let done = false;
-  const finish = () => { done = true; node.data = full; removeEventListener('beforeprint', finish); };
+  let t0 = 0, done = false;
+  const finish = () => { done = true; node.data = full; removeEventListener('beforeprint', finish); off.disconnect(); };
+  const off = new MutationObserver(() => { if (plain()) finish(); });
+  off.observe(page, { attributes: true, attributeFilter: ['data-mode'] });
   addEventListener('beforeprint', finish);
   const step = (now) => {
     if (done) return;
-    const t = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - t, 3);
-    if (t >= 1 || plain()) return finish();
+    const t = Math.min(1, Math.max(0, now - t0) / 900), e = 1 - Math.pow(1 - t, 3);
+    if (t >= 1) return finish();
     node.data = m[1] + fmt(start + (end - start) * e) + m[3];
     requestAnimationFrame(step);
   };
-  step(t0);
+  node.data = m[1] + fmt(start) + m[3]; // set while still below the screen, so the final number never shows first
+  return () => { t0 = performance.now(); step(t0); };
 }
 if (!reduce && 'IntersectionObserver' in window) {
-  const io = new IntersectionObserver((es) => es.forEach((e) => {
+  const armed = new Map(), nums = document.querySelectorAll('.stats b');
+  const near = new IntersectionObserver((es) => es.forEach((e) => {
     if (!e.isIntersecting) return;
-    io.unobserve(e.target);
-    if (!plain()) countUp(e.target);
-  }), { rootMargin: '0px 0px -12% 0px', threshold: 1 });
-  document.querySelectorAll('.stats b').forEach((d) => io.observe(d));
+    near.unobserve(e.target);
+    if (plain() || e.boundingClientRect.top < innerHeight) return; // already on screen, or reached from below: leave it
+    const go = countUp(e.target);
+    if (go) { armed.set(e.target, go); seen.observe(e.target); }
+  }), { rootMargin: '0px 0px 60% 0px' });
+  const seen = new IntersectionObserver((es) => es.forEach((e) => {
+    if (!e.isIntersecting) return;
+    seen.unobserve(e.target);
+    armed.get(e.target)();
+  }), { rootMargin: '0px 0px -8% 0px', threshold: 0.5 });
+  nums.forEach((d) => near.observe(d));
 }
 
 // ---------- titles arrive large, then settle ----------

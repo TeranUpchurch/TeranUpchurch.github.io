@@ -50,7 +50,7 @@ Then commit and push.
   automatically when a browser has no WebGL.
 - Browsers: tested in Chrome, Firefox and WebKit (Safari's engine). The import map must stay above every `modulepreload`, or Firefox can't load three.js.
 - Loading: `prepare()` in `main.js` asks the graphics card for the shaders before the shapes are built, so the two overlap. Firefox prepares shaders one at a time and would otherwise freeze on the first frame, so keep `dotsVertex` cheap to compile.
-- Phones: `phonePath()` in `journey.js` is the shape's height on screen, from the scroll position alone.
+- Phones: `phoneView()` in `journey.js` gives the shape's height and how much of it shows, from the scroll position alone. It drifts down while hidden behind text, makes one slow rise between sections, and fades as a whole when text reaches it. The change from one shape to the next starts at a line and plays to its end by itself (0.85 s).
 - Keyboard: a skip link, focus outlines, and native buttons and `<details>`. Space, Page Up/Down, Home, End and the arrow keys glide like the wheel does and never stop between two sections; Tab flows to each link.
 - `og.jpg` is the link preview card for LinkedIn, Slack and iMessage.
 - Real screenshots of both live apps sit beside their write-ups.
