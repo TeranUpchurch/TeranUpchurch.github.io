@@ -21,6 +21,7 @@
   --color-night: #0f110d;
   --color-paper: #f0e5c8;
   --color-dots: #c9d4b8;
+  --color-award: #e2c27c; /* the star and outline of an award */
   --color-tech: #7fa8a3;
   --color-muted: #7f8a6a;
   --color-surface: #fff;
@@ -601,18 +602,18 @@ html:not(.js) .plain-toggle { display: none; }
 .award {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   margin: 10px 0 0;
-  padding: 5px 10px 5px 8px;
+  padding: 6px 13px 6px 10px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--color-tech) 16%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-tech) 40%, transparent);
+  background: color-mix(in srgb, var(--color-award) 13%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-award) 55%, transparent);
   color: var(--color-paper);
-  font: 10.5px var(--font-mono);
+  font: 500 12px var(--font-mono);
   text-transform: uppercase;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.08em;
 }
-.award span { color: var(--color-tech); font-size: 12px; }
+.award span { color: var(--color-award); font-size: 14px; line-height: 1; }
 .award + h2 { margin-top: 14px; }
 .role-line { margin: 8px 0 0; font: 11px var(--font-mono); text-transform: uppercase; letter-spacing: 0.12em; color: var(--color-muted); }
 
@@ -1078,7 +1079,12 @@ html.exploring, html.exploring body { overflow: hidden; overscroll-behavior: non
 
 /* The SLAC role reads as a job at a glance: title in the sans, dates and place beside it. */
 .role-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-top: 10px; }
-.role-line b { font: 500 17px/1.2 var(--font-sans); text-transform: none; letter-spacing: 0; color: var(--color-paper); }
+.role-line b { font: 600 20px/1.2 var(--font-sans); text-transform: none; letter-spacing: -0.005em; color: var(--color-paper); }
+.org { margin: 5px 0 0; font: 400 21px/1.15 var(--font-serif); color: var(--color-dots); }
+.org span { margin-left: 8px; font: 11px var(--font-mono); text-transform: uppercase; letter-spacing: 0.12em; color: var(--color-muted); white-space: nowrap; }
+.org + .role-line { margin-top: 6px; }
+.intro em { font-style: normal; color: var(--color-paper); }
+@media print { .org { color: #333 !important; } }
 
 /* The loader ring, count and label sit where the intro mark will land (markBox in index.html). */
 .loader-ring, .loader-count, .loader-label { top: var(--my, 50%); left: var(--mx, 50%); }
