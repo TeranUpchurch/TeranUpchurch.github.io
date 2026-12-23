@@ -17,7 +17,7 @@ const omega = (r) => 0.003 + 0.045 / Math.pow(1 + 3 * r, 1.3); // rad per unit o
 // Kinds: 0 disk, 1 bulge, 2 far sky, 3 landmark (galaxy scale), 4 near the Sun (drawn at a fixed size on screen),
 // 5 neighbouring galaxies (they turn with the Sun, so they keep their true directions from it)
 const vertex = /* glsl */ `
-  uniform float uAnim, uOn, uPx, uAspect, uInc, uPA, uPtrOn, uDist, uPhase, uMarkR, uGain, uSys, uZoom, uSky, uSkip;
+  uniform float uAnim, uOn, uPx, uAspect, uInc, uPA, uPtrOn, uPtrLit, uDist, uPhase, uMarkR, uGain, uSys, uZoom, uSky, uSkip;
   uniform vec2 uHole, uPtr, uRes, uHead, uFade;
   uniform vec3 uSun; uniform float uWSun;
   uniform mat3 uView;      // explore mode: how far the visitor has turned the galaxy, any way round
@@ -71,7 +71,7 @@ const vertex = /* glsl */ `
     vec2 h = (gl_Position.xy / gl_Position.w - uFade) * vec2(uAspect, 1.0);
     if (kind < 1.5) b *= mix(0.35, 1.0, smoothstep(0.25 * uMarkR, 1.1 * uMarkR, length(h)));
     vec2 d = (gl_Position.xy / gl_Position.w - uPtr) * vec2(uAspect, 1.0);
-    b *= 1.0 + 1.8 * uPtrOn * exp(-dot(d, d) / 0.03);   // the pointer is a light: stars near it brighten
+    b *= 1.0 + 1.8 * uPtrLit * exp(-dot(d, d) / 0.03);   // the pointer is a light: stars near it brighten
     if (kind > 1.5 && kind < 2.5) b *= 0.8 + 0.2 * sin(uAnim * (0.7 + aS.z * 2.0) + aS.z * 91.0);
     if (kind > 3.5 && kind < 4.5 && aS.y < 0.5) b *= mix(0.5, 1.0, clamp((uSys - 1.0) / 1.5, 0.0, 1.0)); // orbits and belts: faint until you fly in
     float persp = clamp(uDist / max(-mv.z, 0.15), 0.6, 1.6 + 0.35 * log2(uZoom));
@@ -183,7 +183,7 @@ export function makeGalaxy(THREE, dpr, U) {
   const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
   const GU = {
     uAnim: U.uAnim, uHead: U.uHead, uOn: { value: 0 }, uSkip: { value: 0 }, uPx: { value: dpr }, uAspect: { value: 1 }, uDist: { value: 9 },
-    uInc: { value: BASE_INC }, uPA: { value: BASE_PA }, uPtrOn: { value: 0 }, uPhase: { value: 0 }, uMarkR: { value: 0.3 }, uGain: { value: 1 }, uSys: { value: 1 }, uZoom: { value: 1 }, uSky: { value: 0 }, uFade: { value: new THREE.Vector2() },
+    uInc: { value: BASE_INC }, uPA: { value: BASE_PA }, uPtrOn: { value: 0 }, uPtrLit: { value: 0 }, uPhase: { value: 0 }, uMarkR: { value: 0.3 }, uGain: { value: 1 }, uSys: { value: 1 }, uZoom: { value: 1 }, uSky: { value: 0 }, uFade: { value: new THREE.Vector2() },
     uHole: { value: new THREE.Vector2() }, uPtr: { value: new THREE.Vector2() }, uRes: { value: new THREE.Vector2(1, 1) },
     uView: U.uView, uSun: { value: new THREE.Vector3(SUN_R, SUN_TH, 0) }, uWSun: { value: omega(SUN_R) },
   };
@@ -420,7 +420,7 @@ export function makeGalaxy(THREE, dpr, U) {
     viewHeight(h) { viewH = h; },
     // k, kp: easing factors this frame (fade, pointer). visible: 0 to 1. hole: the mark's centre in screen coordinates.
     // view: null for the intro (camera fixed, centred on the mark), or explore mode's camera { tx, ty, tz, dist, tilt, spin }.
-    update(k, kp, ndc, hasPointer, aspect, visible, holeX, holeY, narrow, markR, view, fadeX, fadeY) {
+    update(k, kp, ndc, hasPointer, lit, aspect, visible, holeX, holeY, narrow, markR, view, fadeX, fadeY) {
       GU.uMarkR.value = markR; GU.uGain.value = this.land ? 0.26 : (narrow ? 0.62 : 1) * Math.min(1, Math.pow(viewH / 720, 1.6)); // short screens squeeze the same stars closer together
       const dist = view ? view.dist : this.homeDist(narrow);
       if (sunWant !== null) {
@@ -448,6 +448,7 @@ export function makeGalaxy(THREE, dpr, U) {
       }
       GU.uHole.value.set(holeX, holeY);
       GU.uPtrOn.value += ((hasPointer ? 1 : 0) - GU.uPtrOn.value) * kp;
+      GU.uPtrLit.value += ((hasPointer && lit ? 1 : 0) - GU.uPtrLit.value) * kp;
       if (hasPointer) ptr.copy(ndc);
       GU.uPtr.value.lerp(ptr, kp);
       // The galaxy turns toward the pointer with the black hole (uHead, shared with main.js).

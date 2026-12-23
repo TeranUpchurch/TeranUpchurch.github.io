@@ -1,6 +1,6 @@
-import { makeGalaxy, galaxyShaders } from './galaxy.js?v=74b46e25';
-import { makeJourney, phoneView, REST } from './journey.js?v=b7c102b6';
-import { N, MARK_PA, buildMark, buildGlucose, buildMagnus, buildTrefoil, buildAtom, buildRain, buildSpace } from './shapes.js?v=6ecced79';
+import { makeGalaxy, galaxyShaders } from './galaxy.js?v=49a25959';
+import { makeJourney, phoneView, REST } from './journey.js?v=1750ec3d';
+import { N, MARK_PA, buildMark, buildGlucose, buildMagnus, buildTrefoil, buildAtom, buildRain, buildSpace } from './shapes.js?v=13780157';
 
 // three.js is loaded only when the dots are shown, so Plain view never downloads it.
 let THREE;
@@ -140,7 +140,7 @@ const EASE = /* glsl */ `
   float easeIO(float t) { return t < 0.5 ? 4.0 * t * t * t : 1.0 - pow(-2.0 * t + 2.0, 3.0) / 2.0; }
 `;
 
-const BODIES = 13; // in the Voyager scene (buildSpace in shapes.js)
+const BODIES = 11; // in the Voyager scene (buildSpace in shapes.js)
 const dotsVertex = /* glsl */ `
   #define DOTS ${N}.0
   #define BODIES ${BODIES}
@@ -201,9 +201,10 @@ const dotsVertex = /* glsl */ `
   // Saturn's rings (kind 9): every particle is on its own orbit, faster nearer the planet (Kepler's third law).
   float ringRate(vec3 q) { return 0.8 * pow(max(length(q) / uPla.w, 0.5) / 1.5, -1.5); }
   // Stars (kind 10) drift past as the spacecraft flies on, nearer ones faster.
-  float starAt(vec3 p, float seed) { return fract(seed + uAnim * 0.006 * (2.6 + p.z)); }
+  float starAt(vec3 p, float seed) { return fract(seed + uAnim * 0.006 * (2.9 + p.z)); }
   vec3 moveP(vec3 p, vec3 m, mat3 spun, vec3 sc) {
     if (m.x > 6.5) {
+      if (m.x > 11.5) return uPla.xyz + rotA(p - uPla.xyz, uPlaA, uAnim * m.y); // Saturn's moons, each at its real pace
       if (m.x < 7.5 || m.x > 10.5) { int k = m.x > 10.5 ? 0 : int(m.y + 0.5); return uBP[k].xyz + uBR[k] * (p - uBC[k]); }
       if (m.x > 9.5) return p + uHome * vec3(1.0, 1.0, 0.0) * (starAt(p, m.y) - 0.5) * 1.1;
       if (m.x > 8.5) { vec3 q = p - uPla.xyz; return uPla.xyz + rotA(q, uPlaA, uAnim * ringRate(q)); }
@@ -214,6 +215,7 @@ const dotsVertex = /* glsl */ `
   }
   vec3 moveN(vec3 n, vec3 m, mat3 spun) {
     if (m.x > 6.5 && m.x < 7.5) return uBR[int(m.y + 0.5)] * n;
+    if (m.x > 11.5) return rotA(n, uPlaA, uAnim * m.y); // they keep one side toward the planet
     if (m.x > 1.5 && m.x < 2.5) n = onOrbit(n, m.y);
     return (m.x > 0.5 && m.x < 2.5) || (m.x > 3.5 && m.x < 4.5) ? spun * n : n;
   }
@@ -441,18 +443,22 @@ const dotsVertex = /* glsl */ `
       }
       b *= 1.0 + knotW * uLap.y * (3.2 * exp(-q * 16.0) + 2.0 * exp(-(1.0 - q) * 90.0));
     }
-    // The Voyager scene (kinds 7, 9, 10, 11), lit by the Sun from the direction of Earth.
-    float fine = 1.0;                                          // dot size: smaller dots draw finer detail
-    if (mot.x > 6.5 && mot.x < 11.5 && (mot.x < 7.5 || mot.x > 8.5)) {
+    // The Voyager scene (kinds 7, 9 to 12), lit by the Sun from the direction of Earth.
+    float fine = 1.0, even = 0.0; // dot size (smaller dots draw finer detail), and dots of one even size and brightness, for smooth surfaces
+    if (mot.x > 6.5 && mot.x < 12.5 && (mot.x < 7.5 || mot.x > 8.5)) {
       vec3 q = local - uPla.xyz;                               // from Saturn's centre, in the shape's own space
       vec3 v = lp - R * (uPla.xyz * uScale);                   // and as seen from here
       float k = mot.x < 7.5 ? floor(mot.y + 0.5) : -1.0, sun = dot(n, R * uHome), s = 1.0;
       if (k == 1.0) {                                          // Saturn: a day side, and the rings' shadow across it
         float h = -dot(q, uPlaA) / dot(uHome, uPlaA), rr = length(q + uHome * h) / uPla.w;
-        s = smoothstep(-0.02, 0.12, facing) * (0.1 + 2.0 * smoothstep(-0.15, 0.8, sun)) * (h > 0.0 && rr > 1.5 && rr < 2.27 ? 0.4 : 1.0) * (1.0 + 0.9 * pow(1.0 - clamp(facing, 0.0, 1.0), 3.0));
-        vTint = vec4(0.98, 0.8, 0.52, 0.55);
+        s = smoothstep(-0.02, 0.12, facing) * (0.1 + 2.0 * smoothstep(-0.15, 0.8, sun)) * (h > 0.0 && rr > 1.527 && rr < 2.27 && abs(rr - 1.989) > 0.038 ? 0.34 : 1.0) * (0.7 + 0.55 * sqrt(clamp(facing, 0.0, 1.0))) * (1.0 + 0.45 * ridge);
+        vTint = vec4(mix(vec3(0.86, 0.66, 0.42), vec3(1.0, 0.86, 0.6), 0.5 + 0.5 * ridge), 0.6);
       } else if (v.z < 0.0 && length(v.xy) < uPla.w * uScale) s = 0.0; // hidden behind the planet
-      if (k != 0.0 && mot.x < 10.5) {                          // the dish is solid: it covers what is behind it
+      if (k > 1.5 || mot.x > 9.5 && (mot.x < 10.5 || mot.x > 11.5)) { // and the rings dim what is behind them
+        vec3 w = vec3(0.0, 0.0, 1.0) * R; float t = -dot(q, uPlaA) / dot(w, uPlaA), rr = length(q + w * t) / uPla.w;
+        if (t > 0.01 && rr > 1.5 && rr < 2.27) s *= 0.15;
+      }
+      if (k != 0.0 && (mot.x < 10.5 || mot.x > 11.5)) {                          // the dish is solid: it covers what is behind it
         vec3 w = vec3(0.0, 0.0, 1.0) * R, o = uBP[0].xyz + uHome * uDish.x - local;
         float t = dot(o, uHome) / dot(w, uHome);
         if (t > 0.0) s *= 0.06 + 0.94 * smoothstep(0.94, 1.02, length(w * t - o) / uDish.y);
@@ -469,22 +475,26 @@ const dotsVertex = /* glsl */ `
           float hit = uSpoke.z * exp(-da * da * 90.0);
           s *= 1.0 + 3.6 * hit; b += 0.12 * hit;
         }
+      } else if (mot.x > 11.5) {                               // a moon, or the line of its orbit
+        float d = dot(q, uHome);
+        if (thin > 0.9) s *= 0.5 + 2.6 * smoothstep(-0.3, 0.5, sun); else s *= thin * 1.9;
+        if (d < 0.0 && length(q - uHome * d) < uPla.w) s *= 0.12;      // eclipsed by the planet
+        vTint = part > 4.5 ? vec4(0.99, 0.68, 0.34, 0.75) : vec4(0.9, 0.93, 0.96, 0.4);
       } else if (mot.x > 10.5) {                               // the signal: pulses on their way home, and a message sent by a click
         float g = fract(mot.y * 3.2 - uAnim * 0.42), z = (mot.y - uBurst.x) / 0.05;
         s *= 0.06 + 2.4 * pow(g, 10.0) * (1.0 - 0.45 * mot.y) + uBurst.y * exp(-z * z);
       } else if (mot.x > 9.5) {
         float f = starAt(em < 0.5 ? position : aTo, mot.y);
-        s *= smoothstep(0.0, 0.15, f) * smoothstep(1.0, 0.85, f) * (0.75 + 0.55 * sin(uTime * (0.6 + r2 * 1.6) + mot.y * 40.0)) * 2.6;
+        s *= smoothstep(0.0, 0.15, f) * smoothstep(1.0, 0.85, f) * (0.85 + 0.25 * sin(uTime * (0.6 + r2 * 1.6) + mot.y * 40.0)) * (0.18 + 0.8 * thin + 0.5 * ridge);
       } else if (k >= 0.0) {
         s *= uBP[int(k)].w;
         if (k == 0.0) { s *= 1.35; if (part > 4.5) vTint = vec4(1.0, 0.76, 0.32, 0.85); }
-        else if (k == 2.0) { s *= 0.25 + 1.1 * smoothstep(-0.1, 0.7, sun); vTint = vec4(0.98, 0.72, 0.4, 0.6); }
-        else if (k == 3.0) vTint = vec4(0.62, 0.84, 0.95, 0.6);
-        else if (k > 3.5 && k < 11.5) s *= 0.3 + 1.15 * smoothstep(-0.1, 0.7, sun);
-        else if (k > 11.5) { s *= 1.5 + 0.35 * sin(uTime * 1.7) + 2.5 * uBurst.y * smoothstep(0.9, 1.0, uBurst.x); vTint = vec4(0.5, 0.76, 1.0, 0.9); }
+        else if (k > 1.5 && k < 9.5) s *= 0.3 + 1.15 * smoothstep(-0.1, 0.7, sun);
+        else if (k > 9.5) { s *= 1.5 + 0.35 * sin(uTime * 1.7) + 2.5 * uBurst.y * smoothstep(0.9, 1.0, uBurst.x); vTint = vec4(0.5, 0.76, 1.0, 0.9); }
       }
-      fine = k == 0.0 ? 0.76 : (k == 1.0 || (mot.x > 8.5 && mot.x < 9.5) ? 0.7 : (mot.x > 9.5 && mot.x < 10.5 && ridge > 0.5 ? 1.25 : 0.85));
-      b *= s * (k == 1.0 || mot.x > 8.5 ? 1.45 : 1.25);
+      even = k == 1.0 || (mot.x > 8.5 && mot.x < 9.5) ? 0.85 : 0.0;
+      fine = k == 0.0 ? 0.76 : (even > 0.0 ? 0.74 : mot.x > 11.5 ? (thin > 0.9 ? 0.8 : 0.62) : (mot.x > 9.5 && mot.x < 10.5 ? 0.6 + 0.35 * ridge : 0.85));
+      b *= s * (k == 1.0 || mot.x > 8.5 ? 1.45 : 1.25) * mix(1.0, 0.95 / (0.7 + r2 * 0.5), even);
     }
     // Lensed light (kinds 5 and 6, the black hole). Each point of the arcs over and under the hole is an image of
     // the far side of the disk, at the same position along the disk's long axis; the clumps of hot gas there orbit
@@ -564,7 +574,7 @@ const dotsVertex = /* glsl */ `
     vShine = max(max(shine * 0.45, rainHead * rF), max(hi * 0.55, min(ripple, 1.0) * 0.8));
     vGlint = glint;
     vLens = max(max(isLens, rainTrail * rF * 0.8), arrowW * 0.8); // the spin arrow takes the blue tint too
-    gl_PointSize = uSize * fine * (0.45 + r2 * r2 * 1.3) * (1.0 + shine * 0.08) / -mv.z;
+    gl_PointSize = uSize * fine * mix(0.45 + r2 * r2 * 1.3, 0.88, even) * (1.0 + shine * 0.08) / -mv.z;
   }
 `;
 
@@ -719,7 +729,7 @@ function start(shapes, renderer) {
     for (const [to, from] of TURNS) { const v = U[from].value; U[to].value.setFromMatrix4(turnM.makeRotationAxis(turnA.set(v.x, v.y, v.z), U.uAnim.value * v.w)); }
   }
   // Where every body of the Voyager scene is at time t. The spacecraft rolls slowly about its dish, which keeps
-  // pointing at Earth; Saturn turns; Titan orbits; the rocks tumble and drift by, fading in and out at their ends.
+  // pointing at Earth; Saturn turns; the small bodies tumble and drift by, fading in and out at their ends.
   const spaceV = new THREE.Vector3(), spaceA = new THREE.Vector3(), spaceM = new THREE.Matrix4();
   function stepSpace(t, dt) {
     space.bodies.forEach((B, k) => {
@@ -728,7 +738,6 @@ function start(shapes, renderer) {
       spaceV.fromArray(B.c);
       if (B.type === 'craft') { a = t * 0.13; spaceV.y += 0.022 * Math.sin(t * 0.7); spaceV.x += 0.014 * Math.sin(t * 0.43); }
       else if (B.type === 'planet') a = t * 0.24;
-      else if (B.type === 'moon') { const o = B.about; spaceV.set(B.c[0] - o[0], B.c[1] - o[1], B.c[2] - o[2]).applyAxisAngle(spaceA.fromArray(B.axis), 2.5 + t * 0.11); spaceV.x += o[0]; spaceV.y += o[1]; spaceV.z += o[2]; }
       else if (B.type === 'drift') {
         const u = (B.start + t * B.speed) % 1, d = (u - 0.5) * B.len;
         spaceV.x += B.dir[0] * d; spaceV.y += B.dir[1] * d; spaceV.z += B.dir[2] * d;
@@ -898,14 +907,15 @@ function start(shapes, renderer) {
 
   // ---------- pointer ----------
   const ndc = new THREE.Vector2();
-  let mode = 'none', touchAt = 0, px = 0, py = 0, overUI = false, lightSnap = false, lightHome = !touchFirst; // lightHome: a mouse that hasn't moved yet
+  let mode = 'none', touchAt = 0, px = 0, py = 0, overUI = false, lightSnap = false, lightHome = !touchFirst, // lightHome: a mouse that hasn't moved yet
+    away = false, grip = 1; // away: the mouse has left the page; grip: how firmly the scene follows it (it takes hold again gently when it comes back)
   const onPointer = (e) => {
     ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / VH) * 2 + 1);
     px = e.clientX; py = e.clientY;
     overUI = !!(e.target && e.target.closest && e.target.closest('a, button, summary, input, .topbar, .probe'));
-    if (e.pointerType === 'mouse') { if (mode !== 'mouse') { lightSnap = true; lightHome = false; page.classList.add('has-mouse'); } mode = 'mouse'; }
+    if (e.pointerType === 'mouse') { if (mode !== 'mouse') { if (away) grip = 0; else lightSnap = true; away = lightHome = false; page.classList.add('has-mouse'); } mode = 'mouse'; }
     else {
-      lightHome = false; mode = 'touch'; touchAt = performance.now(); }
+      lightHome = away = false; mode = 'touch'; touchAt = performance.now(); }
   };
   // Where the mouse already was, if the browser has said so: it only reports the cursor once it moves, or once
   // something appears under it. Until then the ordinary cursor stays and no light is drawn.
@@ -931,7 +941,7 @@ function start(shapes, renderer) {
     tap = null;
   }, { passive: true });
   addEventListener('pointercancel', () => { tap = null; }, { passive: true });
-  document.documentElement.addEventListener('pointerleave', () => { if (mode === 'mouse') mode = 'none'; });
+  document.documentElement.addEventListener('pointerleave', () => { if (mode === 'mouse') { mode = 'none'; away = true; } });
 
   // ---------- hover labels: name the part of the shape under the pointer ----------
   const probe = document.createElement('div');
@@ -978,6 +988,7 @@ function start(shapes, renderer) {
       if (part >= 0 && play.orbK[part] > 0.001) { const f = 1 + (part > 2 ? 1 : 0.2) * play.orbK[part]; x *= f; y *= f; z *= f; }
       if (kind === 2) { const M = RO[Math.round(G.param)], a = x, b = y, c = z; x = M[0] * a + M[1] * b + M[2] * c; y = M[3] * a + M[4] * b + M[5] * c; z = M[6] * a + M[7] * b + M[8] * c; }
       if (kind === 7 || kind === 11) { const b = kind === 7 ? G.param : 0, M = U.uBR.value[b].elements, C = U.uBC.value[b], Q = U.uBP.value[b], a = x - C.x, d = y - C.y, c = z - C.z; x = Q.x + M[0] * a + M[3] * d + M[6] * c; y = Q.y + M[1] * a + M[4] * d + M[7] * c; z = Q.z + M[2] * a + M[5] * d + M[8] * c; }
+      if (kind === 12) { const L = U.uPla.value, A = U.uPlaA.value, w = tm * G.param, q0 = Math.cos(w), q1 = Math.sin(w), a = x - L.x, b = y - L.y, c = z - L.z, h = (A.x * a + A.y * b + A.z * c) * (1 - q0); x = L.x + a * q0 + (A.y * c - A.z * b) * q1 + A.x * h; y = L.y + b * q0 + (A.z * a - A.x * c) * q1 + A.y * h; z = L.z + c * q0 + (A.x * b - A.y * a) * q1 + A.z * h; }
       if (kind === 1 || kind === 2 || kind === 4) { const a = x - scx, b = y - scy, c = z - scz; x = RS[0] * a + RS[1] * b + RS[2] * c + scx; y = RS[3] * a + RS[4] * b + RS[5] * c + scy; z = RS[6] * a + RS[7] * b + RS[8] * c + scz; }
       // scale, turn toward the light (rotX, then rotY), shift, project
       x *= S; y *= S; z *= S;
@@ -1403,7 +1414,7 @@ function start(shapes, renderer) {
     2: [['ring oxygen', 'ring oxygen', 150], ['anomeric', 'C1  anomeric carbon', 330], ['hydroxyl oxygen', 'OH  hydroxyl', 35]],
     3: [['^Spin', 'spin  ω', 140], ['Magnus force', 'Magnus lift', 90], ['Airflow over', 'faster air · lower pressure', 28], ['Airflow under', 'slower air · higher pressure', 330]],
     4: [['^Crossing', 'crossing', 30], ['Trefoil knot', 'trefoil  3₁', 210]],
-    5: [['^Earth', 'Earth  now 1 light-day', 118, 0.92], ['^Voyager 1', 'Voyager 1', 82, 0.72], ['^Saturn$', 'Saturn', 330]],
+    5: [['^Earth', 'Earth  now 1 light-day', 118, 0.92], ['^Voyager 1', 'Voyager 1', 82, 0.72], ['^Saturn$', 'Saturn', 12], ['^Titan$', 'Titan', 316, 0.95]],
   };
   const figEl = document.createElement('div');
   figEl.className = 'figs';
@@ -1469,6 +1480,30 @@ function start(shapes, renderer) {
     buildCap(i);
     capH = 0;
   }
+  // Airflow dots fade toward the ends (same oval as the shader): ignore the faint ones when placing tags.
+  const FM = flowShape && flowShape.flowM;
+  const seen = (G, P, i) => {
+    if (G.kind !== 3 || !FM) return true;
+    const q0 = P[i], q1 = P[i + 1], q2 = P[i + 2];
+    const x = FM[0] * q0 + FM[3] * q1 + FM[6] * q2, y = FM[1] * q0 + FM[4] * q1 + FM[7] * q2;
+    return Math.hypot(x, y * 1.25) < 1.15;
+  };
+  // The points used this frame (index into the samples), kept between frames so nothing is allocated.
+  let figK = new Uint16Array(0), figN = 0, figOf = null, figSeen = null;
+  function figPoints() {
+    sampleAll();
+    const gs = target.groups;
+    if (figOf !== target) { // which points can be seen at all, and which belong to each tag: once per shape
+      figOf = target;
+      if (figK.length < sampN) figK = new Uint16Array(sampN);
+      figSeen = new Uint8Array(sampN);
+      for (let k = 0; k < sampN; k++) figSeen[k] = seen(gs[sampG[k]], gs[sampG[k]].pts, sampI[k]) ? 1 : 0;
+      for (const it of figItems) it.groups = null;
+    }
+    figN = 0;
+    for (let k = 0; k < sampN; k++) { if (!figSeen[k]) continue; const G = gs[sampG[k]]; if (G.kind === 7 && U.uBP.value[G.param].w < 0.3) continue; figK[figN++] = k; }
+  }
+  const put = (el, name, v) => { const c = el.__v || (el.__v = {}); if (c[name] !== v) { c[name] = v; if (name[0] === '-') el.style[name.slice(1)] = v; else el.setAttribute(name, v); } }; // write only what changed
   function stepFigs(dt) {
     const want = ready && !ex.active && !isPlain() && trip.whole && figScene === activeScene && CALLOUTS[activeScene] && !figBlocked && !(narrow && U.uDim.value < 0.6);
     figOn += ((want ? 1 : 0) - figOn) * (reduce ? 1 : ease(dt, want ? 2.2 : 6));
@@ -1482,23 +1517,14 @@ function start(shapes, renderer) {
     const aop = armsOn.toFixed(3);
     if (aop !== armsOp) { figSvg.style.opacity = aop; figTags.style.opacity = aop; armsOp = aop; }
     if (figSizes !== sizesDirty) { figSizes = sizesDirty; capH = 0; for (const it of figItems) it.w = 0; }
-    if ((figOn < 0.01 && !(figBlocked && figScene === activeScene && trip.whole)) || !figItems.length) return; // while blocked, keep measuring so the tags come back
+    if ((figOn < 0.01 && !(figBlocked && figScene === activeScene && trip.whole)) || !figItems.length || !target.groups || (narrow && U.uDim.value < 0.3 && figOn < 0.01)) return; // while blocked, keep measuring so the tags come back
     // the shape's centre and extent on screen
-    let cx = 0, cy = 0, n = 0;
-    const pts = [];
-    // Airflow dots fade toward the ends (same oval as the shader): ignore the faint ones when placing tags.
-    const FM = flowShape && flowShape.flowM;
-    const seen = (G, P, i) => {
-      if (G.kind !== 3 || !FM) return true;
-      const q0 = P[i], q1 = P[i + 1], q2 = P[i + 2];
-      const x = FM[0] * q0 + FM[3] * q1 + FM[6] * q2, y = FM[1] * q0 + FM[4] * q1 + FM[7] * q2;
-      return Math.hypot(x, y * 1.25) < 1.15;
-    };
-    eachSample((g, G, x, y, z, P, i) => { if (!seen(G, P, i)) return; cx += x; cy += y; n++; pts.push([g, G, x, y]); });
-    if (!n) return;
-    cx /= n; cy /= n;
-    let R = 0;
-    for (const p of pts) R = Math.max(R, Math.hypot(p[2] - cx, p[3] - cy));
+    let cx = 0, cy = 0, R = 0;
+    figPoints();
+    if (!figN) return;
+    for (let j = 0; j < figN; j++) { const k = figK[j] * 3; cx += sampXYZ[k]; cy += sampXYZ[k + 1]; }
+    cx /= figN; cy /= figN;
+    for (let j = 0; j < figN; j++) { const k = figK[j] * 3; R = Math.max(R, Math.hypot(sampXYZ[k] - cx, sampXYZ[k + 1] - cy)); }
     // keep tags in the gap between the text columns
     const panel = panelOf[activeScene];
     let L = 10, Rt = innerWidth - 10;
@@ -1516,19 +1542,20 @@ function start(shapes, renderer) {
       tx = right ? Math.min(tx, Rt - w) : Math.max(tx, L + w);
       ty = Math.max(70, Math.min(innerHeight - 40, ty));
       // nearest point of the named part to the tag
-      let best = null, bd = 1e12;
-      for (const p of pts) if (it.re.test(p[1].label)) { const d = (p[2] - tx) ** 2 + (p[3] - ty) ** 2; if (d < bd) { bd = d; best = p; } }
-      const show = !!best;
-      it.tag.style.display = it.line.style.display = it.dot.style.display = show ? '' : 'none';
+      if (!it.groups) it.groups = target.groups.map((G) => !!G && it.re.test(G.label));
+      let best = -1, bd = 1e12;
+      for (let j = 0; j < figN; j++) { const k = figK[j]; if (!it.groups[sampG[k]]) continue; const d = (sampXYZ[k * 3] - tx) ** 2 + (sampXYZ[k * 3 + 1] - ty) ** 2; if (d < bd) { bd = d; best = k * 3; } }
+      const show = best >= 0;
+      for (const el of [it.tag, it.line, it.dot]) put(el, '-display', show ? '' : 'none');
       if (!show) continue;
       const ex2 = tx + (right ? -4 : 4);
       // the line's end glides (rather than jumps) when a different point of the part becomes the nearest
-      if (it.ex === null || figOn < 0.05 || armsOn < 0.05 || reduce) { it.ex = best[2]; it.ey = best[3]; }
-      else { const f = ease(dt, 9); it.ex += (best[2] - it.ex) * f; it.ey += (best[3] - it.ey) * f; }
-      it.line.setAttribute('x1', ex2.toFixed(1)); it.line.setAttribute('y1', ty.toFixed(1));
-      it.line.setAttribute('x2', it.ex.toFixed(1)); it.line.setAttribute('y2', it.ey.toFixed(1));
-      it.dot.setAttribute('cx', it.ex.toFixed(1)); it.dot.setAttribute('cy', it.ey.toFixed(1));
-      it.tag.style.transform = `translate(${Math.round(right ? tx : tx - w)}px, ${Math.round(ty - 8)}px)`;
+      if (it.ex === null || figOn < 0.05 || armsOn < 0.05 || reduce) { it.ex = sampXYZ[best]; it.ey = sampXYZ[best + 1]; }
+      else { const f = ease(dt, 9); it.ex += (sampXYZ[best] - it.ex) * f; it.ey += (sampXYZ[best + 1] - it.ey) * f; }
+      put(it.line, 'x1', ex2.toFixed(1)); put(it.line, 'y1', ty.toFixed(1));
+      put(it.line, 'x2', it.ex.toFixed(1)); put(it.line, 'y2', it.ey.toFixed(1));
+      put(it.dot, 'cx', it.ex.toFixed(1)); put(it.dot, 'cy', it.ey.toFixed(1));
+      put(it.tag, '-transform', `translate(${Math.round(right ? tx : tx - w)}px, ${Math.round(ty - 8)}px)`);
     }
     // caption under the shape, fixed in place: from the layout (not this frame's outline) and the columns' sides
     const low = lowestReach(seen);
@@ -1574,7 +1601,7 @@ function start(shapes, renderer) {
   const onShape = (e) => {
     if (!playable() || !e.target.matches || !e.target.matches('.panel, .scene, .page, .stage, canvas, body, html')) return false;
     const [x, y] = world(e.clientX, e.clientY);
-    return Math.hypot(x - U.uShift.value.x, y - U.uShift.value.y) < (e.pointerType === 'mouse' ? 1.45 : 2.5) * U.uScale.value; // fingers need more room
+    return Math.hypot(x - U.uShift.value.x, y - U.uShift.value.y) < (e.pointerType !== 'mouse' ? 2.5 : activeScene === 5 ? 2.05 : 1.45) * U.uScale.value; // fingers need more room, and so do the small bodies round Saturn
   };
   // A shockwave of light: a thin ring that runs outward from a point, slowing and fading.
   const ring = (x, y, amp = 1, far = 1.05) => { U.uRip.value.set(x, y, 0.02, amp); play.rip = 0; play.ripAmp = amp; play.ripFar = far; };
@@ -1780,7 +1807,7 @@ function start(shapes, renderer) {
     const ids = target.groups.map((g, i) => (g && new RegExp(re).test(g.label) ? i : 0)).filter(Boolean);
     lit = ids[n % ids.length] || 0;
   });
-  const gapEls = [...document.querySelectorAll('#colophon .panel > *')];
+  const gapEls = [...document.querySelectorAll('#colophon .panel > *')]; let gapAt = -1, gapRects = [];
   function stepPlay(dt, now) {
     const d = play.down, whole = trip.whole && !ex.active;
     if (!whole && d) letGo();
@@ -1852,14 +1879,15 @@ function start(shapes, renderer) {
     }
     // the code rain dims where the text is
     if (trip.at.a === 6 || trip.at.b === 6) {
-      const sec = gapEls.map((el) => el.getBoundingClientRect()).filter((q) => q.bottom > 0 && q.top < VH), G = U.uGap.value;
+      if (gapAt !== rectsAt) { gapAt = rectsAt; gapRects = gapEls.map((el) => el.getBoundingClientRect()).filter((q) => q.bottom > 0 && q.top < VH); } // measured when the page moves
+      const sec = gapRects, G = U.uGap.value;
       if (sec.length) { const a = world(Math.min(...sec.map((q) => q.left)), Math.max(...sec.map((q) => q.bottom))), b = world(Math.max(...sec.map((q) => q.right)), Math.min(...sec.map((q) => q.top))); G.set(a[0], b[0], a[1], b[1]); }
       else G.set(-9, -9, -9, -9);
     }
     // the dots around the pointer glow
-    const [wx, wy] = world(px, py), on = whole && mode === 'mouse' && !overUI ? 1 : 0;
+    const P0 = U.uPtr.value, [wx, wy] = world(px, py), on = whole && mode === 'mouse' && !overUI ? 1 : 0;
     play.ptr += (on - play.ptr) * ease(dt, 5);
-    const f = ease(dt, 14), P = U.uPtr.value;
+    const f = P0.z < 0.02 ? 1 : ease(dt, 14), P = P0; // out of sight it moves at once
     P.x += (wx - P.x) * f; P.y += (wy - P.y) * f; P.z = play.ptr;
     // each shape turns at its own (possibly changing) speed
     if (!reduce) {
@@ -2031,7 +2059,7 @@ function start(shapes, renderer) {
     }
     if (reduce) LU.uOn.value = lightHome || ex.active ? 0 : 1;
     else {
-      LU.uOn.value += ((ex.active || lightHome ? 0 : Math.min(1, 1.6 * assemble)) - LU.uOn.value) * ease(dt, 4); // no light in explore mode: the cursor is back
+      LU.uOn.value += ((ex.active || lightHome || away ? 0 : Math.min(1, 1.6 * assemble)) - LU.uOn.value) * ease(dt, 4); // no light in explore mode: the cursor is back
       DU.uOn.value += (1 - DU.uOn.value) * ease(dt, 0.8);
     }
 
@@ -2103,15 +2131,18 @@ function start(shapes, renderer) {
       else { U.uGlint.value = -9; glintStart = null; }
     }
 
-    const hasPointer = mode === 'mouse' || (mode === 'touch' && now - touchAt < 1500);
+    const lit = mode === 'mouse' || (mode === 'touch' && now - touchAt < 1500);
+    const hasPointer = lit || away; // a mouse that has left the page: everything stays turned to where it went out
+    grip = Math.min(1, grip + dt / 0.8);
+    const hold = 0.12 + 0.88 * grip * grip;
     let hx, hy, hr;
     if (hasPointer) {
       ray.set(ndc.x, ndc.y, 0.5).unproject(camera).sub(camera.position).normalize();
       lightTarget.copy(camera.position).addScaledVector(ray, (2.6 - camera.position.z) / ray.z);
       // (the intro's black hole turns less, together with its galaxy)
-      hx = 0.3 * ndc.x * (activeScene === 0 ? 0.5 : 1); hy = 0.11 * ndc.y * (activeScene === 0 ? 0.5 : 1); hr = 2.6;
+      hx = 0.3 * ndc.x * (activeScene === 0 ? 0.5 : 1); hy = 0.11 * ndc.y * (activeScene === 0 ? 0.5 : 1); hr = 2.6 * hold;
       // The light stays right under the pointer (time constant ~45 ms); the head follows more slowly.
-      const lk = reduce || lightSnap ? 1 : ease(dt, 22); // the first time, it appears right at the pointer
+      const lk = reduce || lightSnap ? 1 : ease(dt, 22 * hold); // the first time, it appears right at the pointer
       lightSnap = false;
       U.uLight.value.lerp(lightTarget, lk);
     } else {
@@ -2177,11 +2208,12 @@ function start(shapes, renderer) {
     const galWant = ex.active ? 1 : narrow ? 1 - smooth(0.05, 0.4, introP) : 1 - smooth(0.12, 0.62, introP);
     if (galaxy.on > 0.97) galSeen = true; // the first time, it fades in slowly
     const galK = reduce ? 1 : ease(dt, galSeen && !ex.active ? 12 : galWant && galaxy.on < 0.98 ? 3.2 : 1.4);
-    galaxy.update(galK, reduce ? 1 : ease(dt, 4), ndc, hasPointer && !ex.active, camera.aspect,
+    galaxy.update(galK, reduce ? 1 : ease(dt, 4 * hold), ndc, hasPointer && !ex.active, lit, camera.aspect,
       galWant, U.uShift.value.x / halfW, U.uShift.value.y / halfH, narrow, (1.12 * U.uScale.value) / halfH,
       ex.active ? ex.cur : null, ex.active ? U.uShift.value.x / halfW : undefined, ex.active ? U.uShift.value.y / halfH : undefined);
     placeMarkInGalaxy();
     setTurns();
+    dots.visible = U.uDim.value > 0.004; // phones: nothing to draw while the text covers the shape
     renderer.clear();
     if (warm.length && frameNo % 5 === 0) { scene.add(warm[0]); warmed = warm.shift(); }
     if (galaxy.on > 0.003) renderer.render(galaxy.scene, galaxy.camera);

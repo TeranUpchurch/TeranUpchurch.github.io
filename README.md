@@ -5,7 +5,7 @@ with an accretion disk that turns by Kepler's law and Doppler beaming on the sid
 the viewer, at the centre of a turning Milky Way of about 150,000 more dots (galaxy.js), with the
 Sun, its inner planets, nearby stars and nebulae marked and labeled. As visitors scroll, the dots re-form into an atom for the SLAC
 internship, a glucose molecule for the Campus Nutrition Planner, airflow around a spinning ball
-(the Magnus effect) for Baseball Trends, a trefoil knot for the Lean proofs, and Voyager 1 flying past Saturn, with Titan, a comet, asteroids and a distant Earth, for contact. Saturn is drawn as big as it looked from the ship at its closest, 126,000 km above the clouds.
+(the Magnus effect) for Baseball Trends, a trefoil knot for the Lean proofs, and Voyager 1 flying past Saturn, for contact, with seven of its moons, some small bodies from that part of the solar system and a distant Earth. Saturn is drawn as big as it looked from the ship at its closest, 124,000 km above the clouds. The rings and the planet's flattening are to scale. The moons keep their real order, relative sizes and speeds, but their orbits are drawn closer in (Titan's would be far off the screen) and the moons twice as big next to the planet.
 The cursor is a small light that the shapes turn toward.
 
 Shapes can be played with. The dots under the pointer glow, and a click sends a small shockwave through them (a
@@ -13,7 +13,7 @@ bright front and a very slight shake). Drag to turn a shape, and click for somet
 electron absorbs light and jumps, and the nucleus comes apart and is pulled back together; energy spreads along the bonds of the glucose; the push on the baseball is dragged by the tip of its arrow, seen from behind the plate, with its spin and break worked
 out live and named after the closest big-league pitch; a light runs one lap of the knot and
 paints it in three colors that all meet at every crossing, the classic proof that it cannot be untied (a second click takes them off); in the Voyager scene, a click sends a
-radio message to Earth, spins an asteroid, or lays a line of light across the rings that winds up as the inner ones get ahead. Each project has a slight tint of its own.
+radio message to Earth, spins one of the small bodies, or lays a line of light across the rings that winds up as the inner ones get ahead. Each project has a slight tint of its own.
 
 Each section is reached in its own way (`travel` in the dots' vertex shader): everything spirals into the black hole and
 comes out as an atom; loose atoms join into glucose; a gust carries the dots off and the ball flies in; the dots are wound
