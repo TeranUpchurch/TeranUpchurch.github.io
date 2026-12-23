@@ -34,7 +34,7 @@
     }
   }
   </script>
-  <link rel="modulepreload" href="main.js?v=fb19da67">
+  <link rel="modulepreload" href="main.js?v=bde3caf7">
   <link rel="modulepreload" href="shapes.js?v=6ecced79">
   <link rel="modulepreload" href="galaxy.js?v=74b46e25">
   <link rel="modulepreload" href="journey.js?v=b7c102b6">
@@ -50,7 +50,28 @@
       document.head.appendChild(l);
     })();
   </script>
-  <link rel="stylesheet" href="styles.css?v=02be4249">
+  <link rel="stylesheet" href="styles.css?v=60bc6b58">
+  <script>
+    // Some devices ask every site for less motion (on Windows: Settings, Animation effects off), and this page then holds
+    // still. A visitor can choose the animations anyway (.motion-ask below): from here on, that setting reads as "off"
+    // to this page's scripts and styles. Runs before either is used.
+    (function () {
+      var sys = matchMedia('(prefers-reduced-motion: reduce)').matches, on = /[?&]motion=1/.test(location.search);
+      try { on = on || localStorage.getItem('motion') === '1'; } catch (e) {}
+      window.motion = { asked: sys, on: sys && on };
+      if (!window.motion.on) return;
+      var swap = function (q) { return q.replace(/\(prefers-reduced-motion:\s*reduce\)/g, '(max-width: 0px)').replace(/\(prefers-reduced-motion:\s*no-preference\)/g, '(min-width: 0px)'); };
+      var mm = window.matchMedia.bind(window);
+      window.matchMedia = function (q) { return mm(swap(String(q))); };
+      (function walk(rules) {
+        for (var i = 0; i < rules.length; i++) {
+          var r = rules[i];
+          if (r.media && r.media.mediaText.indexOf('prefers-reduced-motion') >= 0) r.media.mediaText = swap(r.media.mediaText);
+          if (r.cssRules) walk(r.cssRules);
+        }
+      })(document.styleSheets[0].cssRules);
+    })();
+  </script>
   <script>for (const n of ['pointermove', 'pointerover']) addEventListener(n, (e) => { if (!window.pointerReady && e.pointerType === 'mouse') window.firstPointer = e; }, { capture: true, passive: true });</script>
   <script type="application/ld+json">
   {
@@ -109,6 +130,7 @@
     <div class="topbar">
       <span class="status"><i aria-hidden="true"></i>Open to software engineering roles</span>
       <button class="toplink plain-toggle" type="button" aria-pressed="false">Plain<span> view</span></button>
+      <button class="toplink motion-set" type="button" hidden></button>
       <a class="toplink tl-ic" href="https://www.linkedin.com/in/teran-upchurch-8a46a62ba"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M0 1.15C0 .51.53 0 1.18 0h13.65C15.47 0 16 .51 16 1.15v13.7c0 .64-.53 1.15-1.17 1.15H1.18C.53 16 0 15.49 0 14.85V1.15zm4.94 12.24V6.17h-2.4v7.22h2.4zM3.74 5.18c.84 0 1.36-.55 1.36-1.25-.02-.7-.52-1.24-1.34-1.24s-1.36.54-1.36 1.24c0 .7.52 1.25 1.33 1.25h.01zm4.91 8.21V9.36c0-.22.02-.43.08-.59.17-.43.57-.87 1.23-.87.87 0 1.22.66 1.22 1.63v3.86h2.4V9.25c0-2.22-1.19-3.25-2.77-3.25-1.27 0-1.84.7-2.16 1.19V6.17h-2.4c.03.68 0 7.22 0 7.22h2.4z"/></svg><span>LinkedIn</span></a>
       <a class="toplink tl-ic" href="https://github.com/TeranUpchurch"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a>
       <a class="toplink tl-ic" href="mailto:teranupchurch@gmail.com"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.6 2.5h12.8c.88 0 1.6.72 1.6 1.6v.35L8 9.3 0 4.45V4.1c0-.88.72-1.6 1.6-1.6zM0 6.2l8 4.85 8-4.85v5.7c0 .88-.72 1.6-1.6 1.6H1.6A1.6 1.6 0 0 1 0 11.9V6.2z"/></svg><span>Email</span></a>
@@ -364,12 +386,17 @@
           <li><b>Scrolling moves the dots</b><p>Each section forms in its own way: a black hole swallows its dots and gives back an atom, loose atoms join into glucose, one thread ties itself into a knot. Every dot’s place depends only on the scroll position, so scrolling back plays it in reverse.</p></li>
           <li><b>The motion is physics</b><p>The black hole’s disk turns faster near the middle, as Kepler’s law says, and gravity bends its far side into view. Air passes the baseball at the speed computed for each point, and its break comes from measured lift coefficients.</p></li>
           <li><b>A galaxy to fly through</b><p>The Milky Way has a dust lane, planets at their true relative speeds, and real landmarks placed by their distance and direction from the Sun. “Explore the galaxy” turns it any way round.</p></li>
-          <li><b>Works anywhere</b><p>On a slower device the page lowers its resolution and dot count. <b>Plain view</b>, at the top, stops all motion, skips the 3D library and prints cleanly. Reduced-motion settings are respected.</p></li>
+          <li><b>Works anywhere</b><p>On a slower device the page lowers its resolution and dot count. <b>Plain view</b>, at the top, stops all motion, skips the 3D library and prints cleanly. Reduced-motion settings are respected.</p> <button class="motion-set" type="button" hidden></button></li>
           <li><b>Your cursor is the light</b><p>Each dot’s brightness comes from its angle and distance to it. Here, it also makes the code pour brighter, and a click sends a ring of light through the rain.</p></li>
         </ul>
       </div>
     </section>
 
+    <div class="motion-ask" role="group" aria-label="Animations" hidden>
+      <span>Your device asks for less motion<span class="ma-x">, so this page is still</span>.</span>
+      <button class="motion-play" type="button">Play animations</button>
+      <button class="motion-no" type="button" aria-label="Keep it still">×</button>
+    </div>
     <p class="hint">Move the light · Point at a part · Scroll</p>
     <a class="to-top" href="#top" aria-label="Back to top"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 13.5V3M3.5 7.2 8 2.7l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Top</span></a>
     <a class="pill" href="#colophon">How this page was made →</a>
@@ -484,6 +511,33 @@
         scrollTo({ top: b.top + scrollY + f * b.height - (page.dataset.mode === 'plain' && !f ? 40 : 0), behavior: 'instant' });
       });
 
+      // Devices that ask for less motion: say why the page is still, and offer the animations.
+      if (window.motion && window.motion.asked) {
+        var ask = document.querySelector('.motion-ask'), kept = null;
+        var choose = function (v) {
+          var ok = false;
+          try { localStorage.setItem('motion', v ? '1' : '0'); ok = localStorage.getItem('motion') === (v ? '1' : '0'); } catch (e) {}
+          var u = new URL(location.href);
+          u.searchParams.delete('motion');
+          if (v && !ok) u.searchParams.set('motion', '1');
+          if (u.href === location.href || u.hash) { history.replaceState(null, '', u.href); location.reload(); } else location.replace(u.href);
+        };
+        try { kept = localStorage.getItem('motion'); } catch (e) {}
+        document.querySelectorAll('.motion-set').forEach(function (b) {
+          b.hidden = false;
+          b.textContent = window.motion.on ? 'Stop motion' : 'Play motion';
+          b.addEventListener('click', function () { choose(!window.motion.on); });
+        });
+        if (!window.motion.on && kept !== '0') {
+          ask.hidden = false; page.dataset.ask = '';
+          ask.querySelector('.motion-play').addEventListener('click', function () { choose(true); });
+          ask.querySelector('.motion-no').addEventListener('click', function () {
+            ask.hidden = true; delete page.dataset.ask;
+            try { localStorage.setItem('motion', '0'); } catch (e) {}
+          });
+        }
+      }
+
       // Printing (or saving as PDF) includes every detail section.
       var closed = [];
       addEventListener('beforeprint', function () {
@@ -493,7 +547,7 @@
       addEventListener('afterprint', function () { closed.forEach(function (d) { d.open = false; }); });
     })();
   </script>
-  <script type="module" src="main.js?v=fb19da67"></script>
+  <script type="module" src="main.js?v=bde3caf7"></script>
   <script type="module" src="glide.js?v=1b819666"></script>
   <script type="module" src="play.js?v=4e059f9a"></script>
 </body>

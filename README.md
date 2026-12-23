@@ -52,6 +52,7 @@ Then commit and push.
 - Loading: `prepare()` in `main.js` asks the graphics card for the shaders before the shapes are built, so the two overlap. Firefox prepares shaders one at a time and would otherwise freeze on the first frame, so keep `dotsVertex` cheap to compile.
 - Phones: `phoneView()` in `journey.js` gives the shape's height and how much of it shows, from the scroll position alone. It drifts down while hidden behind text, makes one slow rise between sections, and fades as a whole when text reaches it. The change from one shape to the next starts at a line and plays to its end by itself (0.85 s).
 - Keyboard: a skip link, focus outlines, and native buttons and `<details>`. Space, Page Up/Down, Home, End and the arrow keys glide like the wheel does and never stop between two sections; Tab flows to each link.
+- Reduced motion: if the device asks for less motion (Windows: Animation effects off), the page holds still and `.motion-ask` offers "Play animations". The choice is saved as `motion` in localStorage; the script after the stylesheet link in `index.html` then makes `prefers-reduced-motion` read as off. Visitors without that setting never see it.
 - `og.jpg` is the link preview card for LinkedIn, Slack and iMessage.
 - Real screenshots of both live apps sit beside their write-ups.
 - Plain view never downloads three.js. Slow devices drop to 1× resolution, then 60% of the dots.

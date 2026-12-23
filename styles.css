@@ -1473,3 +1473,24 @@ img, svg, .logo, .btn { -webkit-user-drag: none; }
 
 /* Safari balances these narrow labels into four short lines */
 .stats span { text-wrap: wrap; }
+
+/* Shown only where the device asks for less motion: why the page is still, and a way to play the animations. */
+.motion-ask {
+  position: fixed; z-index: 8; left: 50%; bottom: 16px; translate: -50% 0; display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100vw - 24px);
+  padding: 7px 8px 7px 16px; border-radius: 10px; font-size: 13.5px; line-height: 1.35; color: var(--color-paper);
+  background: rgb(24 27 21 / 0.96); border: 1px solid color-mix(in srgb, var(--color-paper) 24%, transparent); box-shadow: 0 14px 34px -14px #000;
+}
+.motion-ask[hidden], .motion-set[hidden] { display: none; }
+@media (max-width: 359px) { .ma-x { display: none; } }
+.motion-ask button { border: 0; cursor: pointer; font: 12px var(--font-mono); letter-spacing: 0.02em; }
+.motion-play { flex: none; padding: 9px 13px; border-radius: 6px; background: var(--color-surface); color: var(--color-ink); }
+.motion-play:hover { filter: brightness(1.06); }
+.motion-no { flex: none; width: 30px; height: 32px; margin-left: -6px; background: none; color: var(--color-paper); opacity: 0.7; font-size: 17px !important; }
+.motion-no:hover { opacity: 1; }
+.motion-ask button:focus-visible, .motion-set:focus-visible { outline: 2px solid var(--color-paper); outline-offset: 2px; }
+.page[data-ask] .hint { visibility: hidden; }
+.page[data-explore] .motion-ask, .page[data-mode="plain"] :is(.motion-ask, .motion-set), html:not(.js) .motion-ask { display: none; }
+.made .motion-set { margin-top: 10px; padding: 7px 11px; border-radius: 6px; cursor: pointer; font: 12px var(--font-mono); color: var(--color-paper); background: none; border: 1px solid color-mix(in srgb, var(--color-paper) 30%, transparent); }
+@media (max-width: 900px) { .topbar .motion-set { display: none; } .motion-ask { bottom: 12px; } .page[data-ask] :is(.pill, .explore-btn) { visibility: hidden; opacity: 0; } .page[data-ask] .to-top { bottom: 74px; } }
+@media (max-width: 480px) { .motion-ask { width: calc(100vw - 24px); justify-content: space-between; gap: 10px; padding-left: 13px; font-size: 13px; } }
+@media print { .motion-ask, .motion-set { display: none !important; } }
