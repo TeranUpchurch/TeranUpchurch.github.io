@@ -1,6 +1,6 @@
 # Teran Upchurch · Portfolio
 
-A single page drawn in 39,739 glowing dots (three.js), one for every line of checker-verified Lean in the 19 accepted proofs. The dots form the mark: a black hole
+A single page drawn in 40,093 glowing dots (three.js), one for every line of checker-verified Lean in the 29 accepted proofs. The dots form the mark: a black hole
 with an accretion disk that turns by Kepler's law and Doppler beaming on the side moving toward
 the viewer, at the centre of a turning Milky Way of about 150,000 more dots (galaxy.js), with the
 Sun, its inner planets, nearby stars and nebulae marked and labeled. As visitors scroll, the dots re-form into an atom for the SLAC
@@ -95,7 +95,7 @@ and the site goes live at https://teranupchurch.github.io/.
 
 ## Keeping it current
 
-The numbers are written into `index.html`: 19 proofs (39,739 lines of Lean), rank #226 of 6,898, 800+ SLAC devices, 27 universities, 10,900 player profiles and the Baseball Trends results. Those are for the two models on the live site, each year predicted from earlier years only. Trades: `research/deadline.py` over 2022-26 found 93 of 449 traded players in its yearly top 100 lists (17, 20, 18, 18, 20), against 33.9 for random picks and 36 for the player-only version. Signings: the Combined model had the new club in its top 5 for 24.78% of 460 players who changed teams, against 17.24% at random (`docs/research-baseline.md`). Don't quote the 16.5% first-pick rate on all 552 signings: always guessing the old team scores 16.7%. All as of 2026-12-21.
+The numbers are written into `index.html`: 29 proofs (40,093 lines of Lean), rank #180 of 6,952, 800+ SLAC devices, 27 universities, 10,900 player profiles and the Baseball Trends results. Those are for the two models on the live site, each year predicted from earlier years only. Trades: `research/deadline.py` over 2022-26 found 93 of 449 traded players in its yearly top 100 lists (17, 20, 18, 18, 20), against 33.9 for random picks and 36 for the player-only version. Signings: the Combined model had the new club in its top 5 for 24.78% of 460 players who changed teams, against 17.24% at random (`docs/research-baseline.md`). Don't quote the 16.5% first-pick rate on all 552 signings: always guessing the old team scores 16.7%. All as of 2026-12-21.
 Update them there.
 
 ## Case study and logo options
