@@ -1448,3 +1448,17 @@ img, svg, .logo, .btn { -webkit-user-drag: none; }
 @media (max-width: 900px) { .topbar .motion-set { display: none; } .motion-ask { bottom: 12px; } .page[data-ask] :is(.pill, .explore-btn) { visibility: hidden; opacity: 0; } .page[data-ask] .to-top { bottom: 74px; } }
 @media (max-width: 480px) { .motion-ask { width: calc(100vw - 24px); justify-content: space-between; gap: 10px; padding-left: 13px; font-size: 13px; } }
 @media print { .motion-ask, .motion-set { display: none !important; } }
+
+/* Two numbers are enough for Nutrition. */
+.stats.two { grid-template-columns: 1fr 1fr; }
+
+/* Baseball: predicted against actual fastball speed, one dot per pitcher */
+.velo-card { margin-top: 14px !important; }
+.velo { display: block; width: 100%; height: auto; overflow: visible; }
+.velo path { fill: none; }
+.velo .v-grid { stroke: color-mix(in srgb, var(--color-paper) 10%, transparent); stroke-width: 0.6; }
+.velo .v-band { fill: color-mix(in srgb, var(--color-paper) 9%, transparent); }
+.velo .v-dots { stroke: var(--color-tech); stroke-width: 3.4; stroke-linecap: round; stroke-opacity: 0.8; }
+.velo text { font: 8.5px var(--font-mono); fill: var(--color-muted); letter-spacing: 0.03em; }
+.velo-card .sc-row { font-size: 13px; }
+@media print { .velo .v-dots { stroke: #555; } .velo text { fill: #555; } .velo .v-band { fill: #eee; } }
