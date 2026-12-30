@@ -5,7 +5,7 @@
 // 6.x a dot that orbits at radius (part - 6) * 4 (the shader turns it; see main.js).
 
 // One dot for every line of checker-verified Lean in the 30 accepted proofs.
-export const N = 40104;
+export const N = 46200;
 const BUILD = 66000;
 
 export function mulberry32(a) {

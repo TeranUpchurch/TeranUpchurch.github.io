@@ -11,7 +11,7 @@
   <meta property="og:title" content="Teran Upchurch · Software Engineer">
   <meta property="og:description" content="Software engineer, University of the Pacific Dec 2026. SLAC software intern (Spot Award), a 1st-place full-stack app, baseball forecasting models and 30 machine-checked Lean proofs.">
   <meta property="og:url" content="https://teranupchurch.github.io/">
-  <meta property="og:image" content="https://teranupchurch.github.io/og.jpg?v=4">
+  <meta property="og:image" content="https://teranupchurch.github.io/og.jpg?v=5">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Teran Upchurch, software engineer: a dot-drawn Milky Way around a black hole, beside four featured projects">
@@ -34,12 +34,12 @@
     }
   }
   </script>
-  <link rel="modulepreload" href="main.js?v=340453eb">
-  <link rel="modulepreload" href="shapes.js?v=8740225d">
+  <link rel="modulepreload" href="main.js?v=0b44a778">
+  <link rel="modulepreload" href="shapes.js?v=f0faed5f">
   <link rel="modulepreload" href="galaxy.js?v=49a25959">
-  <link rel="modulepreload" href="journey.js?v=4287aec8">
-  <link rel="modulepreload" href="glide.js?v=1225ddfa">
-  <link rel="modulepreload" href="play.js?v=0377945c">
+  <link rel="modulepreload" href="journey.js?v=883369bf">
+  <link rel="modulepreload" href="glide.js?v=a324a8c0">
+  <link rel="modulepreload" href="play.js?v=176e740f">
   <script>
     // three.js is the largest download: start it at once, unless this visitor reads in Plain view, which doesn't need it.
     (function () {
@@ -50,7 +50,7 @@
       document.head.appendChild(l);
     })();
   </script>
-  <link rel="stylesheet" href="styles.css?v=a9764093">
+  <link rel="stylesheet" href="styles.css?v=66e68811">
   <script>
     // Some devices ask every site for less motion (on Windows: Settings, Animation effects off), and this page then holds
     // still. A visitor can choose the animations anyway (.motion-ask below): from here on, that setting reads as "off"
@@ -109,7 +109,7 @@
     <div class="loader" role="progressbar" aria-label="Loading the dots" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
       <svg class="loader-ring" viewBox="-110 -110 220 220" aria-hidden="true"></svg>
       <span class="loader-count">000</span>
-      <span class="loader-label">40,104 dots</span>
+      <span class="loader-label">46,200 dots</span>
     </div>
 
     <a class="skip" href="#slac">Skip to experience</a>
@@ -158,7 +158,7 @@
         <li><a href="#slac"><b>SLAC National Accelerator Lab</b><span>Work experience · <em>Software intern</em></span></a></li>
         <li><a href="#nutrition"><b>Campus Nutrition Planner</b><span>1st place · live app</span></a></li>
         <li><a href="#baseball"><b>Baseball Trends</b><span>Live · forecasts MLB trades</span></a></li>
-        <li><a href="#proofs"><b>Machine-checked math</b><span>30 Lean proofs · open source</span></a></li>
+        <li><a href="#proofs"><b>Machine-checked math</b><span>49 Lean proofs · open source</span></a></li>
       </ul>
     </section>
 
@@ -174,18 +174,17 @@
           <dl class="psr">
             <div><dt>Problem</dt><dd>Failures in the network devices behind the accelerators were noticed and reported by hand, with no one place to see them.</dd></div>
             <div><dt>Built</dt><dd>A Python service that checks every device, keeps history in SQLite and emails responders, plus the desktop viewer they use. I was its only developer.</dd></div>
-            <div><dt>Result</dt><dd>A failed device now shows up in the next 5-minute check. SLAC gave me a Spot Award for catching an accelerator device outage and quickly alerting responders.</dd></div>
+            <div><dt>Result</dt><dd>Every device is now checked every 5 minutes, and a second ping confirms a failure before anyone is emailed. SLAC gave me a Spot Award for catching an accelerator device outage and quickly alerting responders.</dd></div>
           </dl>
-          <p class="stack">Python · SQLite · PyDM / Qt · Linux · cron · concurrency</p>
+          <p class="stack">Python · SQLite · PyDM / Qt · Linux · cron</p>
           <div class="links">
             <a class="btn solid" href="slac.html">Read the case study →</a>
           </div>
         </div>
         <div class="evidence">
-          <ul class="stats">
+          <ul class="stats two">
             <li><b>800+</b> <span>devices across LCLS, LCLS-II, FACET</span></li>
-            <li><b>5 min</b> <span>between checks of every device</span></li>
-            <li><b>230k</b> <span>device checks a day</span></li>
+            <li><b>5 min</b> <span>between scheduled checks of each one</span></li>
           </ul>
           <div class="ba" role="table" aria-label="What changed after the service shipped">
             <div class="ba-head" role="row"><span role="columnheader">Before</span><span aria-hidden="true"></span><span role="columnheader">After</span></div>
@@ -203,23 +202,23 @@
       <div class="panel">
         <div class="story">
           <p class="kicker">02 · Full-stack web app · Live</p>
-          <p class="award"><span aria-hidden="true">★</span> 1st place · Pacific Senior Projects</p>
+          <p class="award"><span aria-hidden="true">★</span> 1st place · Senior Project Showcase</p>
           <h2>Campus Nutrition Planner</h2>
           <dl class="psr">
             <div><dt>Problem</dt><dd>Every dining hall publishes its menu differently, often with nutrition a page deep, so students can't tell what fits their goals.</dd></div>
             <div><dt>Built</dt><dd>A phone-first app that turns 25 universities' menus into one format, sets personal targets, logs a dish in one tap and plans meals around class times.</dd></div>
-            <div><dt>Result</dt><dd>1st place among Pacific's 2026 senior projects. Every change has to pass about 640 automated tests, including a simulated student on a phone, before it goes live.</dd></div>
+            <div><dt>Result</dt><dd>1st place in University of the Pacific's 2026 Senior Project Showcase. Its tests also led me to a sign-out bug that could delete a meal logged seconds earlier. It's fixed, and three new tests keep it fixed.</dd></div>
           </dl>
           <p class="stack">React 19 · Express 5 · MongoDB · Playwright · GitHub Actions</p>
           <div class="links">
-            <a class="btn solid" href="https://campus-nutrition.netlify.app/">Try it live ↗</a>
+            <a class="btn solid" href="https://campus-nutrition.netlify.app/" target="_blank" rel="noopener">Try it live ↗</a>
             <a class="btn" href="https://github.com/TeranUpchurch/campus-nutrition-planner">Source</a>
           </div>
           <details class="deep">
             <summary>How it's built</summary>
             <ul>
               <li><b>A sign-out that lost data:</b> a flaky test led me to it. Signing out within seconds of logging a meal could delete the entry before it synced. Sign-out now saves pending changes first (<a href="https://github.com/TeranUpchurch/campus-nutrition-planner/pull/64">#64</a>).</li>
-              <li><b>Recommendations that made sense:</b> ranking by protein per calorie put salad toppings and sausage on top. Checking against real menus from many schools gave the rules that fixed it (<a href="https://github.com/TeranUpchurch/campus-nutrition-planner/pull/54">#54</a>, <a href="https://github.com/TeranUpchurch/campus-nutrition-planner/pull/59">#59</a>).</li>
+              <li><b>Better food picks:</b> ranking by protein per calorie suggested salad toppings, and even pork sausage with 5 g of protein. A pick now has to be a main dish or protein food of at least 200 calories, with 15% of them from protein. I checked the rules against that day's real menus (<a href="https://github.com/TeranUpchurch/campus-nutrition-planner/pull/54">#54</a>, <a href="https://github.com/TeranUpchurch/campus-nutrition-planner/pull/59">#59</a>).</li>
               <li><b>Tap budgets:</b> a test plays a first-time student on a phone and fails the build if logging lunch takes more than one tap, or finding today's menu more than two.</li>
               <li><b>Testing:</b> about 400 unit and API tests and 240 browser tests in Chrome, Firefox and WebKit, plus accessibility and secret scans, on every pull request.</li>
               <li><b>Security:</b> scrypt password hashing, HttpOnly session cookies, rate limits and an enforced Content Security Policy that every browser test runs under (<a href="https://github.com/TeranUpchurch/campus-nutrition-planner/pull/60">#60</a>).</li>
@@ -229,8 +228,8 @@
         </div>
         <div class="evidence">
           <ul class="stats two">
-            <li><b><a class="src" href="https://github.com/TeranUpchurch/campus-nutrition-planner/blob/main/shared/diningSchools.js" title="Source: the list of supported schools">25</a></b> <span>universities, today’s menus read live</span></li>
-            <li><b><a class="src" href="https://github.com/TeranUpchurch/campus-nutrition-planner/blob/main/e2e/usability.spec.js" title="Source: the usability test and its tap budgets">1</a></b> <span>tap to log a dish, enforced by a test</span></li>
+            <li><b><a class="src" href="https://github.com/TeranUpchurch/campus-nutrition-planner/blob/main/shared/diningSchools.js" title="Source: the list of supported schools">25</a></b> <span>universities supported, menus read live</span></li>
+            <li><b><a class="src" href="https://github.com/TeranUpchurch/campus-nutrition-planner/blob/main/e2e/usability.spec.js" title="Source: the usability test and its tap budgets">1</a></b> <span>tap from today’s menu to a logged dish, enforced by a test</span></li>
           </ul>
           <figure class="tour">
             <div class="tour-shot">
@@ -260,11 +259,11 @@
           <dl class="psr">
             <div><dt>Problem</dt><dd>Every July and every winter, players change teams. Can public data show who will move, and how they'll play once they do?</dd></div>
             <div><dt>Built</dt><dd>Models that forecast deadline trades, free-agent signings and how a pitcher will throw next season, on a site covering all 30 clubs that rebuilds itself every morning.</dd></div>
-            <div><dt>Result</dt><dd>Nearly 1 in 5 players the trade model flagged was traded that summer, against 1 in 15 of all players. The pitcher model misses next season's fastball speed by 0.7 mph on average.</dd></div>
+            <div><dt>Result</dt><dd>Of the 100 players the trade model flags each July, nearly 1 in 5 is traded, against 1 in 15 of all players. It still misses most trades: 93 of 449 caught over five summers. The pitcher model misses next season's fastball speed by 0.7 mph on average.</dd></div>
           </dl>
           <p class="stack">Python · JavaScript · NumPy · SQLite · GitHub Actions · Cloudflare Pages</p>
           <div class="links">
-            <a class="btn solid" href="https://baseballtrends.pages.dev/">Try it live ↗</a>
+            <a class="btn solid" href="https://baseballtrends.pages.dev/" target="_blank" rel="noopener">Try it live ↗</a>
             <a class="btn" href="https://github.com/TeranUpchurch/BaseballTrends">Source</a>
           </div>
           <details class="deep">
@@ -300,7 +299,7 @@
             <figcaption>How hard will he throw? · 161 forecasts</figcaption>
             <svg class="velo" viewBox="0 0 300 150" role="img" aria-label="Predicted against actual fastball speed for 161 pitchers. The points follow the line where the two are equal."><path class="v-grid" d="M26 89.3H296M116.0 4V132M26 46.7H296M206.0 4V132"/><path class="v-band" d="M26.0 123.5L278.0 4.0L296.0 4.0L296.0 12.5L44.0 132.0L26.0 132.0Z"/><path class="v-dots" d="M137.8 70.6h0M105.0 85.9h0M147.8 71.4h0M214.2 39.8h0M215.2 45.8h0M146.3 79.1h0M223.6 49.2h0M146.9 68.9h0M165.1 68.0h0M185.7 57.8h0M171.1 62.0h0M181.0 65.4h0M134.1 91.9h0M178.8 64.6h0M264.1 15.1h0M168.3 68.9h0M180.2 51.8h0M206.8 44.1h0M189.7 60.3h0M249.0 28.7h0M128.6 70.6h0M170.6 72.3h0M52.1 123.5h0M173.1 62.9h0M146.5 72.3h0M189.1 60.3h0M138.8 56.9h0M232.8 39.0h0M177.2 47.5h0M212.2 44.1h0M174.6 56.9h0M272.2 14.2h0M194.4 27.9h0M174.6 57.8h0M247.9 20.2h0M222.9 45.0h0M169.1 58.6h0M162.9 74.8h0M175.7 62.0h0M148.6 77.4h0M211.5 56.1h0M179.5 48.4h0M155.4 79.1h0M162.3 68.9h0M174.0 73.1h0M157.1 74.8h0M212.0 45.8h0M177.3 59.5h0M148.2 89.3h0M152.9 72.3h0M105.1 91.9h0M128.7 90.2h0M180.4 63.7h0M174.9 59.5h0M210.6 39.0h0M174.3 72.3h0M223.9 35.6h0M169.0 67.1h0M171.5 70.6h0M149.4 58.6h0M45.5 125.2h0M173.4 58.6h0M184.1 54.3h0M193.9 59.5h0M230.5 36.4h0M186.5 50.1h0M129.3 82.5h0M177.1 70.6h0M114.2 92.7h0M140.6 89.3h0M187.0 46.7h0M213.9 50.1h0M193.9 57.8h0M211.9 30.5h0M221.0 34.7h0M190.3 52.6h0M172.7 64.6h0M202.7 48.4h0M207.6 38.1h0M219.6 45.0h0M187.4 47.5h0M150.2 68.0h0M173.4 56.1h0M158.8 58.6h0M191.3 49.2h0M206.0 50.9h0M163.8 65.4h0M123.7 85.9h0M192.5 55.2h0M190.1 56.1h0M177.1 60.3h0M74.2 119.2h0M243.4 17.7h0M153.4 61.2h0M92.2 107.3h0M166.8 65.4h0M207.7 42.4h0M186.0 59.5h0M168.7 72.3h0M179.6 56.9h0M137.1 69.7h0M196.7 53.5h0M215.7 45.8h0M116.8 83.4h0M164.2 56.1h0M180.9 39.0h0M219.6 37.3h0M138.4 68.9h0M173.9 54.3h0M227.0 34.7h0M177.2 60.3h0M143.3 78.2h0M212.0 33.9h0M178.1 67.1h0M195.7 56.1h0M258.6 16.8h0M193.0 51.8h0M237.1 34.7h0M197.2 52.6h0M158.6 59.5h0M216.0 34.7h0M119.6 91.9h0M170.7 59.5h0M138.1 76.5h0M163.3 62.0h0M203.1 39.8h0M213.0 40.7h0M262.5 21.1h0M135.3 69.7h0M153.0 97.9h0M135.9 68.0h0M158.1 66.3h0M217.1 50.1h0M158.1 67.1h0M200.4 50.1h0M151.7 78.2h0M136.7 76.5h0M239.3 29.6h0M182.6 56.1h0M192.8 60.3h0M221.1 36.4h0M191.1 50.1h0M237.3 31.3h0M174.4 53.5h0M259.7 15.1h0M195.2 45.8h0M213.9 37.3h0M240.5 27.9h0M239.1 35.6h0M224.0 33.0h0M179.2 68.0h0M173.0 49.2h0M208.7 45.8h0M237.6 39.8h0M197.0 35.6h0M245.3 39.8h0M186.8 65.4h0M213.6 28.7h0M214.7 46.7h0M269.2 16.8h0M218.4 50.1h0"/><text x="20" y="92.3" text-anchor="end">90</text><text x="116.0" y="145" text-anchor="middle">90</text><text x="20" y="49.7" text-anchor="end">95</text><text x="206.0" y="145" text-anchor="middle">95</text><text x="296" y="145" text-anchor="end">predicted mph</text><text x="31" y="13">actual mph</text><text x="296" y="112" text-anchor="end">shaded: within 1 mph</text></svg>
             <p class="sc-row"><span>Strikeout minus walk rate, against reusing last year's</span><span class="sc-num"><b>14%</b> less error</span></p>
-            <p class="sc-note">Trained on earlier years only. <a href="https://github.com/TeranUpchurch/BaseballTrends/blob/main/docs/transform.md">Method ↗</a></p>
+            <p class="sc-note">161 pitchers who changed teams, 2023–26. Average miss 0.69 mph; reusing last year’s speed, 0.73. <a href="https://github.com/TeranUpchurch/BaseballTrends/blob/main/docs/transform.md">Method ↗</a></p>
           </figure>
         </div>
       </div>
@@ -315,7 +314,7 @@
           <dl class="psr">
             <div><dt>Problem</dt><dd>AI can write a convincing proof that is wrong. Lean&nbsp;4 accepts one only if every step checks, so it is a hard test of whether AI-written work is correct.</dd></div>
             <div><dt>Built</dt><dd>A workflow for directing several AI agents at once on research-level questions from Left to Solve: each in its own git worktree, checked by Lean, then reviewed and repaired by me.</dd></div>
-            <div><dt>Result</dt><dd>40,104 lines of proof accepted by the checker since December 5, across 30 problems. That ranks #176 of 6,959 contributors, the top 2.6%.</dd></div>
+            <div><dt>Result</dt><dd>49 proofs accepted by the checker since December 5. On December 23, with 30 of them in, I ranked #176 of 6,959 contributors by points, the top 2.6%.</dd></div>
           </dl>
           <p class="stack">Lean 4 · Mathlib · SAT solvers · Python · Git worktrees · AI agents</p>
           <div class="links">
@@ -324,20 +323,20 @@
         </div>
         <div class="evidence">  
           <ul class="stats hero">
-            <li><b>40,104</b> <span>lines of machine-checked proof<em>one for every dot on this page’s shapes</em></span></li>
-            <li><b><a class="src" href="https://lefttosolve.com/a/TeranUpchurch" title="Source: the public Left to Solve profile, Dec 23, 2026">30</a></b> <span>proofs accepted by Lean</span></li>
-            <li><b><a class="src" href="https://lefttosolve.com/a/TeranUpchurch" title="Source: the public Left to Solve leaderboard position, Dec 23, 2026">#176</a></b> <span>of 6,959 · top 2.6%</span></li>
+            <li><b>46,200</b> <span>lines of machine-checked proof<em>one for every dot on this page’s shapes</em></span></li>
+            <li><b><a class="src" href="https://lefttosolve.com/a/TeranUpchurch" title="Source: the public Left to Solve profile, Dec 30, 2026">49</a></b> <span>proofs accepted by Lean<em>wording under review</em></span></li>
+            <li><b><a class="src" href="https://lefttosolve.com/a/TeranUpchurch" title="Source: the public Left to Solve leaderboard position, Dec 23, 2026">#176</a></b> <span>of 6,959 · top 2.6%<em>by points, Dec 23</em></span></li>
           </ul>
           <div class="highlights">
             <p class="hl-title">Highlights</p>
             <ul>
-              <li><b>Projective planes of order 12</b> (Erdős Problem 723): my step toward the open question was merged, and Lean accepted my 7,204-line proof of one of its cases.</li>
-              <li><b>A wide range of math:</b> 30 proofs across combinatorics, number theory, algebraic geometry and category theory.</li>
-              <li><b>20 minutes to seconds:</b> I sped up slow finite checks by handing them to Lean's kernel and packing lookup tables into single numbers.</li>
-              <li><b>New extremal graphs</b> on 23 to 48 vertices for Erdős Problem 813, found with SAT solvers and symmetry breaking, and published as research notes.</li>
+              <li><b>Projective planes of order 12</b> (Erdős Problem 723): Lean accepted my 7,204-line proof of one case. The full problem is still open.</li>
+              <li><b>A shortest axiom for logic:</b> could one 17-symbol formula generate all of classical logic? Lean accepted my proof that it can't.</li>
+              <li><b>Erdős Problems 64 and 114,</b> both open: six steps merged. Five reuse others' proofs, so I don't count their lines.</li>
+              <li><b>New extremal graphs</b> on 23 to 48 vertices for Erdős Problem 813, found with SAT solvers and published as research notes.</li>
             </ul>
           </div>
-          <p class="sc-note">Lean checks the proofs. Left to Solve is still reviewing whether 29 of the 30 problem statements match their sources.</p>
+          <p class="sc-note">Lean checks proofs, not problem wording: Left to Solve is still reviewing 41 of 42 full problems. The other 7 are steps toward open ones.</p>
         </div>
       </div>
     </section>
@@ -347,7 +346,7 @@
       <div class="panel split">
         <p class="kicker">05 · Contact</p>
         <h2>Let's talk</h2>
-        <p class="desc">I graduate in December 2026 and I'm looking for a full-time software engineering role. The code for three of these projects is public, and I'm happy to walk you through the design of the fourth.</p>
+        <p class="desc">I'm a December 2026 computer science graduate of University of the Pacific, looking for a full-time software engineering role. The SLAC code is internal, but I'm happy to walk you through its design. The code for the other three projects is public.</p>
         <div class="facts" aria-label="At a glance">
           <dl class="facts-list">
             <div><dt>Degree</dt><dd>B.S. Computer Science, GPA 3.56<br>University of the Pacific, Dec 2026</dd></div>
@@ -377,13 +376,13 @@
         <h2>How this page was made</h2>
         <p class="desc">By hand, in HTML, CSS and JavaScript, with three.js drawing the dots. No framework, no build step, no tracking.</p>
         <dl class="made-nums">
-          <div><dd>40,104</dd><dt>dots in every shape</dt></div>
+          <div><dd>46,200</dd><dt>dots in every shape</dt></div>
           <div><dd>150,000</dd><dt>more in the galaxy</dt></div>
           <div><dd>7</dd><dt>shapes, all computed on load</dt></div>
           <div class="live"><dd class="fps">60</dd><dt>frames a second, right now</dt></div>
         </dl>
         <ul class="made">
-          <li><b>One dot per line of proof</b><p>Each shape has 40,104 dots, one for every line of checker-verified Lean in my 30 accepted proofs. Your browser works out where all of them go as the page loads; no 3D models are downloaded.</p></li>
+          <li><b>One dot per line of proof</b><p>Each shape has 46,200 dots, one for every line of checker-verified Lean in my accepted proofs, leaving out five that reuse other people’s files. Your browser works out where all of them go as the page loads; no 3D models are downloaded.</p></li>
           <li><b>Scrolling moves the dots</b><p>Each section forms in its own way: a black hole swallows its dots and gives back an atom, loose atoms join into glucose, one thread ties itself into a knot. Every dot’s place depends only on the scroll position, so scrolling back plays it in reverse.</p></li>
           <li><b>The motion is physics</b><p>The black hole’s disk turns faster near the middle, as Kepler’s law says, and gravity bends its far side into view. Air passes the baseball at the speed computed for each point, and its break comes from measured lift coefficients.</p></li>
           <li><b>A galaxy to fly through</b><p>The Milky Way has a dust lane, planets at their true relative speeds, and real landmarks placed by their distance and direction from the Sun. “Explore the galaxy” turns it any way round.</p></li>
@@ -490,6 +489,7 @@
         page.dataset.mode = on ? 'plain' : 'dots';
         btn.setAttribute('aria-pressed', on ? 'true' : 'false');
         btn.innerHTML = (on ? 'Dot' : 'Plain') + '<span> view</span>';
+        btn.title = on ? 'Show the page with its animated dots' : 'Same content without the animation: easier to read and print';
         if (save) { try { localStorage.setItem('plain', on ? '1' : '0'); } catch (e) {} }
         window.dispatchEvent(new Event('modechange'));
       }
@@ -548,8 +548,8 @@
       addEventListener('afterprint', function () { closed.forEach(function (d) { d.open = false; }); });
     })();
   </script>
-  <script type="module" src="main.js?v=340453eb"></script>
-  <script type="module" src="glide.js?v=1225ddfa"></script>
-  <script type="module" src="play.js?v=0377945c"></script>
+  <script type="module" src="main.js?v=0b44a778"></script>
+  <script type="module" src="glide.js?v=a324a8c0"></script>
+  <script type="module" src="play.js?v=176e740f"></script>
 </body>
 </html>

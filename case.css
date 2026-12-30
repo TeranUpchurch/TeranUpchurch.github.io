@@ -46,15 +46,24 @@
   .case-stats { grid-template-columns: repeat(2, 1fr); row-gap: 22px; }
   .cards { grid-template-columns: 1fr; }
   .case-nav { gap: 14px; }
+}
+.arch-steps { display: none; }
+@media (max-width: 900px) {
   /* On a phone the wide diagram becomes the same steps, read top to bottom. */
   .arch svg { display: none; }
   .arch .arch-steps { display: block; }
 }
-.arch-steps { display: none; }
 .case-sec > p.stack { font: 12px/1.75 var(--font-mono); letter-spacing: 0.03em; color: var(--color-tech); }
 @media print {
   .case-top { position: static; background: none; backdrop-filter: none; }
   .case-sec > p, .lede, .cards p, .note { color: #333 !important; }
   .case-head h1, .case-sec h2, .cards h3 { color: #111 !important; }
 }
-@media (max-width: 400px) { .cn-w { display: none; } .case-nav > :first-child { font-size: 16px; line-height: 11px; padding: 9px; margin: -9px; } }
+.case-back { display: none; }
+@media (max-width: 700px) {
+  .case-nav > :first-child { display: none; } /* the labelled link below says it in words */
+  .case-back { display: inline-flex; align-items: center; min-height: 44px; margin: -26px 0 14px; font: 13px var(--font-mono); color: var(--color-paper); text-underline-offset: 4px; }
+}
+/* The diagram is wider than the text around it, so its labels are full size. */
+@media (min-width: 901px) { .arch svg { width: min(1040px, calc(100vw - 2 * var(--edge))); margin-left: 50%; translate: -50% 0; } }
+.case-sec h2 { scroll-margin-top: 92px; }
